@@ -18,6 +18,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import camp  # noqa: E402
 import kit  # noqa: E402
+import night  # noqa: E402
 import tabletop  # noqa: E402
 import world_assets  # noqa: E402
 
@@ -217,6 +218,30 @@ def table_stage(scene, layout, lift=0.0):
     kit.paint_pass(scene, brush=0, glow_threshold=1.0, glow_strength=0.4, glow_size=0.5)
 
 
+def ride_taper(scene, rig, socket, lit=0.0):
+    """The goblin's taper (kit slot `taper`) on one of his sockets: its grip at the socket bone's head and its stick
+    along the bone. Loaded once into the scene and moved after that. Returns the taper's root and its flame part."""
+    taper = next((o for o in scene.objects if o.name.split(".")[0] == "taper" and o.type == "EMPTY" and o.get("rides")), None)
+    if taper is None:
+        with open(os.path.join(KIT, "manifest.json")) as f:
+            manifest = json.load(f)
+        if "taper" not in manifest["slots"]:
+            return None, None
+        held = load(manifest, "taper", "a", {})
+        scene.collection.children.link(held)             # linked whole, so it can ride a bone and its flame stand upright
+        taper = next(o for o in held.all_objects if o.parent is None)
+        taper["rides"] = True
+    flame = next(o for o in taper.children_recursive if o.type == "EMPTY" and o.name.split(".")[0] == "flame")
+    taper.parent, taper.parent_type, taper.parent_bone = rig, "BONE", socket
+    taper.matrix_parent_inverse = Matrix.Identity(4)
+    taper.location, taper.rotation_euler = (0, -rig.data.bones[socket].length, 0), (-math.pi / 2, 0, 0)
+    taper.scale = (1 / world_assets.GOBLIN_SCALE,) * 3
+    world_assets.glow(taper=lit)
+    bpy.context.view_layer.update()
+    flame.matrix_world = Matrix.Translation(flame.matrix_world.translation)      # a flame stands up whatever the stick does
+    return taper, flame
+
+
 def camp_flat(name, color, rough):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -229,7 +254,8 @@ def camp_flat(name, color, rough):
 def dress(scene, layout):
     """Everything round the assembled island: the stage, the goblin, the camera. GG_STAGE=sky is the benchmark's look
     (GG_STAGE=paper the same island over paper), GG_STAGE=table the island docked over its table and GG_STAGE=dock the
-    moment between, the table come up far below the island still in its sky. GG_VIEW=hero is the benchmark's
+    moment between, the table come up far below the island still in its sky. GG_STAGE=night is the sky stage by night
+    (night.py), GG_NIGHT how far, from 0 (day) to 1 (night, the default). GG_VIEW=hero is the benchmark's
     three-quarter view, GG_VIEW=world head height, GG_VIEW=table the whole table top, GG_VIEW=near three-quarter over the
     sheet and GG_VIEW=dock the island over the table below; the defaults are the plain table from above."""
     stage = os.environ.get("GG_STAGE")
@@ -242,6 +268,8 @@ def dress(scene, layout):
     elif stage == "dock":
         sky_stage(scene)
         table_stage(scene, layout, lift=DOCK_LIFT)
+    elif stage == "night":                      # the sky stage; the night goes over it below, once the camera is in
+        sky_stage(scene)
     else:                                        # a plain stage: the table under it, one soft key and a fill. No look work.
         table = tabletop.build_table(scene, size=(80.0, 56.0), center=(0.0, 2.0), thick=2.0)
         table.location.z += layout["stage"]["table_z"]
@@ -262,6 +290,9 @@ def dress(scene, layout):
         stand = kit.group("goblin_at", [o for o in dst.collections[0].all_objects if o.parent is None])
         stand.location = (-0.9, 0.0, 0.0)
         stand.rotation_euler = (0, 0, math.radians(48))
+        rig = next((o for o in dst.collections[0].all_objects if o.type == "ARMATURE"), None)
+        if rig is not None and "belt_loop" in rig.data.bones:          # his taper goes everywhere with him, on his belt, out
+            ride_taper(scene, rig, "belt_loop")
     view = os.environ.get("GG_VIEW")
     if view == "world":                          # head height on the island
         kit.add_camera(scene, (2.45, -3.65, 1.35), (-0.4, 0.3, 1.05), lens=28)
@@ -275,6 +306,8 @@ def dress(scene, layout):
         kit.add_camera(scene, (0.6, -30.0, 3.0), (0.4, 0.0, -8.0), lens=24)
     else:                                      # the tabletop angle
         kit.add_camera(scene, (0.4, -14.0, 21.5), (0.2, 0.3, -0.6), lens=52)
+    if stage == "night":
+        night.apply(scene, float(os.environ.get("GG_NIGHT", "1")))
 
 
 if __name__ == "__main__":

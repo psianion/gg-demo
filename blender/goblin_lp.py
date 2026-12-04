@@ -2,8 +2,14 @@
 
     node live.mjs run goblin_lp.py GG_STEPS="build sheet" GG_NAME=goblin_lp GG_VIEWS=body GG_CLIP=Idle GG_FRAME=6
     node live.mjs run goblin_lp.py GG_STEPS=kit          his clips (goblin_anim.py), out/lib/goblin_lp.blend, out/kit/goblin__lp.glb
+    node live.mjs run goblin_lp.py GG_STEPS=strip GG_CLIPS="mount climb"      a contact strip for each of Beat 2's clips named
+                                                         (all of them if none is), out/look/light2/strip_<clip>.png
+                                                         (GG_OUT=weather: into out/look/weather instead)
+    node live.mjs run goblin_lp.py GG_STEPS=reel GG_CLIPS="mount climb"       every frame of them, out/work/reel_light/*.png
+    node live.mjs run goblin_lp.py GG_STEPS=still GG_CLIPS=land GG_FRAME=8,12   those frames of it, large, out/look/light2/frame_<clip>_<frame>.png
+                                                         (GG_VIEWS=face: close on his head; GG_VIEWS=front: from in front of it)
 
-Pass every GG_ value each time: the open session remembers the last ones.
+Pass every GG_ value each time: the open session remembers the last ones (so GG_CLIPS= to mean all of them).
 
 It stands on the same skeleton as the painted miniature (goblin_mini.py: the KayKit adventurer rig, re-proportioned),
 so every clip keyed for that one plays on this one. Nothing of the miniature's surface is kept.
@@ -656,6 +662,9 @@ def goblin(clip="Idle", frame=6):
     for o in head():
         o.data.transform(PLACE)
         pieces.append((o, "head"))
+    # the loop on the belt behind his right hip that holds the taper (Beat 2, Light: the belt_loop socket). Last, so the
+    # facets of everything before it keep their shades
+    pieces.append((ring("gl_taper_loop", BELT_LOOP + BELT_ALONG * 0.06, BELT_ALONG, 0.050, 0.016, "belt", n=7), "hips"))
     wa.facet([o for o, _ in pieces], seed=11, jitter=0.08)
 
     # the body bends with the skeleton; everything else here is rigid on one bone
@@ -693,13 +702,37 @@ def figure_top(objs):
     return max((skull.matrix_world @ v.co).z for v in skull.data.vertices)
 
 
+def sockets(B):
+    """Where the taper goes on him (Beat 2, Light), as bones nothing is skinned to: name: (parent, where its grip sits,
+    which way the stick runs from its butt to its wick). In the rig's own units, at rest."""
+    hd, tip = B["hand.r"]
+    palm = hd.lerp(tip, 0.35)
+    butt = PLACE @ (mouth_line(0.15)[0] + Vector((0, 0.018, 0)))                               # its end between his teeth
+    out = Vector((0.75, -0.30, 0.59)).normalized()                                             # and out and up past the left corner of the mouth: the camera's side as he climbs, clear of the post
+    return {
+        # across the palm under the fingers' roots, the wick on the thumb's side
+        "grip.r": ("hand.r", palm + Vector((-0.13, 0, -0.062)), Vector((0, -1, 0))),
+        "bite": ("head", butt + out * (-wa.TAPER["butt"] / wa.GOBLIN_SCALE), out),
+        # in a loop on the belt behind his right hip, the stick along his back and the wick up
+        "belt_loop": ("hips", BELT_LOOP, BELT_ALONG),
+    }
+
+
+BELT_LOOP, BELT_ALONG = Vector((-0.20, 0.235, 0.8005)), Vector((-0.12, 0.16, 0.98)).normalized()    # the taper's grip in its loop, rig units at rest, and the way it runs
+BRIM_HINGE, BRIM_FRONT = Vector((0, -0.10, 0.08)), Vector((0, -0.40, 0.08))    # in the head's own space: across the head over the brow, and the brim's edge
+
+
 def extras(rig, loose):
-    """The small bones: two an ear, a lid over each eye, one for each thing hanging at the belt. `loose` is told
-    which of them swing, as bone: (parent, stiffness, damping, most it may swing in degrees). The rig is at rest."""
+    """The small bones: two an ear, a lid over each eye, one for each thing hanging at the belt, one for the brim of
+    the hood, and three sockets for the taper. `loose` is told which of them swing, as bone: (parent, stiffness,
+    damping, most it may swing in degrees). The rig is at rest."""
     objs = [o for o in bpy.data.objects if o.type == "MESH" and o.parent == rig]
     named = lambda prefix: [o for o in objs if o.name.startswith(prefix)]                      # noqa: E731
     world = lambda o: [o.matrix_world @ v.co for v in o.data.vertices]                         # noqa: E731
     plan = []           # name, parent, head, tail, what rides it, spring, bends skin
+    for name, (parent, at, along) in sockets(bones(rig)).items():
+        plan.append((name, parent, at, at + along * 0.2, [], None, False))
+    plan.append(("hood_brim", "head", PLACE @ BRIM_HINGE, PLACE @ BRIM_FRONT, [], None, True))
     for s, side in (("l", 1), ("r", -1)):
         a, b, c = (PLACE @ ear_line(side, t) for t in (0.12, 0.50, 1.0))
         plan.append((f"ear.{s}.1", "head", a, b, named("gl_earring") if side > 0 else [], (230, 13, 28), True))
@@ -745,6 +778,22 @@ def extras(rig, loose):
             for g, w in (("head", 1 - mid - tip), (f"ear.{s}.1", mid), (f"ear.{s}.2", tip)):
                 if w > 0.001:
                     (o.vertex_groups.get(g) or o.vertex_groups.new(name=g)).add([v.index], w, "REPLACE")
+        o.modifiers.new("rig", "ARMATURE").object = rig
+
+    # the hood bends too: its brim, forward of the brow and above the eyes, turns down on hood_brim; the rest is the
+    # head's. (A cheeks bone to puff the face out was tried and dropped: from the dock camera it did nothing.)
+    for o, bone in [(o, "hood_brim") for o in named("gl_hood")]:
+        me = o.data.copy()
+        me.transform(o.matrix_world)
+        o.data = me
+        o.parent, o.parent_type = rig, "OBJECT"
+        o.matrix_world = Matrix.Identity(4)
+        for v in me.vertices:
+            p = back @ v.co
+            w = smooth((BRIM_HINGE.y - p.y) / 0.10) * smooth((p.z + 0.02) / 0.10)
+            for g, k in (("head", 1 - w), (bone, w)):
+                if k > 0.001:
+                    (o.vertex_groups.get(g) or o.vertex_groups.new(name=g)).add([v.index], k, "REPLACE")
         o.modifiers.new("rig", "ARMATURE").object = rig
 
 
@@ -841,7 +890,26 @@ def live():
         import goblin_lp
         for m in (kit, paint, figures, gm, wa, goblin_lp, goblin_anim):
             importlib.reload(m)
+        for lib in list(bpy.data.libraries):                 # a file this session has read from cannot be written over
+            if os.path.basename(lib.filepath) == "goblin_lp.blend":
+                bpy.data.libraries.remove(lib)
         goblin_anim.build(fig=goblin_lp, live=True)
+        return
+    if "strip" in steps or "reel" in steps or "still" in steps:      # pictures of Beat 2's clips, each in its set (goblin_anim.sets)
+        empty_scene()
+        import paint
+        import goblin_anim
+        import goblin_lp
+        for m in (kit, paint, figures, gm, wa, goblin_lp, goblin_anim):
+            importlib.reload(m)
+        clips = os.environ.get("GG_CLIPS", "").split() or list(goblin_anim.sets())
+        if "strip" in steps:
+            goblin_anim.strip(os.path.join(LOOK, os.environ.get("GG_OUT") or "light2"), samples=24, names=clips, cell=(320, 440), fig=goblin_lp, live=True)
+        elif "still" in steps:
+            goblin_anim.stills(os.path.join(LOOK, "light2"), 32, clips, [int(f) for f in os.environ.get("GG_FRAME", "0").split(",")], (760, 1040), goblin_lp,
+                               face={"face": True, "front": "front"}.get(os.environ.get("GG_VIEWS"), False))
+        else:
+            goblin_anim.reel(os.path.join(kit.OUT, "work", "reel_light"), samples=16, names=clips, size=(540, 720), fig=goblin_lp, live=True)
         return
     if "build" in steps:
         empty_scene()

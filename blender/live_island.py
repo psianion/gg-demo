@@ -1,6 +1,8 @@
 """Build the kit and stand the camp island up in the open Blender session, so it can be looked at and turned.
 
-    node live.mjs run live_island.py [GG_STEPS="kit stand render"] [GG_NAME=island_hero] [GG_STAGE=sky] [GG_VIEW=hero]
+    node live.mjs run live_island.py [GG_STEPS="kit stand render"] [GG_NAME=island_hero] [GG_STAGE=sky] [GG_VIEW=hero] [GG_NIGHT=1]
+
+GG_STAGE=night is the sky stage by night, GG_NIGHT how far (0 day, 1 night): see night.py.
 
 The steps:
     kit     export every module, the manifest and the layout to out/kit (slow: every pack is imported)
@@ -38,8 +40,8 @@ def empty_scene():
 
 def fresh_modules():
     """The scripts keep caches of materials and images; after the scene is emptied those point at nothing."""
-    import camp, gameart, kit, paint, tabletop, world_assets, assemble      # noqa: E401
-    for m in (kit, paint, gameart, tabletop, camp, world_assets, assemble):
+    import camp, gameart, kit, night, paint, tabletop, world_assets, assemble      # noqa: E401
+    for m in (kit, paint, gameart, tabletop, camp, world_assets, night, assemble):
         importlib.reload(m)
     return kit, world_assets, assemble
 
@@ -60,7 +62,7 @@ def run():
         kit.setup_cycles(scene, samples=SAMPLES, width=SIZE[0], height=SIZE[1])
         os.environ.setdefault("GG_STAGE", "sky")
         os.environ.setdefault("GG_VIEW", "hero")
-        skip = {"sky": ("d20",), "table": ("cloud",)}.get(os.environ["GG_STAGE"], ())      # no dice in the sky, no clouds over the table
+        skip = {"sky": ("d20",), "night": ("d20",), "table": ("cloud",)}.get(os.environ["GG_STAGE"], ())      # no dice in the sky, no clouds over the table
         placed = assemble.assemble(scene, manifest, layout, skip=skip)
         assemble.dress(scene, layout)
         space = bpy.context.area.spaces.active           # leave the viewport looking through the camera, lit
