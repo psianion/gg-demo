@@ -32,6 +32,14 @@
       }
     </script>
     <meta name="theme-color" content="#f7f5f0" />
+    <script>
+      // the site's theme is the island's look the visitor last chose (site/theme.ts): on the root before first paint
+      try {
+        var light = localStorage.getItem('gg.light'), weather = localStorage.getItem('gg.weather'), root = document.documentElement.classList;
+        if (light === 'night') root.add('night');
+        if (weather === 'rain' || weather === 'snow') root.add(weather);
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Good Goblin | Free, open-source virtual tabletop for D&amp;D</title>

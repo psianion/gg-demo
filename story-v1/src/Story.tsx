@@ -8,6 +8,7 @@ import { clock, SHOW_HUD, snapClock, sOf, S_MAX, uOf } from './stage/clock';
 import { frameHooks, nav } from './stage/bus';
 import { seg, smooth } from './stage/ease';
 import { scroller } from './site/ui';
+import { themeSettle } from './site/theme';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -180,9 +181,9 @@ export default function Story({
       box.style.transform = '';
       root.classList.remove('gg-loading', 'story-pinned');
       root.style.removeProperty('--vh');
-      // the light chip writes the site's colours on the root (Overlay); they go with the story
-      for (const p of ['--paper', '--line', '--quiet']) root.style.removeProperty(p);
-      root.classList.remove('night');
+      // the island's look writes the site's colours on the root (Overlay); what only the scroll did goes with the
+      // story, what the visitor clicked stays
+      themeSettle();
       lenis?.start();
       lenis?.resize();
       ScrollTrigger.refresh();

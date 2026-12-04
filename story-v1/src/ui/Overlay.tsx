@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
 import { frameHooks, live, nav, sceneOut } from '../stage/bus';
+import { themeTo } from '../site/theme';
 import { clock } from '../stage/clock';
 import { lerp, seg, settle, smooth, window01 } from '../stage/ease';
-import { actions, click, type Chip } from '../stage/state';
+import { actions, click, shownAs, storyVisit, type Chip } from '../stage/state';
 import { Glyph } from './Glyph';
 import WaitlistCard from './WaitlistCard';
 import './overlay.css';
@@ -27,14 +27,6 @@ const CHIPS: { id: Chip; label: string; seg: [number, number] }[] = [
   { id: 'encounters', label: 'Encounters', seg: [6, 8] },
 ];
 
-const DAY = new THREE.Color(0xf7f5f0);
-const NIGHT = new THREE.Color(0x3c4255);
-const INK_DAY = new THREE.Color(0x222222);
-const INK_NIGHT = new THREE.Color(0xeee8da);
-const QUIET_DAY = new THREE.Color(0x4a4844);
-const QUIET_NIGHT = new THREE.Color(0xc9c3b6);
-const tmp = new THREE.Color();
-
 export default function Overlay() {
   const root = useRef<HTMLDivElement>(null);
   const [wx, setWx] = useState<'clear' | 'rain' | 'snow'>('clear');
@@ -54,26 +46,28 @@ export default function Overlay() {
     const dim = q('.product-dim');
     const card = q('.card');
     const peek = q('.peek-glyph');
-    let lastNight = -1;
     let lastWx = '';
     let last = -1;
+    // this is the story's DOM: a visit to it starts here, and what is clicked in it holds only till it ends
+    storyVisit(true);
 
     const hook = (u: number) => {
-      // site colours follow the light toggle (dark mode), blended, every surface at once
-      const n = sceneOut.night;
-      if (Math.abs(n - lastNight) > 1e-3) {
-        lastNight = n;
-        const r = document.documentElement.style;
-        r.setProperty('--paper', `#${tmp.copy(DAY).lerp(NIGHT, n * 0.85).getHexString()}`);
-        r.setProperty('--line', `#${tmp.copy(INK_DAY).lerp(INK_NIGHT, n).getHexString()}`);
-        r.setProperty('--quiet', `#${tmp.copy(QUIET_DAY).lerp(QUIET_NIGHT, n).getHexString()}`);
-        document.documentElement.classList.toggle('night', n > 0.5);
-      }
-      const eff = live.effective?.(u);
+      // the site's colours follow the island's look (site/theme.ts), blended, every surface at once
+      themeTo(sceneOut.night, sceneOut.rain, sceneOut.snow);
+      const island = live.effective?.(u);
+      const eff = island && shownAs(island); // a clicked chip shows where it is going at once (state.ts)
       if (eff && eff.weather !== lastWx) {
         lastWx = eff.weather;
         setWx(eff.weather);
       }
+      // the chips' states change with a click while u stands still
+      chips.forEach((c, i) => {
+        const [a, b] = CHIPS[i].seg;
+        c.classList.toggle('current', u >= a && u < b);
+        const on = !eff ? false : i === 0 ? eff.night > 0.5 : i === 1 ? eff.weather !== 'clear' : eff.shown;
+        c.classList.toggle('on', on);
+        c.classList.toggle('working', !!eff?.busy[CHIPS[i].id]);
+      });
       if (Math.abs(u - last) < 1e-5) return;
       last = u;
 
@@ -90,12 +84,6 @@ export default function Overlay() {
       rail.style.opacity = String(ro);
       rail.style.visibility = ro > 0.001 ? 'visible' : 'hidden';
       rail.style.setProperty('--slide', `${(1 - smooth(seg(u, 1.85, 2.1))) * 24 - smooth(seg(u, 7.95, 8.2)) * 24}px`);
-      chips.forEach((c, i) => {
-        const [a, b] = CHIPS[i].seg;
-        c.classList.toggle('current', u >= a && u < b);
-        const on = !eff ? false : i === 0 ? eff.night > 0.5 : i === 1 ? eff.weather !== 'clear' : eff.shown;
-        c.classList.toggle('on', on);
-      });
 
       const po = window01(u, 8.55, 12.98, 0.15);
       pill.style.opacity = String(po);
@@ -136,6 +124,7 @@ export default function Overlay() {
     frameHooks.push(hook);
     return () => {
       frameHooks.splice(frameHooks.indexOf(hook), 1);
+      storyVisit(false);
     };
   }, []);
 

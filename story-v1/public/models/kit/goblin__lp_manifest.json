@@ -78,6 +78,311 @@
       "seconds": 1.25,
       "loop": false,
       "use": "Brushes his palms together, a pleased nod, arms drop. Beat 1."
+    },
+    {
+      "name": "draw_taper",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": false,
+      "use": "A reach to his belt behind his right hip, a pull that draws the taper, a turn of the wrist as he looks it over. Beat 2.",
+      "taper": [
+        [
+          0,
+          "belt_loop",
+          false
+        ],
+        [
+          8,
+          "grip.r",
+          false
+        ]
+      ]
+    },
+    {
+      "name": "dip_taper",
+      "first": 0,
+      "last": 30,
+      "seconds": 1.25,
+      "loop": false,
+      "use": "Squats, holds the taper's tip in the fire till it catches, rises hunched with a hand round the flame. Beat 2.",
+      "taper": [
+        [
+          0,
+          "grip.r",
+          false
+        ],
+        [
+          16,
+          "grip.r",
+          true
+        ]
+      ],
+      "cues": {
+        "catch": 16
+      }
+    },
+    {
+      "name": "walk_shield",
+      "first": 0,
+      "last": 18,
+      "seconds": 0.75,
+      "loop": true,
+      "use": "Walk cycle in place, careful and brisk, hunched over the lit taper with a hand round its flame. Beat 2.",
+      "taper": [
+        [
+          0,
+          "grip.r",
+          true
+        ]
+      ]
+    },
+    {
+      "name": "mount",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": false,
+      "use": "Taper between his teeth, a hand on a peg each side, left foot up on the lowest, onto the post. Beat 2.",
+      "taper": [
+        [
+          0,
+          "grip.r",
+          true
+        ],
+        [
+          8,
+          "bite",
+          true
+        ]
+      ]
+    },
+    {
+      "name": "climb",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": true,
+      "use": "Up the lantern post peg by peg, in profile from its free side; one loop is two pegs, stepped by how high he is. Beat 2.",
+      "taper": [
+        [
+          0,
+          "bite",
+          true
+        ]
+      ]
+    },
+    {
+      "name": "light_lantern",
+      "first": 0,
+      "last": 66,
+      "seconds": 2.75,
+      "loop": false,
+      "use": "Swings out in front of the post, elbow hooked over the lantern's arm, takes the taper from his teeth, reaches out to the wick, it catches, he starts and grins, pinches it out, tucks it away, swings back to the post. Beat 2.",
+      "taper": [
+        [
+          0,
+          "bite",
+          true
+        ],
+        [
+          15,
+          "grip.r",
+          true
+        ],
+        [
+          46,
+          "grip.r",
+          false
+        ],
+        [
+          53,
+          "belt_loop",
+          false
+        ]
+      ],
+      "cues": {
+        "lit": 33,
+        "pinch": 46
+      }
+    },
+    {
+      "name": "slide_down",
+      "first": 0,
+      "last": 12,
+      "seconds": 0.5,
+      "loop": false,
+      "use": "Wraps the post and holds the pose he slides down in, stepped by how high he is. Beat 2."
+    },
+    {
+      "name": "land",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": false,
+      "use": "Drops off the post, lands with a squash; the hood's brim falls over his eyes. Beat 2.",
+      "cues": {
+        "contact": 7
+      }
+    },
+    {
+      "name": "fix_hood",
+      "first": 0,
+      "last": 42,
+      "seconds": 1.75,
+      "loop": false,
+      "use": "Pushes the brim back, a step back with a shift of weight, looks up at the lantern, hands on hips, a nod. Beat 2."
+    },
+    {
+      "name": "blow_out",
+      "first": 0,
+      "last": 72,
+      "seconds": 3.0,
+      "loop": false,
+      "use": "Looks up at the lantern: a wind-up and a puff, a look, then a bigger one from his toes that throws his whole body after it. Beat 2.",
+      "cues": {
+        "puff": 22,
+        "out": 52
+      }
+    },
+    {
+      "name": "throw_rope",
+      "first": 0,
+      "last": 42,
+      "seconds": 1.75,
+      "loop": false,
+      "use": "Coil off his hip, two swings over his head, the throw up at the cloud; the line snaps taut and pulls him onto his toes, both hands onto it. Beat 3.",
+      "cues": {
+        "release": 25,
+        "catch": 30
+      }
+    },
+    {
+      "name": "haul_cloud",
+      "first": 0,
+      "last": 48,
+      "seconds": 2.0,
+      "loop": true,
+      "use": "Hand over hand up a line to the cloud, leaning back; stepped by the line taken in (HAUL_SPEED). Beat 3."
+    },
+    {
+      "name": "rain_start",
+      "first": 0,
+      "last": 44,
+      "seconds": 1.83,
+      "loop": false,
+      "use": "A drop on his nose, a look up with a palm out, the brim yanked down, a hunch. Beat 3."
+    },
+    {
+      "name": "shake_cloud",
+      "first": 0,
+      "last": 60,
+      "seconds": 2.5,
+      "loop": false,
+      "use": "Both hands up on the cord, three hard yanks down. Beat 3.",
+      "cues": {
+        "shakes": [
+          22,
+          34,
+          46
+        ]
+      }
+    },
+    {
+      "name": "catch_flake",
+      "first": 0,
+      "last": 54,
+      "seconds": 2.25,
+      "loop": false,
+      "use": "Lets the cord go, a palm out, a flake lands, a peer at it, a shiver, hugs himself. Beat 3.",
+      "cues": {
+        "lands": 18
+      }
+    },
+    {
+      "name": "shoo",
+      "first": 0,
+      "last": 60,
+      "seconds": 2.5,
+      "loop": false,
+      "use": "A tug slips the loop, the rope back on his belt, both arms flapped up at the cloud twice with a hop. Beat 3.",
+      "cues": {
+        "slips": 7,
+        "belted": 15
+      }
+    },
+    {
+      "name": "scurry",
+      "first": 0,
+      "last": 12,
+      "seconds": 0.5,
+      "loop": true,
+      "use": "A quick eager trot, low and bouncy, ears up; stepped by distance (SCURRY_SPEED). Beat 4."
+    },
+    {
+      "name": "drag_sack",
+      "first": 0,
+      "last": 18,
+      "seconds": 0.75,
+      "loop": true,
+      "use": "Walking backward, sat back, both hands on the sack, heaving at each step; stepped by distance (DRAG_SPEED). Beat 4."
+    },
+    {
+      "name": "tip_sack",
+      "first": 0,
+      "last": 64,
+      "seconds": 2.67,
+      "loop": false,
+      "use": "Heaves the sack up mouth down, three shakes (a bundle out at each), flings it aside, hops back. Beat 4.",
+      "cues": {
+        "shakes": [
+          26,
+          34,
+          42
+        ],
+        "fling": 46,
+        "hop": [
+          48,
+          60
+        ]
+      }
+    },
+    {
+      "name": "line_up",
+      "first": 0,
+      "last": 40,
+      "seconds": 1.67,
+      "loop": false,
+      "use": "A hand on his hip, the other arm sweeping out at them twice: into line. Beat 4."
+    },
+    {
+      "name": "nudge",
+      "first": 0,
+      "last": 48,
+      "seconds": 2.0,
+      "loop": false,
+      "use": "Reaches out a foot and prods the nearest one's shin, then hops back, arms up, as it comes apart. Beat 4.",
+      "cues": {
+        "prod": 14,
+        "hop": [
+          24,
+          38
+        ]
+      }
+    },
+    {
+      "name": "clap",
+      "first": 0,
+      "last": 36,
+      "seconds": 1.5,
+      "loop": false,
+      "use": "Two claps in front of his chest: pack up. Beat 4, the second click.",
+      "cues": {
+        "claps": [
+          10,
+          20
+        ]
+      }
     }
   ],
   "secondary_bones": [
@@ -111,6 +416,7 @@
     "gl_pouch_flap",
     "gl_pouch_stud",
     "gl_rope",
+    "gl_taper_loop",
     "gl_thumb",
     "gl_toe",
     "gl_tooth",
@@ -118,5 +424,74 @@
     "gl_wrap"
   ],
   "fallback_clips": "76 pack clips (Idle, Walking_A, Interact, Sit_Chair_Idle and so on) are kept in the out/lib .blend only",
-  "paint": "one flat colour a face, in vertex colour"
+  "paint": "one flat colour a face, in vertex colour",
+  "taper": {
+    "sockets": {
+      "grip.r": {
+        "parent": "hand.r",
+        "at": [
+          -1.1011,
+          -0.059,
+          1.3001
+        ],
+        "along": [
+          -0.0,
+          -1.0,
+          -0.0
+        ]
+      },
+      "bite": {
+        "parent": "head",
+        "at": [
+          0.1772,
+          -0.4806,
+          1.7672
+        ],
+        "along": [
+          0.7498,
+          -0.2999,
+          0.5898
+        ]
+      },
+      "belt_loop": {
+        "parent": "hips",
+        "at": [
+          -0.2,
+          0.235,
+          0.8005
+        ],
+        "along": [
+          -0.12,
+          0.16,
+          0.9798
+        ]
+      }
+    },
+    "rides": "a child of the socket bone, its grip at the bone's head and its stick along the bone (the bone's +Y); `at` and `along` are the bone at rest in the rig's own units, 1 / scale of them to a metre. Clips without a `taper` entry leave it in belt_loop, out; an entry is [frame, socket, lit] from that frame on.",
+    "scale": 1.9915,
+    "rest": "belt_loop"
+  },
+  "hood_brim": {
+    "bone": "hood_brim",
+    "degrees": 32.0,
+    "note": "keyed by the clips as `brim` 0 to 1 of that turn: up everywhere but land, which drops it, and fix_hood, which pushes it back"
+  },
+  "beat2": {
+    "units_per_metre": 1.9915,
+    "post": 0.42,
+    "post_yaw": -90.0,
+    "climb_rise": 0.6799999999999999,
+    "mount_t": 0.35,
+    "top_t": 2.32,
+    "mount_from": [
+      0.0603,
+      0.0904,
+      0.0
+    ],
+    "drop": 0.36,
+    "fire": 1.0001,
+    "step_back": 0.1004,
+    "walk_shield_speed": 0.5599,
+    "look_up": 46
+  }
 }

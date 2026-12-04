@@ -141,6 +141,7 @@ export async function build(mixers: THREE.AnimationMixer[], plan?: Plan): Promis
       node.userData.slot = inst.slot;
       node.userData.bounds = variant.bounds;
       (inst.slot === 'd20' ? loose : root).add(node);
+      if (inst.slot === 'sack') moving.add(node); // the Encounters chip drags it about (chips.ts)
       if (!PLAY) return;
       const loops = new Set((variant.clips ?? []).filter((c) => c.loop).map((c) => c.name));
       const clips = gltf.animations.filter((a) => loops.has(a.name));

@@ -84,6 +84,21 @@
 .chip.on .chip-ring {
   box-shadow: 0 0 0 1.5px var(--line), 0 0 0 5px #b0913f, 0 0 0 6.5px var(--line);
 }
+/* clicked: the chip already shows where it is going; its glyph breathes until the goblin has done it */
+.chip.working .glyph {
+  animation: chip-working 0.9s ease-in-out infinite alternate;
+}
+@keyframes chip-working {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chip.working .glyph {
+    animation: none;
+    opacity: 0.55;
+  }
+}
 .chip-label {
   font-family: 'Metamorphous', var(--font-quiet);
   font-size: 0.82rem;

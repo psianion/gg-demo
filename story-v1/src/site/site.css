@@ -395,6 +395,54 @@ a:hover .mount img,
   display: flex;
   justify-content: center;
 }
+/* the island's weather, a little of it, in the band behind the nav: a light drizzle, or flakes (styles.css :root.rain,
+   .snow). Fades out below the band; off under reduced motion */
+.site-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 -24px;
+  z-index: -1;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+  -webkit-mask-image: linear-gradient(#000 40%, transparent);
+  mask-image: linear-gradient(#000 40%, transparent);
+}
+:root.rain .site-header::before {
+  opacity: 0.5;
+  background-image:
+    repeating-linear-gradient(104deg, transparent 0 22px, color-mix(in srgb, #6f8bab 70%, transparent) 22px 23px, transparent 23px 61px),
+    repeating-linear-gradient(104deg, transparent 0 37px, color-mix(in srgb, #6f8bab 45%, transparent) 37px 38px, transparent 38px 89px);
+  background-size: 61px 18px, 89px 26px;
+  animation: header-drizzle 0.9s linear infinite;
+}
+:root.snow .site-header::before {
+  opacity: 0.8;
+  background-image:
+    radial-gradient(circle at 20% 30%, #f4f7fb 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 70% 60%, color-mix(in srgb, #dfe7f1 80%, transparent) 0 1.2px, transparent 1.8px);
+  background-size: 73px 41px, 47px 53px;
+  animation: header-flakes 7s linear infinite;
+}
+:root.snow:not(.night) .site-header::before {
+  filter: drop-shadow(0 0 0.5px #9aa8bd);
+}
+@keyframes header-drizzle {
+  to {
+    background-position: -4px 18px, -6px 26px;
+  }
+}
+@keyframes header-flakes {
+  to {
+    background-position: 30px 41px, -20px 106px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root.rain .site-header::before,
+  :root.snow .site-header::before {
+    display: none;
+  }
+}
 .pill-nav {
   display: flex;
   align-items: center;

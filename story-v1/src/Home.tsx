@@ -5,9 +5,12 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Play } from '@phosphor-icons/react';
 import Stage from './stage/Stage';
 import { HERO_REST, compFor } from './hero/film/stages/hero';
-import { frameHooks, nav, prm, sceneOut } from './stage/bus';
+import { frameHooks, live, nav, prm, sceneOut } from './stage/bus';
 import { clock } from './stage/clock';
 import { seg, smooth } from './stage/ease';
+import { click, shownAs, type Weather } from './stage/state';
+import { themeSettle, themeTo } from './site/theme';
+import { Glyph } from './ui/Glyph';
 import { useWaitlist } from './site/Waitlist';
 import { usePageMeta } from './site/meta';
 import { BETA_STARTS } from './site/content/home';
@@ -124,6 +127,7 @@ export default function Home() {
   const title = useRef<HTMLHeadingElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
+  const chipRow = useRef<HTMLDivElement>(null);
   const join = useWaitlist();
   usePageMeta();
 
@@ -234,7 +238,7 @@ export default function Home() {
 
   // the words come in as the paint finishes crossing, when the camera has nearly drawn back and the
   // island has settled to the right, so they never sit over the drawing; under reduced motion they
-  // are simply there
+  // are simply there. The island's two chips come in with them
   useEffect(() => {
     let last = -1;
     const hook = () => {
@@ -243,12 +247,52 @@ export default function Home() {
       last = k;
       text.current.style.opacity = String(k);
       text.current.style.transform = k < 1 ? `translateY(${(1 - k) * 14}px)` : '';
+      if (chipRow.current) {
+        chipRow.current.style.opacity = String(k);
+        chipRow.current.style.visibility = k > 0.001 ? 'visible' : 'hidden';
+      }
     };
     frameHooks.push(hook);
     return () => {
       frameHooks.splice(frameHooks.indexOf(hook), 1);
     };
   }, []);
+
+  // THE ISLAND IS THE SITE'S THEME SWITCH. Its Light and Weather chips sit beside it at rest, and the goblin plays
+  // the same takes there as in the story (island/chips.ts reads the clicks off the same queue). The site's colours
+  // follow the island live; leaving the page puts back what the visitor chose
+  const [wx, setWx] = useState<Weather>('clear');
+  const [chipOn, setChipOn] = useState({ light: false, weather: false });
+  const [chipBusy, setChipBusy] = useState({ light: false, weather: false });
+  useEffect(() => {
+    let lastWx = '', lastOn = '', lastBusy = '';
+    const hook = () => {
+      if (phase.current === 'rest' && sceneOut.island) themeTo(sceneOut.night, sceneOut.rain, sceneOut.snow);
+      const island = live.effective?.(clock.u);
+      if (!island) return;
+      const eff = shownAs(island); // a clicked chip shows where it is going at once (state.ts)
+      if (eff.weather !== lastWx) setWx((lastWx = eff.weather));
+      const on = `${eff.night > 0.5} ${eff.weather !== 'clear'}`;
+      if (on !== lastOn) {
+        lastOn = on;
+        setChipOn({ light: eff.night > 0.5, weather: eff.weather !== 'clear' });
+      }
+      const busy = `${eff.busy.light} ${eff.busy.weather}`;
+      if (busy !== lastBusy) {
+        lastBusy = busy;
+        setChipBusy({ light: eff.busy.light, weather: eff.busy.weather });
+      }
+    };
+    frameHooks.push(hook);
+    return () => {
+      frameHooks.splice(frameHooks.indexOf(hook), 1);
+      themeSettle();
+    };
+  }, []);
+  const press = (id: 'light' | 'weather') => {
+    const eff = live.effective?.(clock.u);
+    if (eff) click(id, eff);
+  };
 
   // the curtain: as the hero scrolls away the island draws back (smaller, drifting up, fading a little)
   // and the words lift and fade, scrubbed to the scroll. Only the DOM wrappers move, never the stage, and
@@ -422,6 +466,23 @@ export default function Home() {
           {/* the film's hero life (heroLife.ts) fades the page's grid ghost in on load and expects it
               to be there; this empty one stands in for it while the film's page furniture is off */}
           <div id="hero-gridghost" hidden />
+        </div>
+        <div className="home-chips" ref={chipRow} role="group" aria-label="The island's light and weather">
+          {(['light', 'weather'] as const).map((id) => (
+            <button
+              key={id}
+              type="button"
+              className={`home-chip${chipOn[id] ? ' on' : ''}${chipBusy[id] ? ' working' : ''}`}
+              aria-pressed={chipOn[id]}
+              aria-busy={chipBusy[id]}
+              onClick={() => press(id)}
+            >
+              <span className="home-chip-ring">
+                <Glyph name={id === 'weather' ? `weather-${wx}` : id} />
+              </span>
+              <span className="home-chip-label">{id === 'light' ? 'Light' : 'Weather'}</span>
+            </button>
+          ))}
         </div>
         <div className="wrap grid home-grid">
           <div className="home-text" ref={text}>
