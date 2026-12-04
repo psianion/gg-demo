@@ -170,7 +170,7 @@ export function createDirector(hero: Hero, opts: { onDieFire: () => void }): Dir
     gaitOf(scrollE.stride, scrollE.moving, gaitA);
 
     // ---- a click clip on top
-    if (!actions.cur && actions.queue.length) startNext(u);
+    if (!actions.cur && actions.queue.length && !actions.island) startNext(u);
     const cur = actions.cur;
     let w = 0;
     if (cur) {

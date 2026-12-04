@@ -7,6 +7,7 @@ import { createBlockout, clocks, DRAWN, type Blockout } from '../island/blockout
 import { LIFE, stepLife } from '../island/life';
 import { createFire, type Fire } from '../island/fire';
 import { createDock, type Dock, type DockAt } from '../island/dock';
+import { createChips, type Chips, type ChipsLook } from '../island/chips';
 import { createHeroLife, type HeroLife } from '../hero/film/stages/heroLife.ts';
 import { rig } from '../hero/film/stages/trilayer.ts';
 import { prmAmbient } from '../hero/film/stages/rigs.ts';
@@ -20,17 +21,19 @@ import {
 } from './camera';
 import { buildWorld, newPropState } from './world';
 import { createDirector, type Director } from './director';
+import { actions } from './state';
 import { frameHooks, stats, prm, sceneOut, live as bus, nav, capture } from './bus';
 
 const DEG = Math.PI / 180;
 /** how far the island leans toward the mouse at the window's edge, in degrees */
 const FOLLOW = { yaw: 16, pitch: 6 };
 
-// BEATS 0 AND 1 (rebuild). The hero is the kit island, and the kit docks it onto its map sheet over the first two
-// units of scroll (island/dock.ts); the old film takes over at the end of that, until its beats are rebuilt too.
+// BEATS 0 TO 2 (rebuild). The hero is the kit island, and the kit docks it onto its map sheet over the first two
+// units of scroll (island/dock.ts); the goblin acts out the three chips on it from 2 to 8 (island/chips.ts); the old
+// film takes over at the end of that, until its beats are rebuilt too.
 // The kit is in metres, about 5.2 from middle to rim, and its front faces +Z; the hero camera stands on the -Z
 // side of an island 2.6 units from middle to rim.
-const KIT_UNTIL = 2;
+const KIT_UNTIL = 8;
 const KIT_SCALE = ISLAND_RX / 7.2; // smaller than rim-to-rim, so its tall trees stay inside the hero frame
 // its rim, as the film's framings take one: docking ends on the film's own dock framing of it (camera.ts)
 const KIT_RIM = Array.from({ length: 48 }, (_, i) => {
@@ -47,13 +50,19 @@ interface KitHero {
   // the camera's way in (blender/hero_dolly.py): where it is, frame by frame, relative to where it rests.
   // While the page loads it only creeps along the start of the move; the rest is run with the paint
   move: Dolly;
-  // the wash of sky round the island: how far in it is (0 to 1, with the paint), its middle and reach on screen
-  sky: { uSky: THREE.IUniform<number>; uCentre: THREE.IUniform<THREE.Vector2>; uReach: THREE.IUniform<THREE.Vector2> };
+  // the wash of sky round the island: how far in it is (0 to 1, with the paint), its middle and reach on screen, and
+  // its colours (the night turns them)
+  sky: {
+    uSky: THREE.IUniform<number>; uCentre: THREE.IUniform<THREE.Vector2>; uReach: THREE.IUniform<THREE.Vector2>;
+    uLow: THREE.IUniform<THREE.Color>; uMid: THREE.IUniform<THREE.Color>; uHigh: THREE.IUniform<THREE.Color>;
+  };
   fog: THREE.Fog;
   // the campfire's embers, smoke and flicker (fire.ts), once the models are in
   fire: Fire | null;
   // the island's own space, and the docking in it (dock.ts), once the models are in
   turn: THREE.Group; dock: Dock | null;
+  // the chips after it (chips.ts, u 2 to 8), and the lights the night and the weather turn
+  chips: Chips | null; lights: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight };
   // a page that comes back mid-beat is not shown the entrance: the island is there, painted
   skip: boolean;
 }
@@ -95,10 +104,11 @@ const SKY = /* glsl */ `
   uniform float uSky;
   uniform vec2 uCentre;
   uniform vec2 uReach;
+  uniform vec3 uLow, uMid, uHigh; // by day (0.961, 0.824, 0.651), (0.973, 0.918, 0.824), (0.914, 0.937, 0.941); chips.ts turns them by night
   varying vec2 vNdc;
   void main() {
     vec2 q = (vNdc - uCentre) / uReach; // 1 at the island's rim
-    vec3 low = vec3(0.961, 0.824, 0.651), mid = vec3(0.973, 0.918, 0.824), high = vec3(0.914, 0.937, 0.941);
+    vec3 low = uLow, mid = uMid, high = uHigh;
     float t = clamp(0.5 + q.y * 0.22, 0.0, 1.0);
     vec3 c = t < 0.5 ? mix(low, mid, t * 2.0) : mix(mid, high, t * 2.0 - 1.0);
     float a = uSky * (1.0 - smoothstep(1.0, 2.3, length(q))) * (1.0 - smoothstep(0.75, 1.0, abs(vNdc.y)));
@@ -113,7 +123,10 @@ function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(HAZE, 1, 100);
   scene.fog = fog;
-  const sky = { uSky: { value: 0 }, uCentre: { value: new THREE.Vector2() }, uReach: { value: new THREE.Vector2(1, 1) } };
+  const sky = {
+    uSky: { value: 0 }, uCentre: { value: new THREE.Vector2() }, uReach: { value: new THREE.Vector2(1, 1) },
+    uLow: { value: new THREE.Color(0.961, 0.824, 0.651) }, uMid: { value: new THREE.Color(0.973, 0.918, 0.824) }, uHigh: { value: new THREE.Color(0.914, 0.937, 0.941) },
+  };
   const backdrop = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
     new THREE.ShaderMaterial({
@@ -126,7 +139,8 @@ function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
   );
   backdrop.frustumCulled = false;
   scene.add(backdrop);
-  scene.add(new THREE.HemisphereLight('#e6ecff', '#7a6650', 1.15));
+  const hemi = new THREE.HemisphereLight('#e6ecff', '#7a6650', 1.15);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight('#ffd9a8', 1.75);
   key.position.set(0.52, 0.74, -0.42).multiplyScalar(22);
   key.castShadow = true;
@@ -147,7 +161,10 @@ function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
   turn.scale.setScalar(KIT_SCALE);
   turn.add(float);
   scene.add(key, key.target, fill, turn);
-  return { scene, float, root, mixers: [], draw, since, loaded: false, ready: false, paintAt: null, move, sky, fog, fire: null, turn, dock: null, skip: false };
+  return {
+    scene, float, root, mixers: [], draw, since, loaded: false, ready: false, paintAt: null, move, sky, fog, fire: null, turn, dock: null,
+    chips: null, lights: { hemi, key }, skip: false,
+  };
 }
 
 interface RoomPose { dir: THREE.Vector3; d: number; look: THREE.Vector3 }
@@ -181,10 +198,14 @@ function StageScene() {
       onDieFire: () => window.dispatchEvent(new CustomEvent('gg-die')),
     });
     dir.current = d;
-    bus.effective = d.effective;
+    // the rail reads the toggles off the kit island while it is on screen, off the old film after it
+    bus.effective = (u) => {
+      const chips = kit.current?.chips;
+      return chips && u <= KIT_UNTIL ? chips.effective(u) : d.effective(u);
+    };
     world.taperMount(world.hero.goblin.armR.wrist);
     gl.localClippingEnabled = true;
-    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__stage = { world, life: l, director: d, camera, gl, clock, rig, ps };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__stage = { world, life: l, director: d, camera, gl, clock, rig, ps, prm };
     return () => {
       l.dispose();
       life.current = null;
@@ -209,12 +230,21 @@ function StageScene() {
         return buildKit(mixers, plan)
           .then((built) => Promise.all([built, createDock(built, KIT_SCALE)]))
           .then(([built, dock]) => {
+            // the blockout learns the island first, so the chips' weather goes on over its pop and paint
+            k.draw.attach(built.root);
+            const S = k.sky;
+            return Promise.all([built, dock, createChips(built, dock, {
+              scene: k.scene, lights: k.lights, sky: { low: S.uLow.value, mid: S.uMid.value, high: S.uHigh.value }, fog: k.fog, mixers,
+              popped: k.draw.popped,
+            })]);
+          })
+          .then(([built, dock, chips]) => {
             if (!on) return;
             k.root.add(built.root);
-            k.draw.attach(built.root);
             k.fire = createFire(built.root, k.draw.popped);
             k.turn.add(dock.sheet);
             k.dock = dock;
+            k.chips = chips;
             k.mixers = mixers;
             k.loaded = true;
           });
@@ -466,6 +496,7 @@ function StageScene() {
     // ---- camera
     const roomMode = inRoom(u);
     let docked: DockAt | null = null;
+    let look: ChipsLook | null = null;
     if (!roomMode) {
       let p = reduced ? heldPose(u, f) : islandPose(u, f, pose);
       const hero = u <= KIT_UNTIL ? kit.current : null;
@@ -478,12 +509,19 @@ function StageScene() {
         pose.el = KIT_VIEW.el;
         p = pose;
         docked = hero.dock?.at(u) ?? null;
+        // the chips (u 2 to 8, and a click at any u): the goblin, the props, the night and the weather
+        look = hero.chips?.at(u, dt, reduced) ?? null;
         const end = kitDock.current;
         if (docked && end) {
           p.look.lerp(end.look, docked.glide);
           p.az = lerp(p.az, end.az, docked.turn);
           p.el = lerp(p.el, end.el, docked.turn);
           p.d = Math.exp(lerp(Math.log(p.d), Math.log(end.d), docked.dolly));
+        }
+        // the small drift toward his climb (blender/chips.py): the look point up, the camera with it, and in a little
+        if (look) {
+          p.look.y += look.up * KIT_SCALE;
+          p.d *= 1 - look.into;
         }
         // the way in gives way to the scroll
         const w = 1 - smooth(seg(u, 0, 0.06));
@@ -558,8 +596,15 @@ function StageScene() {
     // ---- the director: goblin + prop state; then the props
     const lens = roomMode ? rtCam : cam;
     lens.updateMatrixWorld();
+    actions.island = !!look;
+    // past the kit island (u 8) it finishes its own takes at once, so nothing is left paused or handed to the director
+    if (!look) kit.current?.chips?.settle();
     if (l.entranceDone()) d.frame(u, dt, lens, ps);
-    sceneOut.night = ps.night;
+    // the site's palette follows whichever island is on screen
+    sceneOut.night = look ? look.night : ps.night;
+    sceneOut.rain = look ? look.rain : ps.rain;
+    sceneOut.snow = look ? look.snow : ps.snow;
+    sceneOut.island = !!look;
     sceneOut.freeze = ps.freeze;
     world.updateIsland(u, ps, L.wt, lens, l.entranceDone() ? d.hands : handsSpare, l.entranceDone(), l.toggles);
 
@@ -607,7 +652,7 @@ function StageScene() {
         // the entrance has set the lamps, since the fire's flicker rides on them
         stepLife(dt, m);
         LIFE.uAway.value = docked?.away ?? 0;
-        k.fire?.update(dt * m, m);
+        k.fire?.update(dt * m, m, look?.lantern ?? 0);
         if (k.dock) k.dock.rope.visible = k.draw.popped(k.dock.lip[0], k.dock.lip[1]) > 0.5;
         // the single-hero page rests the island right of centre (hero.ts HERO_REST): the lens turns to that as
         // the paint crosses, so the drawing has the whole window and the painted island settles to the right
@@ -630,6 +675,9 @@ function StageScene() {
         // haze begins at the island's near rim and thickens behind it; it clears with the sky, off the sheet
         k.fog.near = cam.position.length() - 5.2 * KIT_SCALE + (1 - sky) * 400;
         k.fog.far = k.fog.near + 40 * KIT_SCALE;
+        // the night's and the weather's lights over the lamps the blockout has set, his brim, the taper's flame, the
+        // line, the stars behind the island (all after his mixer has run and the lens has its last turn)
+        k.chips?.after(dt * m, m, cam);
         gl.render(k.scene, cam);
       } else {
         // the film's own island (past the docking, or if the kit could not load) has no paint to wait for

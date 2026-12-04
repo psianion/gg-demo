@@ -19,8 +19,10 @@ from mathutils import Matrix, Quaternion, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import camp  # noqa: E402
 import goblin_mini as gm  # noqa: E402
 import kit  # noqa: E402
+import world_assets as wa  # noqa: E402
 
 FPS = 24
 KIT = os.path.join(kit.OUT, "kit")
@@ -93,6 +95,11 @@ def two_bone(start, target, a, b, pole):
     return start + u * x + p * h, start + u * d
 
 
+BRIM_DROP = 32.0                    # degrees the hood's brim turns down over his eyes at brim = 1 (goblin_lp's hood_brim bone)
+EAR_PIN = (42.0, 7.0)               # degrees his ears sweep back and droop at ears = 1
+CHEEK_PUFF = (0.30, 0.10, 0.16)     # how much wider, taller and further forward his cheeks swell at cheeks = 1 (goblin_lp's cheeks bone)
+
+
 class Body:
     """Rest data of the rig and the solve from a few controls to a matrix for every body bone."""
 
@@ -107,6 +114,19 @@ class Body:
                         (r[f"foot.{s}"].translation - r[f"lowerleg.{s}"].translation).length) for s in "lr"}
         self.shoulder = {s: r[f"upperarm.{s}"].translation.copy() for s in "lr"}
         self.ankle = {s: r[f"foot.{s}"].translation.copy() for s in "lr"}
+        # the ground under the ball of each foot, from its ankle
+        self.ball = {s: Vector((r[f"toes.{s}"].translation.x - self.ankle[s].x, r[f"toes.{s}"].translation.y - self.ankle[s].y, -self.ankle[s].z)) for s in "lr"}
+        # the hollow of each hand, where a held thing lies (the right hand's from its grip socket, the left its mirror),
+        # at rest: from the wrist to it, the way its thumb side points, the way the fingers point, and the thumb
+        # side again as the forearm has it
+        self.grip = {}
+        if "grip.r" in r:
+            at, along = r["grip.r"].translation, r["grip.r"].to_3x3() @ Vector((0, 1, 0))
+            for s, flip in (("r", 1), ("l", -1)):
+                p, d = Vector((at.x * flip, at.y, at.z)), Vector((along.x * flip, along.y, along.z)).normalized()
+                self.grip[s] = (p - r[f"wrist.{s}"].translation, d, (r[f"wrist.{s}"].to_3x3() @ Vector((0, 1, 0))).normalized(), r[f"lowerarm.{s}"].to_3x3().inverted() @ d)
+        if "hood_brim" in r:        # the brim turns about the line across the head, wherever the head is turned
+            self.brim = r["hood_brim"].to_3x3().inverted() @ Vector((1, 0, 0))
 
     def inherit(self, pose, bone):
         p = self.parent[bone]
@@ -114,29 +134,50 @@ class Body:
 
     def solve(self, c):
         r, pose = self.rest, {"root": self.rest["root"].copy()}
-        pose["hips"] = turned(Matrix.Translation(c["hip"]) @ self.inherit(pose, "hips"), *c["hip_rot"])
-        for b in ("spine", "chest", "head"):
-            pose[b] = turned(self.inherit(pose, b), *c[b])
+        if c.get("turn"):           # the whole body turned `turn` degrees to his left: the bends after it are his own, not the rig's
+            face = Matrix.Rotation(math.radians(c["turn"]), 4, "Z")
+            m0 = Matrix.Translation(c["hip"]) @ self.inherit(pose, "hips")
+            h = Matrix.Translation(m0.translation)
+            pose["hips"] = h @ face @ rot(*c["hip_rot"]) @ h.inverted() @ m0
+            for b in ("spine", "chest", "head"):
+                m0 = self.inherit(pose, b)
+                h = Matrix.Translation(m0.translation)
+                pose[b] = h @ face @ rot(*c[b]) @ face.inverted() @ h.inverted() @ m0
+        else:
+            pose["hips"] = turned(Matrix.Translation(c["hip"]) @ self.inherit(pose, "hips"), *c["hip_rot"])
+            for b in ("spine", "chest", "head"):
+                pose[b] = turned(self.inherit(pose, b), *c[b])
+        if "hood_brim" in r:
+            pose["hood_brim"] = self.inherit(pose, "hood_brim") @ Matrix.Rotation(math.radians(BRIM_DROP * c.get("brim", 0.0)), 4, self.brim)
+        if "cheeks" in r:           # it only swells: bake() keys its scale
+            pose["cheeks"] = self.inherit(pose, "cheeks")
         chest_turn = pose["chest"].to_3x3() @ r["chest"].to_3x3().inverted()
         for s, side in (("l", 1), ("r", -1)):
             arm = c[f"arm_{s}"]
             up0 = self.inherit(pose, f"upperarm.{s}")
             start = up0.translation.copy()
-            if arm.get("space", "chest") == "chest":
-                target, pole = start + chest_turn @ arm["off"], chest_turn @ arm["pole"]
+            if "grip" in arm:
+                self.hold(pose, s, arm, up0)
             else:
-                target, pole = arm["off"], arm["pole"]
-            elbow, wrist = two_bone(start, target, *self.arm[s], pole)
-            pose[f"upperarm.{s}"] = aimed(up0, elbow - start)
-            pose[f"lowerarm.{s}"] = aimed(self.inherit(pose, f"lowerarm.{s}"), wrist - elbow, arm.get("twist", 0.0) * side)
-            hp, hr, hy = arm.get("hand", (0, 0, 0))
-            pose[f"wrist.{s}"] = self.inherit(pose, f"wrist.{s}") @ rot(hp, hr, hy * side)
+                if arm.get("space", "chest") == "chest":
+                    target, pole = start + chest_turn @ arm["off"], chest_turn @ arm["pole"]
+                else:
+                    target, pole = arm["off"], arm["pole"]
+                elbow, wrist = two_bone(start, target, *self.arm[s], pole)
+                pose[f"upperarm.{s}"] = aimed(up0, elbow - start)
+                pose[f"lowerarm.{s}"] = aimed(self.inherit(pose, f"lowerarm.{s}"), wrist - elbow, arm.get("twist", 0.0) * side)
+                hp, hr, hy = arm.get("hand", (0, 0, 0))
+                pose[f"wrist.{s}"] = self.inherit(pose, f"wrist.{s}") @ rot(hp, hr, hy * side)
             pose[f"hand.{s}"] = self.inherit(pose, f"hand.{s}")
 
             foot = c[f"foot_{s}"]
             hip0 = self.inherit(pose, f"upperleg.{s}")
             joint = hip0.translation.copy()
-            knee, ankle = two_bone(joint, self.ankle[s] + foot["off"], *self.leg[s], Vector(foot.get("pole", (side * 0.18, -1, 0.05))))
+            if "ball" in foot:      # led by the ground under the ball of the foot, so it stays put as the heel lifts
+                at = Vector(foot["ball"]) - rot(foot.get("pitch", 0.0), 0.0, foot.get("yaw", 0.0) * side).to_3x3() @ self.ball[s]
+            else:
+                at = self.ankle[s] + foot["off"]
+            knee, ankle = two_bone(joint, at, *self.leg[s], Vector(foot.get("pole", (side * 0.18, -1, 0.05))))
             pose[f"upperleg.{s}"] = aimed(hip0, knee - joint)
             pose[f"lowerleg.{s}"] = aimed(self.inherit(pose, f"lowerleg.{s}"), ankle - knee)
             pose[f"foot.{s}"] = Matrix.Translation(ankle) @ rot(foot.get("pitch", 0.0), 0.0, foot.get("yaw", 0.0) * side) @ r[f"foot.{s}"].to_3x3().to_4x4()
@@ -144,6 +185,39 @@ class Body:
             if f"lid.{s}" in r:
                 pose[f"lid.{s}"] = turned(self.inherit(pose, f"lid.{s}"), pitch=40 * c.get("blink", 0.0))
         return pose
+
+    def hold(self, pose, s, arm, up0):
+        """An arm led by what its hand holds: the hollow of the hand goes to `grip` and the thumb's side of it points
+        along `stick`, both in his own space. That leaves the hand free to turn about the stick: it takes the turn
+        that lets the fingers run on from the forearm most nearly, the wrist where the arm can reach it. The forearm
+        then twists toward the hand as far as it can. `belt` and `bite` (0 to 1) take the hand to the taper where it
+        sits in that socket."""
+        goal, along = Vector(arm["grip"]), Vector(arm["stick"]).normalized()
+        for name in ("belt_loop", "bite"):
+            k = arm.get(name.split("_")[0], 0.0)
+            if k > 0 and name in self.rest:
+                socket = self.inherit(pose, name)
+                goal, along = goal.lerp(socket.translation, k), along.lerp(socket.to_3x3() @ Vector((0, 1, 0)), k).normalized()
+        off, thumb, fingers, by_forearm = self.grip[s]
+        start, pole = up0.translation.copy(), Vector(arm["pole"])
+        lay = thumb.rotation_difference(along).to_matrix()
+
+        def turned_by(phi):         # how well a turn about the stick sits, the hand's turn in all, the elbow and the wrist
+            turn = Matrix.Rotation(phi, 3, along) @ lay
+            want = goal - turn @ off
+            elbow, wrist = two_bone(start, want, *self.arm[s], pole)
+            return (wrist - elbow).normalized().dot(turn @ fingers) - 4.0 * (want - wrist).length, turn, elbow, wrist
+
+        phi, step = max((k / 24 * TAU for k in range(24)), key=lambda p: turned_by(p)[0]), TAU / 48
+        for _ in range(5):
+            phi, step = max((phi - step, phi, phi + step), key=lambda p: turned_by(p)[0]), step / 2
+        _, turn, elbow, wrist = turned_by(phi)
+        pose[f"upperarm.{s}"] = aimed(up0, elbow - start)
+        fore = aimed(self.inherit(pose, f"lowerarm.{s}"), wrist - elbow)
+        want = fore.to_3x3().inverted() @ along
+        twist = math.atan2(by_forearm.z * want.x - by_forearm.x * want.z, by_forearm.x * want.x + by_forearm.z * want.z)
+        pose[f"lowerarm.{s}"] = fore @ Matrix.Rotation(twist, 4, "Y")
+        pose[f"wrist.{s}"] = Matrix.Translation(wrist) @ (turn @ self.rest[f"wrist.{s}"].to_3x3()).to_4x4()
 
     def basis(self, pose, bone):
         return self.inherit(pose, bone).inverted() @ pose[bone] if self.parent[bone] else self.rest[bone].inverted() @ pose[bone]
@@ -438,6 +512,833 @@ def dust_hands(t):
     return c
 
 
+# ---------------------------------------------------------------- Beat 2: light (blender/chips.py says where and when)
+# He lights the lantern with the taper from his belt, and blows it out again. These clips lead each hand by the hollow
+# of its grip and each foot by the ground under its ball (Body.hold, `ball`), and all name the same controls, so any
+# two of them blend (mixc). Lengths are in the rig's own units unless they say metres.
+#
+# They are staged for the dock camera, which looks along the island's +Y from its near edge, low and level. He climbs
+# the lantern post on its free side, the island's +X (the seat log lies against its other side and the chest stands
+# behind it), so the camera has him in profile on the way up. At the top he swings out in front of the post onto the
+# camera's side of the lantern's arm, his back to it and an elbow hooked back over it, and reaches out along it to the
+# lantern: the camera has him three-quarter, the taper and the wick between him and the sky. He slides down the same
+# side and drops off it toward the camera, where he stands in profile to the lantern.
+M = 1 / wa.GOBLIN_SCALE                                 # the rig's units to a metre
+TAPER_TIP = wa.TAPER["tip"] * M                         # along the taper from its grip to the top of the wax
+TAPER_FLAME = (wa.TAPER["flame"] + 0.05) * M            # and to the middle of its flame
+LOOK = (Vector((-0.26, -0.52, 1.02)), Vector((0.10, -0.15, 1.0)))       # the taper held up to be looked over: grip, and the way it points
+SHIELD = (Vector((-0.24, -0.50, 0.72)), Vector((0.05, -0.50, 0.866)))   # and carried lit: low and tipped forward, the flame clear of his nose
+FIRE = 1.00 * M                                         # the middle of the fire in front of him as he dips the taper: his toes short of its stones
+DIP = Vector((0.0, -FIRE + 0.22, 0.80))                 # where the wick goes: into the near flames, 0.4 m up
+POST_YAW = -90.0                                        # his turn while he is on the post (chips.py): facing the island's -X, from its +X side
+POST_OFF = 0.42                                         # metres from the post's middle to his root while he is on it
+POST = POST_OFF * M
+CLIMB_RISE = 2 * (wa.PEGS[1][0] - wa.PEGS[0][0])        # metres his root goes up in one loop of the climb: two pegs
+MOUNT_T, TOP_T = 0.35, 2.32                             # the climb is played from this second of itself to this one: from the lowest peg to the top one
+MOUNT_FROM = Vector((0.12, 0.18, 0))                    # where he stands at the foot of the post: back from his place on it, toward the camera
+DROP = 0.36                                             # metres above the post's foot where the slide ends and he lets go
+LAND_AT = 7                                             # the frame of `land` at which his feet meet the ground
+HANDS, FEET = (0.30, 0.90), (0.31, 0.58)                # the part of a climb loop a hand is on its peg, and a foot
+ARM = Vector((camp.FIRE[0] - wa.LANTERN_AT[0], camp.FIRE[1] - wa.LANTERN_AT[1], 0)).normalized()     # the way the lantern's arm points, island axes
+CAM_SIDE = Vector((-ARM.y, ARM.x, 0))                   # square to the arm, on the dock camera's side of it
+LANTERN = (0.782, 1.982)                                # metres: the middle of the lantern's pane, out along the arm and up (world_assets.lantern)
+PANE = 0.109                                            # half the pane's width, metres
+BEAM = 2.50                                             # the arm's middle where he hooks his elbow over it, metres above the post's foot
+HOOK = 0.24                                             # how far out along the arm that is
+HANG = (0.31, 0.16)                                     # where he hangs at the top: out along the arm, and off it toward the camera, metres
+STEP_BACK = 0.20                                        # the step back he takes in fix_hood; he stands there after it
+LAND_SPOT = Vector((0.48, -0.48))                       # metres from the post's middle where he drops to: toward the camera, clear of the lowest peg
+
+
+def ready():
+    """The stand, with the limbs led the way this beat leads them: the starting point of each of its clips."""
+    c = stand()
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"arm_{s}"] = {"grip": Vector((side * 0.29, -0.09, 0.55)), "stick": Vector((0, -1, 0)), "pole": Vector((side * 0.8, 0.6, -0.2)), "belt": 0.0, "bite": 0.0}
+        c[f"foot_{s}"] = {"ball": Vector((side * 0.211, -0.094, 0.0)), "pitch": 0.0, "yaw": 10.0, "toe": 0.0, "pole": (side * 0.18, -1, 0.05)}
+    c.update(brim=0.0, ears=0.0, cheeks=0.0, turn=0.0)
+    return c
+
+
+def moved(c, by):
+    """The same pose somewhere else in his own space."""
+    c["hip"] = c["hip"] + by
+    for s in "lr":
+        c[f"arm_{s}"]["grip"] = c[f"arm_{s}"]["grip"] + by
+        c[f"foot_{s}"]["ball"] = c[f"foot_{s}"]["ball"] + by
+    return c
+
+
+def spin(v, deg):
+    return Matrix.Rotation(math.radians(deg), 3, "Z") @ Vector(v)
+
+
+def heading_of(v):
+    """The turn (degrees, to his left) that has him face along v in his own space."""
+    return math.degrees(math.atan2(v.x, -v.y))
+
+
+def own(v):
+    """An offset in the island's axes, metres, as he has it while he is on the post (turned POST_YAW): rig units."""
+    a = math.radians(-POST_YAW)
+    return Vector((v[0] * math.cos(a) - v[1] * math.sin(a), v[0] * math.sin(a) + v[1] * math.cos(a), v[2] if len(v) > 2 else 0.0)) * M
+
+
+def on_post(out, up, h, side=0.0):
+    """A point of the lantern post in his own space while he is on it: `out` metres from its middle along the arm,
+    `side` metres off the arm toward the dock camera, `up` metres above its foot; his root h metres above its foot."""
+    return Vector((0, -POST, (up - h) * M)) + own(ARM * out + CAM_SIDE * side)
+
+
+def peg(i, h, part):
+    """Peg i of the post (world_assets.PEGS) in his own space, `part` of the way out along it."""
+    height, side = wa.PEGS[i]
+    return Vector((0, -POST, (height + wa.PEG_RISE * part - h) * M)) + own(wa.peg_way(side) * (wa.PEG_REACH * part))
+
+
+def taper_up(c, grip, stick, cup=0.0):
+    """The taper in his right hand, its grip there and pointing that way; with `cup`, his left hand curled round its flame."""
+    stick = Vector(stick).normalized()
+    c["arm_r"].update(grip=Vector(grip), stick=stick, pole=Vector((-0.5, 0.5, -1.0)))
+    if cup:
+        left = c["arm_l"]
+        left.update(grip=left["grip"].lerp(Vector(grip) + stick * TAPER_FLAME + Vector((0.13, -0.06, -0.02)), cup),
+                    stick=left["stick"].lerp(Vector((-0.3, 0, 1)).normalized(), cup), pole=Vector((0.9, 0.3, -0.6)))
+    return c
+
+
+def shielding():
+    """Standing hunched over the lit taper, his left hand round its flame, his eyes on it."""
+    c = taper_up(ready(), *SHIELD, cup=1.0)
+    c["hip"] = Vector((0, -0.02, -0.04))
+    c["hip_rot"], c["spine"], c["chest"], c["head"] = (6, 0, 0), (7, 0, 0), (14, 0, -6), (14, 0, -8)
+    return c
+
+
+def draw_taper(t):
+    """A reach back to the belt behind his right hip, a pull that brings the taper up out of its loop and round to the
+    front, and a turn of the wrist as he holds it up and looks it over."""
+    c = ready()
+    reach = K(t, [(0, 0), (0.25, 1), (0.34, 1), (0.52, 0)])            # his hand at the belt: round the taper by frame 7
+    pull = K(t, [(0.30, 0), (0.56, 1)])                             # drawn up and out, and round to the front
+    turn = math.sin(TAU * smooth((t - 0.56) / 0.36)) * K(t, [(0.54, 0), (0.62, 1), (0.86, 1), (0.95, 0)])     # one turn of the wrist, there and back
+    grip, stick = LOOK
+    arm = c["arm_r"]
+    arm["grip"] = arm["grip"].lerp(grip, pull) + Vector((-0.26, 0.10, 0.30)) * bell(t, 0.43, 0.15)
+    arm["stick"] = (arm["stick"].lerp(stick.normalized(), pull) + Vector((0.55, 0, 0)) * turn).normalized()
+    arm["pole"] = arm["pole"].lerp(Vector((-0.5, 0.5, -1.0)), pull)
+    arm["belt"] = reach
+    tug = bell(t, 0.36, 0.08)                                       # the tug that frees it
+    c["hip"] = Vector((0.02 * reach, 0, -0.02 - 0.02 * reach - 0.015 * tug))
+    c["hip_rot"] = (2, 2 * tug, -8 * reach + 3 * pull)
+    c["spine"] = (2, 0, -8 * reach + 2 * pull)
+    c["chest"] = (4 - 4 * reach + 3 * pull, -4 * reach, -18 * reach - 3 * pull + 4 * tug)
+    c["head"] = (-6 + 12 * reach + 8 * pull - 3 * turn, 6 * turn, -30 * reach - 12 * pull + 8 * turn)
+    c["arm_l"]["grip"] = c["arm_l"]["grip"] + Vector((0.05, -0.10, 0.04)) * reach      # the other arm comes forward to balance
+    c["blink"] = max(bell(t, 0.30, 0.07), bell(t, 0.80, 0.07))
+    return c
+
+
+def dip_taper(t):
+    """Squats at the fire and holds the taper's tip in the flames; it catches at frame 16, he starts back, and rises
+    hunched over it with his other hand round the flame."""
+    held = taper_up(ready(), *LOOK)
+    held["chest"], held["head"] = (7, 0, -3), (2, 0, -12)          # as draw_taper leaves him
+    low = ready()
+    low["hip"], low["hip_rot"], low["spine"], low["chest"], low["head"] = Vector((0, -0.06, -0.30)), (18, 0, 0), (14, 0, 0), (24, 0, -4), (4, 0, 2)
+    into = Vector((0.05, -0.92, -0.38)).normalized()                # down into the flames from a hand held above them
+    low["arm_r"].update(grip=DIP - into * TAPER_TIP, stick=into, pole=Vector((-0.8, 0.3, -0.6)))
+    low["arm_l"].update(grip=Vector((0.30, -0.34, 0.50)), pole=Vector((0.9, 0.3, -0.3)))             # the other hand on his knee
+    for s, side in (("l", 1), ("r", -1)):
+        low[f"foot_{s}"].update(ball=Vector((side * 0.25, -0.094, 0.0)), yaw=18.0, pole=(side * 0.5, -1, 0.05))
+    caught = 16 / FPS
+    c = mixc(held, low, smooth(t / 0.38)) if t < caught + 0.04 else mixc(low, shielding(), smooth((t - caught - 0.04) / 0.52))
+    wait = K(t, [(0.36, 0), (0.44, 1), (caught - 0.02, 1), (caught + 0.04, 0)])
+    flare = bell(t, caught + 0.03, 0.08)                            # it catches: his hand and head start back
+    c["arm_r"]["grip"] = c["arm_r"]["grip"] + Vector((0.012 * math.sin(TAU * 3.1 * t), 0, 0.010 * math.sin(TAU * 2.3 * t))) * wait + Vector((0, 0.12, 0.08)) * flare
+    c["head"] = (c["head"][0] - 14 * flare, c["head"][1], c["head"][2])
+    c["chest"] = (c["chest"][0] - 7 * flare, c["chest"][1], c["chest"][2])
+    c["ears"] = -0.4 * flare
+    c["blink"] = max(bell(t, caught + 0.02, 0.07), bell(t, 1.05, 0.08))
+    return c
+
+
+SHIELD_STRIDE, SHIELD_LOOP = 0.46, 18       # a brisk careful walk: a longer stride than the walk's 0.36, a loop of 18 frames
+SHIELD_SPEED = SHIELD_STRIDE / 0.55 / M / (SHIELD_LOOP / FPS)       # metres a second
+
+
+def walk_shield(t):
+    """A walk, careful and a little hurried: hunched over the lit taper with his left hand cupped round the flame and his
+    eyes on it. His hands ride level while the body steps under them."""
+    c = shielding()
+    f = (t * FPS / SHIELD_LOOP) % 1.0
+    a = TAU * f
+    c["hip"] = Vector((0.028 * math.sin(a - 0.15), -0.03, -0.06 - 0.022 * math.cos(2 * (a - TAU * 0.10))))
+    c["hip_rot"] = (8, -3.5 * math.sin(a), -9 * math.cos(a))
+    c["spine"] = (7, 1.5 * math.sin(a - 0.3), 5 * math.cos(a - 0.2))
+    c["chest"] = (14, 2.0 * math.sin(a - 0.5), -6 + 7 * math.cos(a - 0.35))
+    c["head"] = (14 + 2.0 * math.sin(2 * (a - 1.6)), -1.2 * math.sin(a - 0.8), -8 - 5 * math.cos(a - 0.5))
+    for s, side, lead in (("l", 1, 0.0), ("r", -1, 0.5)):
+        off, pitch = _step((f + lead) % 1.0, stride=SHIELD_STRIDE, lift=0.12)
+        c[f"foot_{s}"] = {"off": Vector((side * 0.02, 0, 0)) + off, "pitch": pitch, "yaw": 8.0, "toe": 20 * smooth((pitch - 8) / 18)}
+        c[f"arm_{s}"]["grip"] = c[f"arm_{s}"]["grip"] + Vector((0.010 * math.sin(a - 0.15), 0, -0.010 * math.cos(2 * (a - TAU * 0.10))))
+    c["blink"] = bell(f, 0.62, 0.07)
+    return c
+
+
+def _rung(q, on, off, first):
+    """A hand or a foot through one loop of the climb, q = 0 where its side's loop starts: how many metres above his
+    root its peg is while it is on one (`on` to `off`), or where between two pegs it has got to, and how far it is
+    lifted clear (0 to 1). Its pegs are 2 apart, and the root rises past them steadily."""
+    if on <= q <= off:
+        return first - CLIMB_RISE * q, 0.0
+    u = ((q - off) % 1.0) / (1.0 - (off - on))
+    return lerp(first - CLIMB_RISE * off, first - CLIMB_RISE * on, smooth(u)), math.sin(math.pi * u)
+
+
+def held_at(side, up, h, part):
+    """Where a hand or foot holds on at `up` metres above his root: on its side's peg there, or, above the top peg, round
+    the post's own corner on that side. Returns the point and the way the hand's stick runs."""
+    way = own(wa.peg_way(side)).normalized()
+    if h + up > wa.PEGS[-1][0] + 0.1:
+        return Vector((0, -POST, 0)) + way * 0.10 * M, Vector((0, 0, 1))
+    return Vector((0, -POST, 0)) + way * wa.PEG_REACH * part * M, way
+
+
+def climb(t):
+    """Up the lantern post from its free side, a peg to each hand and foot in turn: the left side's go at the start of a
+    loop, the right's half a loop later, each hand letting go of a peg before its foot comes up to it; above the top peg
+    his hands take the post itself. One loop is two pegs, and his root is CLIMB_RISE * t metres above the post's foot,
+    so what holds a peg stays on it. His eyes go to each peg his hand goes for."""
+    p = t % 1.0
+    h = CLIMB_RISE * t
+    lean = math.cos(TAU * (p - 0.455))                  # 1 with his weight on the left foot, -1 on the right
+    c = ready()
+    c["hip"] = Vector((0.05 * lean, -0.06, -0.03 * math.cos(2 * TAU * (p - 0.31))))
+    c["hip_rot"] = (-6, -4 * lean, 5 * math.cos(TAU * (p - 0.38)))
+    c["spine"] = (-2, 0, 0)
+    c["chest"] = (-3, 3 * lean, -4 * math.cos(TAU * (p - 0.38)))
+    goes = math.cos(TAU * (p - 0.10))                   # 1 as the left hand goes for its next peg, -1 the right
+    c["head"] = (-22 - 8 * abs(goes), 0, 18 * goes)
+    low = wa.PEGS[0][0]
+    for s, side, lead in (("l", 1, 0.0), ("r", -1, 0.5)):
+        q = (p + lead) % 1.0
+        up, clear = _rung(q, *HANDS, low + CLIMB_RISE)
+        at, stick = held_at(side, up + wa.PEG_RISE * 0.7, h, 0.70)
+        c[f"arm_{s}"].update(grip=at + Vector((0, 0.16 * clear, (up + wa.PEG_RISE * 0.7) * M + 0.10 * clear)), stick=stick, pole=Vector((side * 0.9, 0.5, -0.5)))
+        up, clear = _rung(q, *FEET, low)
+        push = smooth((q - FEET[0]) / (FEET[1] - FEET[0])) if FEET[0] <= q <= FEET[1] else 0.0
+        at, _ = held_at(side, up, h, 0.60)
+        c[f"foot_{s}"].update(ball=at + Vector((0, 0.20 * clear, (up + wa.PEG_R) * M + 0.02 * clear)), pitch=-8 + 40 * push + 25 * clear, yaw=14.0, pole=(side * 0.9, -0.7, 0.25))
+    c["blink"] = bell(p, 0.7, 0.08)
+    return c
+
+
+def mount(t):
+    """At the foot of the post: puts the taper between his teeth (frame 8), takes hold of a peg with each hand, gets his
+    left foot up on the lowest and pulls himself onto the post, into the climb at MOUNT_T. His root is where the climb
+    has it then, on his line beside the post and MOUNT_T * CLIMB_RISE metres up; he starts on the ground MOUNT_FROM of it."""
+    h = MOUNT_T * CLIMB_RISE
+    a = moved(shielding(), MOUNT_FROM + Vector((0, 0, -h * M)))
+    on = moved(ready(), MOUNT_FROM * 0.5 + Vector((0, -0.04, -h * M - 0.03)))                  # a hand on a peg each side, eyes up the post
+    on["hip_rot"], on["chest"], on["head"] = (4, 0, 0), (6, 0, 0), (-24, 0, 14)
+    on["arm_l"].update(grip=peg(2, h, 0.70), stick=own(wa.peg_way(1)).normalized(), pole=Vector((0.9, 0.5, -0.5)))
+    on["arm_r"].update(grip=peg(1, h, 0.70), stick=own(wa.peg_way(-1)).normalized(), pole=Vector((-0.9, 0.5, -0.5)))
+    foot = moved(ready(), MOUNT_FROM * 0.25 + Vector((-0.02, -0.06, -h * M + 0.10)))           # the left foot up on the lowest peg
+    foot["hip_rot"], foot["chest"], foot["head"] = (-2, -4, 0), (0, -4, 0), (-22, 0, 8)
+    foot["arm_l"], foot["arm_r"] = dict(on["arm_l"]), dict(on["arm_r"])
+    foot["foot_l"].update(ball=peg(0, h, 0.60) + Vector((0, 0, wa.PEG_R * M)), pitch=-8.0, yaw=14.0, pole=(0.9, -0.7, 0.25))
+    foot["foot_r"].update(pitch=24.0)
+    c = mixc(a, on, smooth((t - 0.12) / 0.34))
+    c["arm_r"] = mixc(a["arm_r"], on["arm_r"], smooth((t - 0.36) / 0.22))                      # the right hand has the taper to see to first
+    c["arm_r"]["bite"] = K(t, [(0, 0), (0.26, 1), (0.34, 1), (0.50, 0)])
+    c["head"] = (c["head"][0] + 12 * bell(t, 0.28, 0.14), c["head"][1], c["head"][2] + 10 * bell(t, 0.28, 0.14))
+    c = mixc(c, foot, smooth((t - 0.44) / 0.22))
+    c = mixc(c, climb(MOUNT_T), smooth((t - 0.64) / 0.36))
+    c["blink"] = bell(t, 0.32, 0.07)
+    # chips.py carries his root from where he stood to his place on the post as he gets up onto it (mount_shift), so
+    # it never jumps: the pose is kept where it is in the island by moving it the other way
+    return moved(c, -(1 - mount_shift(t)) * (MOUNT_FROM + Vector((0, 0, -h * M))))
+
+
+def mount_shift(t):
+    """How far his root has gone from where he stood at the foot of the post to his place on it, t seconds into mount."""
+    return smooth((t - 0.04) / 0.86)
+
+
+def hanging(h, reach=0.0):
+    """At the top of the post, out in front of it on the camera's side of the lantern's arm, his back to the arm: his
+    left foot on the top peg, his left elbow hooked back over the arm, his right foot dangling. He faces square off the
+    arm, toward the camera's right. With `reach` his right hand goes out along the arm with the taper, to the lantern's
+    near corner, and he leans after it with his eyes on the wick. Returns the controls and the wick's place."""
+    c = ready()
+    turn = heading_of(own(CAM_SIDE))
+    fwd, left = spin((0, -1, 0), turn), spin((1, 0, 0), turn)
+    body = on_post(HANG[0], 0.0, h, HANG[1])
+    sole = peg(4, h, 0.70) + Vector((0, 0, wa.PEG_R * M))
+    c["turn"] = turn
+    c["hip"] = Vector((body.x, body.y, sole.z - 0.12)) + own(ARM * 0.05) * reach
+    c["hip_rot"], c["spine"], c["chest"] = (-6 + 4 * reach, 0, -8 * reach), (2 * reach, 0, -6 * reach), (-6 + 10 * reach, -4 * reach, -10 * reach)
+    c["head"] = (12 + 30 * reach, 0, -22 - 22 * reach)
+    c["foot_l"].update(ball=sole, pitch=0.0, yaw=turn + 18, pole=tuple(spin((0.5, -1, 0.1), turn)))
+    c["foot_r"].update(ball=Vector((body.x, body.y, sole.z - 0.46)) - left * 0.20 + fwd * 0.16, pitch=34.0, toe=10.0, yaw=-turn + 4, pole=tuple(spin((-0.3, -1, 0.2), turn)))
+    c["arm_l"].update(grip=on_post(HOOK + 0.12, BEAM + 0.09, h), stick=own(ARM).normalized(), pole=Vector((0, 0, 1)) - fwd * 0.8 + left * 0.3)      # the forearm along the top of the arm
+    # the wick goes in at the lantern's corner nearest him, low, from just outside it: the taper comes down to it from
+    # his hand above and to the right, so the camera sees stick and flame against the sky beside the pane
+    wick = on_post(LANTERN[0] - PANE, LANTERN[1] - 0.10, h, PANE) + own((0.05, 0.0, 0.0))
+    aim = own(Vector((-0.62, -0.08, -0.78)).normalized()).normalized()
+    shoulder = c["hip"] + Vector((0, 0, 1.36)) - left * 0.22        # his right shoulder, near enough: the rest hips are 0.57 up, the shoulders 1.36
+    near = shoulder + fwd * 0.30 - left * 0.06 + Vector((0, 0, -0.34))       # the taper held in front of his chest, as he settles
+    c["arm_r"].update(grip=near.lerp(wick - aim * TAPER_TIP, reach), stick=Vector((0, 0, 1)).lerp(aim, reach).normalized(),
+                      pole=spin((-0.9, 0.2, -0.6), turn))
+    return c, wick, aim
+
+
+def light_lantern(t):
+    """At the top of the post, from the climb at TOP_T: he swings out round the post onto the camera's side of the
+    lantern's arm, hooks his left elbow back over it and takes the taper from his teeth (frame 15); reaches out along
+    the arm to the lantern's corner, the wick catches at frame 33 and he starts back, and grins. Then the taper is
+    pinched out between the fingers of his left hand (frame 46) and tucked into his belt (frame 53), and he swings back
+    in to the post, onto his line beside it, wrapped round it for the slide."""
+    h = TOP_T * CLIMB_RISE
+    top = climb(TOP_T)
+    hung, wick, aim = hanging(h)
+    reached, _, _ = hanging(h, 1.0)
+    bit = mixc(hung, hung, 0.0)                                   # taking the taper from his teeth
+    bit["arm_r"].update(bite=1.0, pole=spin((-0.9, 0.2, -0.8), hung["turn"]))
+    bit["head"] = (24, 0, 16)                                          # eyes down on his hand, not out of the scene
+    pinch = mixc(hung, hung, 0.0)                                  # the taper up by his left shoulder, the left hand round over the arm to it
+    fwd, left = spin((0, -1, 0), hung["turn"]), spin((1, 0, 0), hung["turn"])
+    by = hung["hip"] + Vector((0, 0, 1.30)) + left * 0.22 + fwd * 0.16
+    pinch["arm_l"].update(grip=by + Vector((0.0, 0, 0.18)) - fwd * 0.04, stick=-fwd)
+    pinch["arm_r"].update(grip=by - Vector((0, 0, TAPER_TIP + 0.04)) - left * 0.04, stick=Vector((0.15, 0, 1)).normalized())
+    pinch["head"] = (26, 0, 34)
+    tuck = mixc(hung, hung, 0.0)
+    tuck["arm_r"].update(belt=1.0)
+    tuck["head"] = (36, 0, 14)
+    cling = sliding()                                              # back in on his line, wrapped round the post
+    one, two, three = 15 / FPS, 33 / FPS, 46 / FPS
+    c = mixc(top, hung, smooth(t / 0.55))
+    c["arm_r"] = mixc(top["arm_r"], hung["arm_r"], smooth((t - 0.10) / 0.30))
+    c = mixc(c, bit, K(t, [(0.36, 0), (one - 0.02, 1), (one + 0.06, 1), (one + 0.22, 0)]))
+    c = mixc(c, reached, smooth((t - one - 0.10) / (two - one - 0.20)))
+    c = mixc(c, pinch, smooth((t - two - 0.30) / (three - two - 0.32)))
+    c = mixc(c, tuck, smooth((t - three - 0.06) / 0.22))
+    c = mixc(c, cling, smooth((t - 2.30) / 0.45))
+    c["arm_r"]["bite"] = K(t, [(0.36, 0), (one - 0.02, 1), (one + 0.04, 1), (one + 0.22, 0)])
+    c["arm_r"]["belt"] = K(t, [(three + 0.10, 0), (53 / FPS, 1), (55 / FPS, 1), (2.42, 0)])
+    caught = bell(t, two + 0.07, 0.09)                             # the wick flares: his hand and his head start back
+    glad = K(t, [(two + 0.10, 0), (two + 0.20, 1), (two + 0.40, 1), (two + 0.52, 0)])
+    c["arm_r"]["grip"] = c["arm_r"]["grip"] - aim * 0.16 * caught + Vector((0, 0, 0.05)) * caught
+    c["head"] = (c["head"][0] - 16 * caught - 8 * glad, c["head"][1] + 10 * glad, c["head"][2] + 6 * caught)
+    c["chest"] = (c["chest"][0] - 6 * caught, c["chest"][1], c["chest"][2])
+    c["hip"] = c["hip"] + Vector((0, 0, 0.04 * glad))
+    c["ears"] = 0.5 * caught - 0.6 * glad
+    c["blink"] = max(bell(t, two + 0.05, 0.07), bell(t, 0.40, 0.07), bell(t, three + 0.02, 0.06))
+    # as he swings round the post's corner, out to the arm and back to his line, his hips keep clear of it
+    away = Vector((c["hip"].x, c["hip"].y + POST, 0))
+    if away.length < CLEAR * M:
+        c["hip"] = c["hip"] + away.normalized() * (CLEAR * M - away.length)
+    return c
+
+
+CLEAR = 0.40                        # metres his hips keep from the post's middle while he swings round it
+
+
+def sliding():
+    """Wrapped round the post on his line beside it: palms on its face toward him, close together, his soles against it
+    lower down, knees out round the pegs, looking down past it at the ground."""
+    c = ready()
+    face = -POST + 0.086 * M + 0.04                     # the post's face toward him
+    c["hip"], c["hip_rot"], c["spine"], c["chest"], c["head"] = Vector((0, -0.10, -0.10)), (-10, 0, 0), (4, 0, 0), (10, 0, 12), (18, 0, 34)
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"arm_{s}"].update(grip=Vector((side * 0.07, face, 1.26 - 0.12 * (side > 0))), stick=Vector((0, 0, 1)), pole=Vector((side * 0.5, 0.7, -0.8)))
+        c[f"foot_{s}"].update(ball=Vector((side * 0.10, face + 0.04, 0.32 + 0.08 * (side > 0))), pitch=40.0, yaw=-6.0, pole=(side * 1.0, -0.5, 0.2))
+    c.update(ears=-0.35, brim=-0.25)
+    return c
+
+
+def slide_down(t):
+    """Holds the pose he slides in, stepped by height: his root comes down his line beside the post from the top of the
+    climb to DROP. The first frames settle it."""
+    c = mixc(light_lantern(66 / FPS), sliding(), smooth(t / 0.17))
+    c["hip"] = c["hip"] + Vector((0, 0, 0.012 * math.sin(TAU * 2 * t)))
+    return c
+
+
+def blind():
+    """Standing with the hood's brim down over his eyes, his arms a little out."""
+    c = ready()
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"arm_{s}"].update(grip=Vector((side * 0.40, -0.13, 0.60)))
+    c["brim"] = 1.0
+    return c
+
+
+def land(t):
+    """Lets go of the post and drops, landing with a squash at frame LAND_AT; the hood's brim comes down over his eyes a
+    beat after his feet do, and he straightens up blind. chips.py brings his root off the post and down to the ground
+    over the first LAND_AT frames."""
+    fall = ready()
+    for s, side in (("l", 1), ("r", -1)):
+        fall[f"arm_{s}"].update(grip=Vector((side * 0.62, -0.20, 1.45)), pole=Vector((side * 0.9, 0.5, -0.3)))
+        fall[f"foot_{s}"].update(ball=Vector((side * 0.20, -0.06, 0.06)), pitch=24.0)
+    fall["head"] = (12, 0, 0)
+    fall["ears"] = -0.4
+    down = ready()
+    down["hip"], down["hip_rot"], down["spine"], down["chest"], down["head"] = Vector((0, 0.07, -0.40)), (5, 0, 0), (4, 0, 0), (7, 0, 0), (-2, 0, 0)
+    down["squash"] = (1.10, 0.86)
+    for s, side in (("l", 1), ("r", -1)):
+        down[f"arm_{s}"].update(grip=Vector((side * 0.56, -0.22, 0.42)), pole=Vector((side * 0.9, 0.5, -0.1)))
+        down[f"foot_{s}"].update(ball=Vector((side * 0.27, -0.094, 0.0)), yaw=22.0, pole=(side * 0.6, -1, 0.05))
+    hit = LAND_AT / FPS
+    c = mixc(sliding(), fall, smooth(t / (hit - 0.04)))
+    c = mixc(c, down, K(t, [(hit - 0.03, 0), (hit + 0.11, 1), (hit + 0.21, 0.9), (hit + 0.52, 0)]))
+    c = mixc(c, blind(), smooth((t - hit - 0.18) / 0.40))
+    c["brim"] = K(t, [(hit + 0.03, lerp(-0.25, 0.0, smooth(t / hit))), (hit + 0.15, 1.2), (hit + 0.26, 0.92), (hit + 0.38, 1.0)])
+    c["head"] = (c["head"][0], c["head"][1], c["head"][2] + K(t, [(0.66, 0), (0.76, 14), (0.86, -9), (0.95, 0)]))    # who put the light out
+    return c
+
+
+LOOK_UP = (-4, -10, -32)            # spine, chest and head when he looks up at the lantern: it is ahead of him and above
+
+
+def fix_hood(t):
+    """Blind under the brim: pushes it back with the heel of his right hand, takes a step back with his weight going
+    onto the back foot, looks up at the lantern, hands on his hips, one nod, and lets his arms drop. He ends standing
+    STEP_BACK behind where he landed. The lantern is straight ahead of him and up."""
+    c = blind()
+    push = K(t, [(0.14, 0), (0.34, 1), (0.50, 1), (0.78, 0)])                                   # his hand at the brim
+    lift = K(t, [(0.34, 0), (0.48, 1)])
+    back_r = K(t, [(0.42, 0), (0.70, 1)])                                                       # the right foot steps back, then the left
+    back_l = K(t, [(0.62, 0), (0.88, 1)])
+    weight = K(t, [(0.44, 0), (0.66, 1), (0.95, 0.4), (1.30, 0.0)])                             # onto the back foot and settling
+    up = K(t, [(0.44, 0), (0.80, 1), (1.36, 1), (1.66, 0)])                                     # looking at the lantern
+    hips = K(t, [(0.70, 0), (0.94, 1), (1.36, 1), (1.62, 0)])
+    nod = bell(t, 1.18, 0.14)
+    c["brim"] = K(t, [(0.34, 1.0), (0.46, -0.15), (0.58, 0.0)])
+    step = Vector((0, STEP_BACK, 0))
+    c["hip"] = Vector((0.03 * (back_r - back_l), 0.02 * up, -0.02 + 0.01 * up)) + step * lerp(back_r, back_l, 0.5) + Vector((0, 0.05, -0.012)) * weight
+    c["hip_rot"] = (2 - 3 * up - 3 * weight, 2 * (back_r - back_l), 0)
+    c["spine"] = (2 + (LOOK_UP[0] - 2) * up, 0, 0)
+    c["chest"] = (4 + (LOOK_UP[1] - 4) * up + 3 * nod, 0, 0)
+    c["head"] = (-6 - 8 * lift * (1 - up) + (LOOK_UP[2] + 6) * up + 13 * nod, 0, K(t, [(0, 0), (0.08, 9), (0.17, -6), (0.25, 0)]))
+    for s, side, k in (("l", 1, back_l), ("r", -1, back_r)):
+        foot = c[f"foot_{s}"]
+        lifted = math.sin(math.pi * k)
+        foot.update(ball=foot["ball"] + step * k + Vector((0, 0, 0.07 * lifted)), pitch=14 * lifted)
+        arm = c[f"arm_{s}"]
+        hang = Vector((side * 0.29, -0.09, 0.55)).lerp(arm["grip"], 1 - smooth((t - 1.36) / 0.30)) + step * lerp(back_r, back_l, 0.5)
+        arm.update(grip=hang.lerp(Vector((side * 0.37, 0.0, 0.88)) + step, hips), stick=Vector((0, -1, 0)).lerp(Vector((0, -1, 0.5)), hips),
+                   pole=arm["pole"].lerp(Vector((side * 1.0, 0.45, 0.0)), hips))
+    brow = Vector((-0.10, -0.66, 1.80 + 0.25 * lift))
+    arm = c["arm_r"]
+    arm.update(grip=arm["grip"].lerp(brow, push), stick=arm["stick"].lerp(Vector((-1, 0, 0.2)), push), pole=arm["pole"].lerp(Vector((-0.8, 0.2, -0.6)), push))
+    c["blink"] = max(bell(t, 0.52, 0.07), bell(t, 0.66, 0.07), bell(t, 1.20, 0.08))
+    return c
+
+
+PUFFS = (22, 52)                    # the frames of `blow_out` at which he blows
+
+
+def blow_out(t):
+    """Looks up at the lantern. A wind-up: a breath in, up and back; then a lunge into the first puff (frame 24), ears
+    thrown forward and the brim kicked up, and the flame only leans. A look at it, head on one side. A bigger wind-up,
+    up on his toes, arms back, ears pinned flat; and the second puff (frame 54) throws his whole body after it, ears and
+    brim flying, and the light goes out; he totters, comes down on his heels and settles. The lantern is straight ahead
+    of him and up."""
+    c = ready()
+    one, two = PUFFS[0] / FPS, PUFFS[1] / FPS
+    up = K(t, [(0, 0), (0.25, 1), (2.60, 1), (3.0, 0)])
+    wind = K(t, [(0.30, 0), (one - 0.10, 1), (one - 0.02, 1), (one + 0.04, 0)])                # drawn in, rocked back
+    blow = bell(t, one + 0.05, 0.14)                                                            # the first lunge
+    look = bell(t, 1.50, 0.26)                                                                  # still alight: a look at it, head on one side
+    big = K(t, [(1.62, 0), (two - 0.14, 1), (two - 0.02, 1), (two + 0.04, 0)])                 # the bigger wind-up
+    burst = bell(t, two + 0.07, 0.20)                                                           # the second lunge, bigger and longer
+    toes = K(t, [(1.78, 0), (two - 0.16, 1), (two + 0.10, 1), (two + 0.40, 0)])
+    totter = math.sin(TAU * 2.6 * (t - two - 0.1)) * K(t, [(two + 0.1, 0), (two + 0.18, 1), (2.62, 0.5), (2.78, 0)])
+    heel = 0.17 * math.sin(math.radians(36 * toes))
+    c["squash"] = lerp(lerp(lerp((1.0, 1.0), (0.97, 1.04), wind), (0.95, 1.08), big), (1.08, 0.92), burst)
+    c["hip"] = Vector((0, 0.06 * wind - 0.10 * blow + 0.09 * big - 0.20 * burst - 0.03 * totter, -0.02 + 0.012 * wind + 0.55 * heel - 0.02 * blow))
+    c["hip_rot"] = (2 - 4 * wind + 9 * blow - 6 * big + 14 * burst + 4 * totter, 0, 0)
+    c["spine"] = (2 + (LOOK_UP[0] - 2) * up - 3 * wind + 7 * blow - 5 * big + 10 * burst, 0, 0)
+    c["chest"] = (4 + (LOOK_UP[1] - 4) * up - 7 * wind + 16 * blow - 10 * big + 24 * burst + 5 * totter, 3 * look, 0)
+    c["head"] = (-6 + (LOOK_UP[2] + 6) * up - 5 * wind + 16 * blow - 6 * big + 18 * burst + 4 * math.sin(TAU * 1.5 * (t - 2.62)) * bell(t, 2.80, 0.18),
+                 12 * look, 5 * look)
+    for s, side in (("l", 1), ("r", -1)):
+        arm = c[f"arm_{s}"]
+        back = Vector((side * 0.44, 0.24, 0.78))                                                # fists back, elbows out
+        flung = Vector((side * 0.50, 0.30, 0.86))
+        grip = arm["grip"].lerp(Vector((side * 0.36, 0.06, 0.64)), wind).lerp(back, big).lerp(flung, burst) + Vector((0, -0.10, 0.04)) * blow
+        arm.update(grip=grip + Vector((0, 0.10 * totter * side, 0.08 * abs(totter))), pole=arm["pole"].lerp(Vector((side * 1.0, 0.6, 0.1)), max(big, burst)))
+        c[f"foot_{s}"].update(pitch=36 * toes, toe=36 * toes)
+    # ears: back as he winds up, thrown forward on each puff and springing back; pinned flat for the big one
+    c["ears"] = 0.35 * wind - 0.9 * blow + K(t, [(1.70, 0), (two - 0.14, 1), (two, 1), (two + 0.08, -1.0), (two + 0.30, 0.3), (2.70, 0)]) + 0.3 * look
+    c["brim"] = -0.35 * blow - 0.6 * burst                                                       # kicked up by each puff
+    c["blink"] = max(bell(t, 0.20, 0.07), bell(t, one + 0.04, 0.09), bell(t, 1.44, 0.07), bell(t, two + 0.05, 0.12))
+    return c
+
+
+# ---------------------------------------------------------------- Beat 3: weather (blender/weather_chip.py says where and when)
+# He lassoes a passing cloud from the dirt right of the fire, hauls it down over his end of the camp, is rained on,
+# shakes it into snow and shoos it off. He stands facing the island's +X with his right side to the dock camera; every
+# one of these clips keeps his head turned a little to his right (W_LOOK), so the camera has his face in profile or
+# three-quarter and never only the back of his hood. Points are in his own space, rig units, from between his feet;
+# weather_chip.py checks them against the staging (weather_look.STAGE, weather.WEATHER).
+W_LOOK = -15.0                                          # degrees his head is turned toward the camera, to his right
+W_CATCH = Vector((2.69, -3.55, 6.25))                   # the loop puff as he throws at it
+W_PARK = Vector((0.0, -0.557, 5.45))                    # where the cord hangs from on the parked cloud's belly
+W_GRIPS = (1.67, 1.31)                                  # how high his right and left hands take the cord (it hangs 0.557 ahead of him)
+W_COIL = Vector((-0.36, -0.02, 0.80))                   # the coil on his right hip, where the rope bone hangs it
+W_AIM = ((W_CATCH - ROPE_FROM).normalized() + (W_PARK - ROPE_FROM).normalized()).normalized()      # the haul's line of the hands: between the two
+HAUL_STROKE = (0.53, 0.08)                              # how far along it a hand takes the line, and lets it go
+HAUL_SPEED = (HAUL_STROKE[0] - HAUL_STROKE[1]) / (0.6 * 0.5) / M      # metres of line a second: a hand pulls for 0.6 of its half-second turn
+THROW = (25, 30)                                        # throw_rope: the frame the loop leaves his hand, and the frame it drops over the puff
+SHAKES = (22, 34, 46)                                   # shake_cloud: the frames of the three yanks; the cloud squashes at each
+FLAKE = 18                                              # catch_flake: the frame the flake lands on his palm
+SLIPS, BELTED = 7, 15                                   # shoo: the frame the loop slips off the cloud, and the frame the rope is back on his belt
+W_SHOULDER_R = Vector((-0.212, -0.059, 1.363))
+
+
+def mixw(a, b, k):
+    """Two sets of controls, k of the way from a to b, whichever controls each names: one missing from either is taken
+    from the other."""
+    out = {}
+    for key in set(a) | set(b):
+        if key not in a or key not in b:
+            out[key] = a[key] if key in a else b[key]
+            continue
+        x, y = a[key], b[key]
+        out[key] = mixw(x, y, k) if isinstance(x, dict) else (y if k > 0.5 else x) if isinstance(x, str) else lerp(x, y, k)
+    return out
+
+
+def haul_cloud(t):
+    """haul_rope's hand over hand at twice its pace with longer pulls, the line of his hands aimed up at the cloud
+    (W_AIM) instead of down over the island's edge, his head up at it and his body square to the camera."""
+    c = haul_rope(2 * t)
+    tt = 2 * t
+    big, f = (1.0 if tt % 2.0 < 1.0 else 1.3), tt % 1.0
+    lean = 0.035 * (0.5 + 0.5 * math.sin(TAU * 2 * f - 1.3)) * big
+    out, home = HAUL_STROKE
+    for s, side, lead in (("l", 1, 0.0), ("r", -1, 0.5)):
+        p = (f + lead) % 1.0
+        if p < 0.6:
+            k, up = lerp(out, home, smooth(p / 0.6)), 0.0
+        else:
+            u = (p - 0.6) / 0.4
+            k, up = lerp(home, out, smooth(u)), 0.08 * math.sin(math.pi * u)
+        c[f"arm_{s}"]["off"] = ROPE_FROM + W_AIM * k + Vector((side * 0.025, lean, up))
+    for part in ("hip_rot", "spine", "chest"):          # haul_rope's twist, cut down: it turned his chest away half the time
+        p, r, y = c[part]
+        c[part] = (p, r, 0.3 * y)
+    c["head"] = (c["head"][0] - 50, 0, W_LOOK)            # up at the cloud
+    c["foot_l"]["off"] = c["foot_l"]["off"] + Vector((0, 0, 0.05))       # the dug-in heel on the turf, not in it
+    c["foot_r"]["off"] = c["foot_r"]["off"] + Vector((0, 0, 0.13))       # and the back foot's toes
+    return c
+
+
+def throw_rope(t):
+    """Takes the coil off his right hip, swings the loop twice round over his head and throws it up at the cloud
+    ahead of him; the loop drops over a puff, the line snaps taut and pulls him onto his toes, and he gets both hands
+    on it, leaning back into the haul."""
+    c = hands_free(stand())
+    to_coil = K(t, [(0.0, 0), (0.25, 1), (0.36, 1), (0.48, 0)])
+    up = K(t, [(0.36, 0), (0.52, 1), (0.96, 1), (1.06, 0)])
+    ring = K(t, [(0.46, 0), (0.56, 1), (0.92, 1), (1.00, 0)])
+    spin = TAU * 2 * max(0.0, min(1.0, (t - 0.50) / 0.48))
+    throw = K(t, [(0.94, 0), (THROW[0] / FPS, 1), (1.28, 1), (1.42, 0.4)])
+    taut = bell(t, THROW[1] / FPS + 0.03, 0.14)
+    step = K(t, [(0.80, 0), (1.04, 1)])
+    look = K(t, [(0.0, 0.3), (0.40, 1)])
+    over = Vector((-0.12, -0.10, 2.10)) + Vector((math.cos(spin), math.sin(spin), 0)) * 0.20 * ring
+    # thrown high and in the camera's plane: thrown into depth, or level with his face, the arm is lost behind his hood
+    at = W_SHOULDER_R + Vector((0, -0.40, 0.92)).normalized() * 0.75
+    r = HANG_R.lerp(W_COIL, to_coil).lerp(over, up).lerp(at, throw)
+    l = HANG_L.lerp(Vector((0.40, 0.05, 1.00)), up).lerp(Vector((0.36, 0.22, 0.90)), throw)
+    c["arm_r"].update(off=r, pole=Vector((-0.8, 0.2, -0.4)), twist=-40 * up)
+    c["arm_l"].update(off=l, pole=Vector((0.8, 0.5, -0.3)))
+    c["hip"] = Vector((0, -0.05 * throw - 0.10 * taut, -0.02 + 0.05 * taut))
+    c["hip_rot"] = (2 + 6 * throw + 6 * taut, 0, 0)
+    c["spine"] = (2 - 4 * up - 2 * throw, 0, 0)
+    c["chest"] = (4 - 8 * up - 6 * throw, 0, -6 * up)   # turned to his right, toward the camera, as the loop goes round
+    c["head"] = (-6 - 24 * look - 8 * throw, 0, W_LOOK)
+    on_toes = max(0.5 * step, taut)
+    c["foot_l"].update(off=Vector((0.04, -0.12 * step, 0.12 * taut)), pitch=20 * taut, toe=20 * taut)
+    c["foot_r"].update(off=Vector((-0.06, 0.14 * step, 0.07 * step + 0.12 * taut)), pitch=22 * on_toes, toe=22 * on_toes)
+    c["blink"] = max(bell(t, 0.30, 0.07), bell(t, 1.30, 0.08))
+    return mixw(c, haul_cloud(0.0), smooth((t - 1.36) / 0.39))
+
+
+def rain_start(t):
+    """A drop lands on his nose: a flinch, a look up with a palm out; another, and he yanks the brim down over his
+    eyes with his right hand and hunches, hugging himself with his left arm."""
+    c = ready()
+    drop = bell(t, 0.12, 0.10)
+    look = K(t, [(0.18, 0), (0.40, 1), (0.95, 1), (1.10, 0)])
+    palm = K(t, [(0.25, 0), (0.45, 1), (0.85, 1), (0.98, 0)])
+    yank = K(t, [(0.90, 0), (1.05, 1)])
+    hunch = K(t, [(1.00, 0), (1.35, 1)])
+    c["brim"] = K(t, [(0.95, 0.0), (1.08, 1.2), (1.18, 0.95), (1.28, 1.0)])
+    c["head"] = (-6 + 10 * drop - 24 * look + 10 * hunch, 0, W_LOOK - 20 * hunch)
+    c["chest"], c["spine"] = (4 - 4 * look + 8 * hunch, 0, 0), (2 + 4 * hunch, 0, 0)
+    c["hip"] = Vector((0, 0.03 * hunch, -0.02 - 0.04 * hunch))
+    brow = Vector((-0.08, -0.66, 1.66)) + Vector((0, 0.0, -0.06)) * hunch
+    arm = c["arm_r"]
+    arm.update(grip=arm["grip"].lerp(Vector((-0.22, -0.46, 1.20)), palm).lerp(brow, yank),
+               stick=arm["stick"].lerp(Vector((-1, 0, 0.1)), max(palm, yank)), pole=arm["pole"].lerp(Vector((-0.8, 0.2, -0.6)), max(palm, yank)))
+    arm = c["arm_l"]
+    arm.update(grip=arm["grip"].lerp(Vector((0.06, -0.40, 1.02)), hunch), stick=arm["stick"].lerp(Vector((-1, 0, 0)), hunch),
+               pole=arm["pole"].lerp(Vector((0.9, 0.3, -0.5)), hunch))
+    c["blink"] = max(bell(t, 0.12, 0.08), bell(t, 1.02, 0.08))
+    return c
+
+
+def on_cord(c, k, drop=0.0):
+    """Both hands k of the way from where they are to the hanging cord, `drop` lower than W_GRIPS."""
+    for (s, side), h in zip((("r", -1), ("l", 1)), W_GRIPS):
+        arm = c[f"arm_{s}"]
+        arm.update(grip=arm["grip"].lerp(Vector((W_PARK.x, W_PARK.y, h - drop)), k), stick=arm["stick"].lerp(Vector((0, 0, 1)), k),
+                   pole=arm["pole"].lerp(Vector((side * 0.8, 0.4, -0.5)), k))
+    return c
+
+
+def shake_cloud(t):
+    """Reaches up, takes the cord in both hands and yanks it down hard three times (SHAKES), dipping with each."""
+    c = ready()
+    c["brim"] = 1.0
+    reach = K(t, [(0.0, 0), (0.42, 1)])
+    pull = max(bell(t, f / FPS, 0.13) for f in SHAKES)
+    on_cord(c, reach, 0.18 * pull)
+    c["head"] = (-6 - 20 * reach + 10 * pull, 0, W_LOOK)
+    c["chest"], c["spine"] = (4 - 6 * reach + 8 * pull, 0, 0), (2 + 3 * pull, 0, 0)
+    c["hip"] = Vector((0, 0.04 * reach, -0.02 - 0.07 * pull))
+    c["hip_rot"] = (2 - 4 * reach + 4 * pull, 0, 0)
+    c["squash"] = (1 + 0.04 * pull, 1 - 0.05 * pull)
+    c["blink"] = bell(t, 2.2, 0.08)
+    return c
+
+
+def catch_flake(t):
+    """Lets go of the cord, holds a palm out; a flake lands on it (FLAKE), he peers at it under the brim, shivers and
+    hugs himself."""
+    c = on_cord(ready(), 1.0)
+    let = K(t, [(0.0, 0), (0.25, 1)])
+    palm = K(t, [(0.20, 0), (0.55, 1), (1.05, 1), (1.25, 0)])
+    peer = K(t, [(0.70, 0), (0.85, 1), (1.05, 1), (1.20, 0)])
+    shiver = K(t, [(1.05, 0), (1.15, 1), (1.55, 1), (1.70, 0)]) * math.sin(TAU * 9 * t)
+    hug = K(t, [(1.25, 0), (1.60, 1)])
+    c["brim"] = K(t, [(0.0, 1.0), (0.5, 0.75), (1.5, 0.75), (1.9, 1.0)])
+    for s, side, hang, folded in (("r", -1, Vector((-0.29, -0.09, 0.55)), (Vector((0.12, -0.34, 1.04)), Vector((1, 0, 0)))),
+                                  ("l", 1, Vector((0.29, -0.09, 0.55)), (Vector((-0.12, -0.36, 1.14)), Vector((-1, 0, 0))))):
+        arm = c[f"arm_{s}"]
+        grip, stick = arm["grip"].lerp(hang, let), arm["stick"].lerp(Vector((0, -1, 0)), let)
+        if s == "r":
+            grip, stick = grip.lerp(Vector((-0.18, -0.46, 1.02)), palm), stick.lerp(Vector((-1, 0, 0.1)), palm)
+        arm.update(grip=grip.lerp(folded[0], hug), stick=stick.lerp(folded[1], hug), pole=arm["pole"].lerp(Vector((side * 0.9, 0.2, -0.6)), hug))
+    c["head"] = (-6 + 10 * peer, 3 * shiver, W_LOOK - 20 * max(peer, hug))      # looking down, turned further to the camera so the dock camera, above him, still has his face
+    c["chest"], c["spine"] = (4 + 8 * hug, 4 * shiver, 0), (2 + 3 * hug, 3 * shiver, 0)
+    c["hip"] = Vector((0.02 * shiver, 0, -0.02 - 0.02 * hug))
+    c["squash"] = (1 + 0.02 * abs(shiver), 1.0)
+    c["blink"] = max(bell(t, FLAKE / FPS + 0.1, 0.07), bell(t, 1.3, 0.08))
+    return c
+
+
+def shoo(t):
+    """Out of the hug, a grab at the cord and a sharp tug that slips the loop off the cloud (SLIPS); the rope back on
+    his belt (BELTED); then both arms flapped up at the cloud, twice, with a hop between."""
+    hugged = catch_flake(CLIPS["catch_flake"][1] / FPS)
+    c = ready()
+    for s in "lr":
+        c[f"arm_{s}"].update({k: hugged[f"arm_{s}"][k] for k in ("grip", "stick", "pole")})
+    c["brim"] = 1.0
+    let = K(t, [(0.0, 0), (0.20, 1)])
+    grab = K(t, [(0.05, 0), (0.18, 1), (0.34, 1), (0.42, 0)])
+    tug = bell(t, (SLIPS - 1) / FPS, 0.07)
+    stow = K(t, [(0.38, 0), (BELTED / FPS, 1), (0.70, 1), (0.82, 0)])
+    arms_up = K(t, [(0.78, 0), (0.92, 1), (1.95, 1), (2.20, 0)])
+    flap = max(bell(t, 1.05, 0.20), bell(t, 1.65, 0.20))
+    hop = bell(t, 1.36, 0.17)
+    crouch = max(bell(t, 1.18, 0.07), bell(t, 1.54, 0.07))
+    for s, side in (("l", 1), ("r", -1)):
+        arm = c[f"arm_{s}"]
+        grip = arm["grip"].lerp(Vector((side * 0.29, -0.09, 0.55)), let)
+        stick = arm["stick"].lerp(Vector((0, -1, 0)), let)
+        if s == "r":
+            grip = grip.lerp(Vector((W_PARK.x, W_PARK.y, W_GRIPS[0] - 0.25 * tug)), grab).lerp(W_COIL + Vector((0.02, -0.08, 0.05)), stow)
+            stick = stick.lerp(Vector((0, 0, 1)), grab)
+        high, low = Vector((side * 0.34, -0.30, 2.10)), Vector((side * 0.50, -0.12, 1.50))
+        arm.update(grip=grip.lerp(low.lerp(high, flap), arms_up), stick=stick.lerp(Vector((0, -0.3, 1)), arms_up),
+                   pole=arm["pole"].lerp(Vector((side * 0.9, 0.4, -0.2)), arms_up))
+    c["head"] = (-6 + 8 * tug - 26 * arms_up, 0, W_LOOK)
+    c["chest"], c["spine"] = (4 + 6 * tug - 8 * arms_up + 6 * flap, 0, 0), (2 - 3 * arms_up, 0, 0)
+    c["hip"] = Vector((0, 0, -0.02 - 0.05 * tug + 0.40 * hop - 0.08 * crouch))
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"foot_{s}"].update(ball=c[f"foot_{s}"]["ball"] + Vector((0, 0, 0.30 * hop)), pitch=20 * hop, toe=20 * hop)
+    c["squash"] = (1 + 0.06 * crouch - 0.03 * hop, 1 - 0.07 * crouch + 0.05 * hop)
+    c["blink"] = max(bell(t, 0.28, 0.06), bell(t, 2.3, 0.08))
+    return c
+
+
+# ---------------------------------------------------------------- Beat 4: encounters (blender/encounters_chip.py says where and when)
+# He trots to the sack by the table, takes it by its bottom and drags it backward onto the dirt, heaves it up so three
+# bundles of bones tumble out of its mouth, flings it aside and hops back as they rise, waves them into line and prods
+# the nearest with his foot. Staged for the dock camera with him at yaw 62 to 70 (facing +X, turned toward the camera);
+# the sack trails along the island's +X from his hands. Lengths in rig units unless they say metres.
+SCURRY_LOOP, SCURRY_STRIDE = 12, 0.50
+SCURRY_SPEED = SCURRY_STRIDE / 0.55 / M / (SCURRY_LOOP / FPS)        # metres a second
+DRAG_LOOP, DRAG_STRIDE = 18, 0.45
+DRAG_SPEED = DRAG_STRIDE / 0.55 / M / (DRAG_LOOP / FPS)
+SACK_HELD = Vector((0.0, -0.42, 0.95))       # the sack's bottom between his hands as he drags it, his own space
+TIP_LOW = Vector((0.0, -0.48, 0.70))         # his grip shifted down its bottom before the heave
+TIP_UP = Vector((0.0, -0.30, 1.80))          # and held up over his head at the tip: 0.15 m ahead, 0.90 m up
+TIP_FLUNG = Vector((0.0, -0.45, 1.95))       # where his hands are as the sack leaves them
+TIP_SHAKES = (26, 34, 42)                    # frames of tip_sack at which a bundle drops from the mouth
+TIP_FLING, TIP_HOP = 46, (48, 60)            # the sack leaves his hands; his hop back (the root moves in these frames)
+NUDGE_PROD, NUDGE_HOP = 14, (24, 38)         # his toe at the shin; his hop back
+CLAPS = (10, 20)
+E_LOOK = -12.0                               # his head turned this far toward the camera (his right)
+
+
+def _peeled(pitch):
+    """How far the ankle rises as the foot rolls onto its ball by `pitch`, so the toes stay on the turf."""
+    return 0.17 * math.sin(math.radians(max(0.0, pitch)))
+
+
+def scurry(t):
+    """A quick eager trot, low and bouncy, arms pumping, ears up. A loop, stepped by distance (SCURRY_SPEED)."""
+    c = stand()
+    f = (t * FPS / SCURRY_LOOP) % 1.0
+    a = TAU * f
+    c["hip"] = Vector((0.02 * math.sin(a - 0.15), 0.02, -0.07 - 0.035 * math.cos(2 * (a - TAU * 0.10))))
+    c["hip_rot"] = (12, -3 * math.sin(a), -7 * math.cos(a))
+    c["spine"] = (6, 1.5 * math.sin(a - 0.3), 4 * math.cos(a - 0.2))
+    c["chest"] = (8, 3 * math.sin(a - 0.5), 7 * math.cos(a - 0.35))
+    c["head"] = (-14 + 3 * math.sin(2 * (a - 1.6)), -1.5 * math.sin(a - 0.8), -4 * math.cos(a - 0.5) + 0.5 * E_LOOK)
+    for s, side, lead in (("l", 1, 0.0), ("r", -1, 0.5)):
+        off, pitch = _step((f + lead) % 1.0, stride=SCURRY_STRIDE, lift=0.18)
+        c[f"foot_{s}"] = {"off": Vector((side * 0.03, 0, 0)) + off, "pitch": pitch, "yaw": 8.0, "toe": 20 * smooth((pitch - 8) / 18)}
+        swing = math.cos(a - TAU * (lead + 0.5) - 0.35)
+        c[f"arm_{s}"] = {"off": Vector((side * 0.17, -0.10 - 0.16 * swing, -0.40 + 0.06 * max(0.0, swing))), "pole": Vector((side * 0.5, 1, -0.4)), "hand": (25, 0, 0)}
+    c["ears"] = -0.35
+    c["blink"] = bell(f, 0.7, 0.06)
+    return c
+
+
+def drag_sack(t):
+    """Walking backward, sat back on his heels, both hands on the sack's bottom, heaving at each step. A loop, stepped by
+    distance (DRAG_SPEED). A walk played backward, so the feet keep the walk's contacts with the turf."""
+    c = stand()
+    f = (t * FPS / DRAG_LOOP) % 1.0
+    a = TAU * f
+    heave = 0.5 + 0.5 * math.sin(2 * a - 1.0)
+    c["hip"] = Vector((0.015 * math.sin(a), 0.14 + 0.02 * heave, -0.12 - 0.02 * heave))
+    c["hip_rot"] = (-12 - 3 * heave, 0, 5 * math.sin(a))
+    c["spine"] = (-5, 0, 3 * math.sin(a - 0.3))
+    c["chest"] = (-6 - 3 * heave, 0, 6 * math.sin(a - 0.4) - 6)
+    c["head"] = (14, 0, E_LOOK)
+    for s, side, lead in (("l", 1, 0.0), ("r", -1, 0.5)):
+        off, pitch = _step((1.0 - f + lead) % 1.0, stride=DRAG_STRIDE, lift=0.10)
+        c[f"foot_{s}"] = {"off": Vector((side * 0.04, 0, 0)) + off, "pitch": 0.8 * pitch, "yaw": 10.0, "toe": 16 * smooth((pitch - 8) / 18)}
+        c[f"arm_{s}"] = {"off": SACK_HELD + Vector((side * 0.08, 0.02 * heave, 0.03 * math.sin(2 * a))), "pole": Vector((side * 0.7, 0.3, -1.0)),
+                         "space": "world", "twist": -50, "hand": (0, 0, 0)}
+    c["blink"] = bell(f, 0.6, 0.05)
+    return c
+
+
+def tip_sack(t):
+    """Shifts his grip down the sack's bottom, heaves it up over his head so it hangs mouth down, shakes it three times
+    (a bundle drops at each of TIP_SHAKES), flings it aside (TIP_FLING) and hops back, startled (TIP_HOP)."""
+    c = stand()
+    fr = t * FPS
+    grip = K(fr, [(0, 0), (8, 1)])
+    heave = K(fr, [(8, 0), (20, 1)])
+    shake = math.sin(TAU * (fr - 22) / 8) * K(fr, [(20, 0), (23, 1), (42, 1), (45, 0)])
+    fling = K(fr, [(44, 0), (48, 1)])
+    hop = bell(fr, 54, 6)
+    land = bell(fr, 60, 3)
+    startle = K(fr, [(46, 0), (51, 1), (58, 1), (64, 0.4)])
+    hands = SACK_HELD.lerp(TIP_LOW, grip).lerp(TIP_UP, heave) + Vector((0, 0, 0.10 * shake))
+    hands = hands.lerp(TIP_FLUNG, fling)
+    for s, side in (("l", 1), ("r", -1)):
+        h = (hands + Vector((side * 0.09, 0, 0))).lerp(Vector((side * 0.40, -0.15, 1.75)), startle)
+        c[f"arm_{s}"] = {"off": h, "pole": Vector((side * 0.8, 0.4, -0.5)), "space": "world", "twist": -30, "hand": (-20, 0, 0)}
+    bend = grip - heave
+    c["hip"] = Vector((0, 0.05 - 0.04 * heave + 0.06 * startle, -0.02 - 0.10 * bend + 0.30 * hop - 0.08 * land))
+    c["hip_rot"] = (10 * bend - 6 * heave * (1 - fling), 0, 0)
+    c["spine"] = (6 * bend - 4 * heave * (1 - fling), 0, 0)
+    c["chest"] = (10 * bend - 10 * heave * (1 - fling) + 3 * shake - 6 * startle, 0, -6)
+    c["head"] = (8 * grip - 22 * heave * (1 - fling) - 10 * startle, 0, E_LOOK)
+    toes = 12 * heave * (1 - fling) + 24 * hop
+    for s, side, at in (("l", 1, Vector((0.06, -0.10, 0.0))), ("r", -1, Vector((-0.06, 0.12, 0.0)))):
+        c[f"foot_{s}"] = {"off": at + Vector((0, 0.05 * hop, _peeled(toes) + 0.24 * hop)), "pitch": toes, "yaw": 12.0, "toe": toes}
+    c["squash"] = (1 + 0.06 * land - 0.03 * hop, 1 - 0.08 * land + 0.05 * hop)
+    c["ears"] = 0.6 * startle
+    c["blink"] = bell(fr, 50, 2)
+    return c
+
+
+def line_up(t):
+    """A hand on his hip, the other arm sweeping out at the three, twice: into line."""
+    c = stand()
+    fr = t * FPS
+    wave = math.sin(TAU * fr / 20)
+    up = K(fr, [(0, 0), (6, 1), (34, 1), (40, 0)])
+    point = Vector((-0.40 + 0.30 * wave, -0.70, 1.20 + 0.06 * math.cos(TAU * fr / 10)))
+    c["arm_r"] = {"off": Vector((-0.34, -0.10, 0.84)).lerp(point, up), "pole": Vector((-0.8, 0.3, -0.4)), "space": "world", "twist": -20, "hand": (-20 * up, 0, 0)}
+    c["arm_l"] = {"off": Vector((0.34, -0.10, 0.84)).lerp(Vector((0.32, 0.02, 0.90)), up), "pole": Vector((0.9, 0.6, 0.0)), "space": "world", "twist": 0, "hand": (0, 0, 0)}
+    c["hip"] = Vector((0.0, 0.0, -0.02 - 0.02 * abs(wave) * up))
+    c["chest"] = (6 * up, 0, -8 + 6 * wave * up)
+    c["head"] = (-4 + 4 * math.sin(TAU * fr / 10) * up, 0, E_LOOK + 4 * wave * up)
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"foot_{s}"] = {"off": Vector((side * 0.04, 0, 0)), "yaw": 14.0}
+    c["blink"] = bell(fr, 28, 2)
+    return c
+
+
+def nudge(t):
+    """Leans back and reaches out his right foot to prod the nearest one's shin (NUDGE_PROD); it comes apart and he
+    hops back (NUDGE_HOP), arms up."""
+    c = stand()
+    fr = t * FPS
+    lift = K(fr, [(4, 0), (12, 1), (18, 1), (22, 0)])
+    tap = bell(fr, NUDGE_PROD, 2)
+    hop = bell(fr, 31, 7)
+    land = bell(fr, 40, 3)
+    startle = K(fr, [(16, 0), (22, 1), (40, 1), (48, 0)])
+    c["hip"] = Vector((0, 0.10 * lift + 0.08 * startle, -0.03 - 0.03 * lift + 0.30 * hop - 0.08 * land))
+    c["hip_rot"] = (-6 * lift - 6 * startle, 0, 0)
+    c["chest"] = (-4 * lift - 6 * startle, 0, -4)
+    c["head"] = (10 * lift - 12 * startle, 0, E_LOOK)
+    for s, side in (("l", 1), ("r", -1)):
+        hang, out, up = Vector((side * 0.34, -0.10, 0.84)), Vector((side * 0.55, -0.05, 1.05)), Vector((side * 0.38, -0.20, 1.85))
+        c[f"arm_{s}"] = {"off": hang.lerp(out, lift).lerp(up, startle), "pole": Vector((side * 0.8, 0.6, 0.0)), "space": "world", "twist": 0, "hand": (0, 0, 0)}
+    air = Vector((0, 0.06, 0.24)) * hop
+    c["foot_r"] = {"off": Vector((-0.03, 0, 0)).lerp(Vector((-0.03, -0.66, 0.14)), lift) + Vector((0, -0.04, 0.02)) * tap + air, "pitch": -18 * lift + 24 * hop,
+                   "yaw": 6.0, "toe": 24 * hop, "pole": (-0.18, -1, 0.3)}
+    c["foot_l"] = {"off": Vector((0.03, 0.06 * lift, 0)) + air, "pitch": 24 * hop, "yaw": 10.0, "toe": 24 * hop}
+    c["squash"] = (1 + 0.06 * land - 0.03 * hop, 1 - 0.08 * land + 0.05 * hop)
+    c["ears"] = 0.6 * startle
+    c["blink"] = bell(fr, 23, 2)
+    return c
+
+
+def clap(t):
+    """Two claps in front of his chest (CLAPS): pack up."""
+    c = stand()
+    fr = t * FPS
+    up = K(fr, [(0, 0), (6, 1), (26, 1), (34, 0)])
+    meet = max(bell(fr, CLAPS[0], 2.5), bell(fr, CLAPS[1], 2.5))
+    for s, side in (("l", 1), ("r", -1)):
+        apart, together, hang = Vector((side * 0.26, -0.42, 1.12)), Vector((side * 0.035, -0.46, 1.12)), Vector((side * 0.34, -0.10, 0.84))
+        c[f"arm_{s}"] = {"off": hang.lerp(apart.lerp(together, meet), up), "pole": Vector((side * 0.8, 0.5, -0.3)), "space": "world", "twist": -60 * up,
+                         "hand": (0, 0, side * 20 * up)}
+    c["hip"] = Vector((0, 0, -0.02 - 0.03 * meet))
+    c["chest"], c["head"] = (4 + 4 * meet, 0, -4), (-8 - 6 * meet, 0, E_LOOK)
+    c["blink"] = 0.8 * meet
+    return c
+
+
 CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose parts as {frame: {bone: velocity}})
     "idle_alive": (idle_alive, 96, True, "Standing by: breathing, shifting weight, a look round, an ear flick, blinks.",
                    {49: {"ear.r.1": Vector((0.3, 0.9, 1.6))}, 80: {"ear.l.1": Vector((-0.3, 0.8, 1.4))}, 50: {"ear.r.2": Vector((0.2, 1.2, 2.0))}}),
@@ -449,7 +1350,62 @@ CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose 
     "take_rope": (take_rope, 30, False, "Squats to the rope at his feet, takes it and straightens into the haul. Beat 1.", {}),
     "tie_off": (tie_off, 48, False, "Takes the rope twice round a post in front of him, hauls it tight, lets go. Beat 1.", {}),
     "dust_hands": (dust_hands, 30, False, "Brushes his palms together, a pleased nod, arms drop. Beat 1.", {}),
+    "draw_taper": (draw_taper, 24, False, "A reach to his belt behind his right hip, a pull that draws the taper, a turn of the wrist as he looks it over. Beat 2.", {}),
+    "dip_taper": (dip_taper, 30, False, "Squats, holds the taper's tip in the fire till it catches, rises hunched with a hand round the flame. Beat 2.", {}),
+    "walk_shield": (walk_shield, SHIELD_LOOP, True, "Walk cycle in place, careful and brisk, hunched over the lit taper with a hand round its flame. Beat 2.", {}),
+    "mount": (mount, 24, False, "Taper between his teeth, a hand on a peg each side, left foot up on the lowest, onto the post. Beat 2.", {}),
+    "climb": (climb, 24, True, "Up the lantern post peg by peg, in profile from its free side; one loop is two pegs, stepped by how high he is. Beat 2.", {}),
+    "light_lantern": (light_lantern, 66, False, "Swings out in front of the post, elbow hooked over the lantern's arm, takes the taper from his teeth, reaches out to the wick, it catches, he starts and grins, pinches it out, tucks it away, swings back to the post. Beat 2.",
+                      {35: {"ear.l.1": Vector((0, -0.6, 1.8)), "ear.r.1": Vector((0, -0.6, 1.8))}}),
+    "slide_down": (slide_down, 12, False, "Wraps the post and holds the pose he slides down in, stepped by how high he is. Beat 2.", {}),
+    "land": (land, 24, False, "Drops off the post, lands with a squash; the hood's brim falls over his eyes. Beat 2.",
+             {LAND_AT + 1: {"ear.l.1": Vector((0, 0, -3.0)), "ear.r.1": Vector((0, 0, -3.0))}, LAND_AT + 2: {"ear.l.2": Vector((0, 0, -3.5)), "ear.r.2": Vector((0, 0, -3.5))}}),
+    "fix_hood": (fix_hood, 42, False, "Pushes the brim back, a step back with a shift of weight, looks up at the lantern, hands on hips, a nod. Beat 2.", {}),
+    "blow_out": (blow_out, 72, False, "Looks up at the lantern: a wind-up and a puff, a look, then a bigger one from his toes that throws his whole body after it. Beat 2.",
+                 {PUFFS[0] + 2: {"ear.l.2": Vector((0, -1.0, 1.6)), "ear.r.2": Vector((0, -1.0, 1.6))},
+                  PUFFS[1] + 3: {"ear.l.2": Vector((0, -1.6, 2.4)), "ear.r.2": Vector((0, -1.6, 2.4)), "ear.l.1": Vector((0, -0.8, 1.2)), "ear.r.1": Vector((0, -0.8, 1.2))}}),
+    "throw_rope": (throw_rope, 42, False, "Coil off his hip, two swings over his head, the throw up at the cloud; the line snaps taut and pulls him onto his toes, both hands onto it. Beat 3.", {}),
+    "haul_cloud": (haul_cloud, 48, True, "Hand over hand up a line to the cloud, leaning back; stepped by the line taken in (HAUL_SPEED). Beat 3.", {}),
+    "rain_start": (rain_start, 44, False, "A drop on his nose, a look up with a palm out, the brim yanked down, a hunch. Beat 3.", {}),
+    "shake_cloud": (shake_cloud, 60, False, "Both hands up on the cord, three hard yanks down. Beat 3.", {}),
+    "catch_flake": (catch_flake, 54, False, "Lets the cord go, a palm out, a flake lands, a peer at it, a shiver, hugs himself. Beat 3.", {}),
+    "shoo": (shoo, 60, False, "A tug slips the loop, the rope back on his belt, both arms flapped up at the cloud twice with a hop. Beat 3.",
+             {round(1.36 * FPS): {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
+    "scurry": (scurry, SCURRY_LOOP, True, "A quick eager trot, low and bouncy, ears up; stepped by distance (SCURRY_SPEED). Beat 4.", {}),
+    "drag_sack": (drag_sack, DRAG_LOOP, True, "Walking backward, sat back, both hands on the sack, heaving at each step; stepped by distance (DRAG_SPEED). Beat 4.", {}),
+    "tip_sack": (tip_sack, 64, False, "Heaves the sack up mouth down, three shakes (a bundle out at each), flings it aside, hops back. Beat 4.",
+                 {TIP_HOP[0]: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
+    "line_up": (line_up, 40, False, "A hand on his hip, the other arm sweeping out at them twice: into line. Beat 4.", {}),
+    "nudge": (nudge, 48, False, "Reaches out a foot and prods the nearest one's shin, then hops back, arms up, as it comes apart. Beat 4.",
+              {NUDGE_HOP[0]: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
+    "clap": (clap, 36, False, "Two claps in front of his chest: pack up. Beat 4, the second click.", {}),
 }
+
+# Where the taper is in each clip, from that frame on: the socket that carries it (goblin_lp.sockets) and whether it
+# burns. A clip not named here leaves it in his belt, out.
+TAPER = {
+    "draw_taper": ((0, "belt_loop", False), (8, "grip.r", False)),
+    "dip_taper": ((0, "grip.r", False), (16, "grip.r", True)),
+    "walk_shield": ((0, "grip.r", True),),
+    "mount": ((0, "grip.r", True), (8, "bite", True)),
+    "climb": ((0, "bite", True),),
+    "light_lantern": ((0, "bite", True), (15, "grip.r", True), (46, "grip.r", False), (53, "belt_loop", False)),
+}
+# The frames other things answer to: the lantern lit, the landing, the two puffs (the lantern dips at the first and goes out at the second).
+CUES = {"dip_taper": {"catch": 16}, "light_lantern": {"lit": 33, "pinch": 46}, "land": {"contact": LAND_AT}, "blow_out": {"puff": PUFFS[0], "out": PUFFS[1]}}
+CUES.update({"throw_rope": {"release": THROW[0], "catch": THROW[1]}, "shake_cloud": {"shakes": list(SHAKES)}, "catch_flake": {"lands": FLAKE},
+             "shoo": {"slips": SLIPS, "belted": BELTED}})
+CUES.update({"tip_sack": {"shakes": list(TIP_SHAKES), "fling": TIP_FLING, "hop": list(TIP_HOP)}, "nudge": {"prod": NUDGE_PROD, "hop": list(NUDGE_HOP)},
+             "clap": {"claps": list(CLAPS)}})
+
+
+def taper_at(name, frame):
+    """The socket the taper is in at a frame of a clip, and whether it is lit."""
+    where = ("belt_loop", False)
+    for first, socket, lit in TAPER.get(name, ()):
+        if frame >= first:
+            where = (socket, lit)
+    return where
 
 
 # ---------------------------------------------------------------- loose parts
@@ -538,8 +1494,9 @@ def extras(rig):
     head.modifiers.new("rig", "ARMATURE").object = rig
 
 
-def swing(body, frames, loops, kicks):
-    """Damped springs for the loose parts, driven by where the body takes their roots. Fills each frame's pose in place."""
+def swing(body, frames, loops, kicks, pin=None):
+    """Damped springs for the loose parts, driven by where the body takes their roots. Fills each frame's pose in place.
+    `pin` is how far the ears are held back at each frame (the clips' `ears`): what they swing about turns that far."""
     order = sorted(LOOSE, key=lambda n: 0 if LOOSE[n][0] not in LOOSE else 1)
     n = len(frames)
     for name in order:
@@ -550,6 +1507,10 @@ def swing(body, frames, loops, kicks):
         runs = (list(range(n)) * 2) if loops else ([0] * 14 + list(range(n)))        # run in before recording, so it starts settled
         for step, f in enumerate(runs):
             m0 = frames[f][parent] @ rest_local
+            if pin and pin[f] and name in ("ear.l.1", "ear.r.1"):     # back about the head's own upright, and down a little
+                root, side = Matrix.Translation(rest_local.translation), 1 if name == "ear.l.1" else -1
+                turn = Matrix.Rotation(math.radians(EAR_PIN[0] * pin[f]) * side, 4, "Y") @ Matrix.Rotation(-math.radians(EAR_PIN[1] * pin[f]) * side, 4, "Z")
+                m0 = frames[f][parent] @ root @ turn @ root.inverted() @ rest_local
             head, target = m0.translation, m0 @ Vector((0, length, 0))
             if tip is None:
                 tip, vel = target.copy(), Vector()
@@ -574,11 +1535,12 @@ def bake(rig, body, name):
     count = n + 1                                   # frame n repeats frame 0 for loops, and holds the end for one-shots
     controls = [fn((f % n if loops else f) / FPS) for f in range(count)]
     frames = [body.solve(c) for c in controls]
+    pin = [c.get("ears", 0.0) for c in controls]
     if loops:
-        swing(body, frames[:n], True, kicks)
+        swing(body, frames[:n], True, kicks, pin)
         frames[n] = dict(frames[0])
     else:
-        swing(body, frames, False, kicks)
+        swing(body, frames, False, kicks, pin)
     act = bpy.data.actions.new(name)
     act.use_fake_user = True
     ad = rig.animation_data or rig.animation_data_create()
@@ -600,6 +1562,9 @@ def bake(rig, body, name):
             if bone == "hips":
                 pb.location = loc
                 pb.keyframe_insert("location", frame=f)
+            if bone == "cheeks":
+                pb.scale = [1 + k * c.get("cheeks", 0.0) for k in CHEEK_PUFF]
+                pb.keyframe_insert("scale", frame=f)
         root = rig.pose.bones["root"]
         wide, tall = c["squash"]
         root.scale = (wide, tall, wide)             # the root bone points up, so its own Y is the figure's height
@@ -612,6 +1577,9 @@ def make(clip_names=None, fig=None):
     `fig` is the module that builds him: the painted miniature unless told otherwise."""
     fig = fig or gm
     LOOSE.clear()
+    for a in list(bpy.data.actions):        # an open session may still hold an earlier bake's clips, which would keep the names
+        if a.name.split(".")[0] in CLIPS:
+            bpy.data.actions.remove(a)
     top, rig, stock = fig.goblin("T-Pose", 0)
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix.Identity(4)
@@ -723,13 +1691,28 @@ def build(fig=None, live=False):
     manifest = {
         "module": name, "file": name + ".glb", "units": "metres", "height": 1.1, "origin": "between the feet, on the ground", "faces": "-Y in Blender, +Z in glTF",
         "fps": FPS,
-        "clips": [{"name": n, "first": 0, "last": CLIPS[n][1], "seconds": round(CLIPS[n][1] / FPS, 2), "loop": CLIPS[n][2], "use": CLIPS[n][3]} for n in CLIPS],
+        "clips": [{"name": n, "first": 0, "last": CLIPS[n][1], "seconds": round(CLIPS[n][1] / FPS, 2), "loop": CLIPS[n][2], "use": CLIPS[n][3],
+                   **({"taper": [list(step) for step in TAPER[n]]} if n in TAPER else {}), **({"cues": CUES[n]} if n in CUES else {})} for n in CLIPS],
         "secondary_bones": sorted(LOOSE) + ["lid.l", "lid.r"],
         "swappable_parts": sorted({o.name.split(".")[0] for o in figure}),
         "fallback_clips": "76 pack clips (Idle, Walking_A, Interact, Sit_Chair_Idle and so on) are kept in the out/lib .blend only",
         "paint": "one flat colour a face, in vertex colour" if faceted else
                  "base coat only in the .glb; the wash and drybrush are a render-time shader in Blender and still have to be baked to textures",
     }
+    if hasattr(fig, "sockets"):         # where the taper rides, and the bone that drops the hood's brim
+        spot = lambda v: [round(x, 4) for x in v]                                              # noqa: E731
+        manifest["taper"] = {
+            "sockets": {b: {"parent": rig.data.bones[b].parent.name, "at": spot(rig.data.bones[b].head_local), "along": spot(rig.data.bones[b].matrix_local.to_3x3() @ Vector((0, 1, 0)))}
+                        for b in ("grip.r", "bite", "belt_loop")},
+            "rides": "a child of the socket bone, its grip at the bone's head and its stick along the bone (the bone's +Y); `at` and `along` are the "
+                     "bone at rest in the rig's own units, 1 / scale of them to a metre. Clips without a `taper` entry leave it in belt_loop, out; "
+                     "an entry is [frame, socket, lit] from that frame on.",
+            "scale": round(1 / scale, 4), "rest": "belt_loop"}
+        manifest["hood_brim"] = {"bone": "hood_brim", "degrees": BRIM_DROP,
+                                 "note": "keyed by the clips as `brim` 0 to 1 of that turn: up everywhere but land, which drops it, and fix_hood, which pushes it back"}
+        manifest["beat2"] = {"units_per_metre": round(1 / scale, 4), "post": round(POST * scale, 4), "post_yaw": POST_YAW, "climb_rise": CLIMB_RISE, "mount_t": MOUNT_T, "top_t": TOP_T,
+                             "mount_from": [round(v * scale, 4) for v in MOUNT_FROM], "drop": DROP, "fire": round(FIRE * scale, 4), "step_back": round(STEP_BACK * scale, 4),
+                             "walk_shield_speed": round(SHIELD_SPEED, 4), "look_up": -sum(LOOK_UP)}
     with open(os.path.join(KIT, "goblin_manifest.json" if name == "goblin__mini" else name + "_manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(manifest, fh, indent=2)
     print("WROTE manifest")
@@ -757,7 +1740,249 @@ def _table(scene, samples, width, height):
     return tabletop
 
 
-def strip(out, samples=24, names=("greet", "walk", "cheer"), cell=(240, 340)):
+def sets():
+    """What stands round him in each of Beat 2's clips, for the pictures: the kit pieces as (slot, where, yaw), where his
+    root is at a frame as (x, y, z, yaw) and the camera as (where, what it looks at, lens). The post clips are laid out
+    with the lantern post at the middle, turned as it stands in the camp; the others with him at the middle."""
+    turn = math.atan2(camp.FIRE[1] - wa.LANTERN_AT[1], camp.FIRE[0] - wa.LANTERN_AT[0])
+    post = [("lantern_post", (0, 0, 0), math.degrees(turn))]
+    line, spot = Vector((POST_OFF, 0, 0)), LAND_SPOT.to_3d()                  # beside the post on its free side, and where he lands
+    under = Vector((math.cos(turn), math.sin(turn), 0)) * LANTERN[0]
+    face = math.degrees(math.atan2(under.x - spot.x, -(under.y - spot.y)))    # toward the lantern from there
+    top = TOP_T * CLIMB_RISE
+    # every camera looks the way the dock camera does (it stands at (0, -10.43, 1.72) and the post at (1.5, 0.9)): from
+    # the island's -Y, a little to the left, nearly level
+    way = Vector((-1.5, -11.33, 0.6)).normalized()
+
+    def dock(look, far=4.6, lens=72):
+        return tuple(Vector(look) + way * far), tuple(look), lens
+
+    def fall(f):
+        k = min(1.0, f / LAND_AT)
+        at = line.lerp(spot, smooth(k))
+        return at.x, at.y, DROP * (1 - k * k), POST_YAW + (face - POST_YAW) * smooth(k)
+
+    def near(root):                # going up the post with him
+        return lambda f: dock((0.15, 0.0, root(f)[2] + 0.75))
+
+    at_fire = lambda f: (0, 0, 0, 105.0)                                                       # noqa: E731
+    walking = lambda f: (0, 0, 0, 80.0)                                                        # noqa: E731
+    mount_at = lambda f: (line.x, line.y, MOUNT_T * CLIMB_RISE, POST_YAW)                      # noqa: E731
+    climb_at = lambda f: (line.x, line.y, CLIMB_RISE * f / FPS, POST_YAW)                      # noqa: E731
+    top_at = lambda f: (line.x, line.y, top, POST_YAW)                                         # noqa: E731
+    slide_at = lambda f: (line.x, line.y, lerp(top, DROP, smooth((f - 2) / 10)), POST_YAW)     # noqa: E731
+    return {
+        "draw_taper": dict(props=[], root=at_fire, cam=dock((0, 0, 0.62), 3.4)),
+        "dip_taper": dict(props=[("campfire", (-FIRE / M * math.sin(math.radians(105.0)), FIRE / M * math.cos(math.radians(105.0)), 0), 0.0)], root=at_fire,
+                          cam=dock((-0.4, 0, 0.55), 4.2)),
+        "walk_shield": dict(props=[], root=walking, cam=dock((0, 0, 0.6), 3.4)),
+        "mount": dict(props=post, root=mount_at, cam=near(lambda f: (0, 0, 0.1))),
+        "climb": dict(props=post, root=climb_at, cam=near(climb_at), frames=range(round(MOUNT_T * FPS), round(TOP_T * FPS) + 1)),
+        "light_lantern": dict(props=post, root=top_at, cam=dock((-0.05, -0.2, 2.05), 5.0)),
+        "slide_down": dict(props=post, root=slide_at, cam=near(slide_at)),
+        "land": dict(props=post, root=fall, cam=dock((0.3, -0.3, 0.75), 4.6)),
+        "fix_hood": dict(props=post, root=lambda f: (spot.x, spot.y, 0, face), cam=dock((spot.x - 0.15, spot.y, 0.8), 4.2)),
+        "blow_out": dict(props=post, root=lambda f: (spot.x, spot.y, 0, face), cam=dock((spot.x - 0.15, spot.y, 0.8), 4.2)),
+        **weather_sets(),
+        **encounters_sets(),
+    }
+
+
+def encounters_sets():
+    """Beat 4's clips: him at the middle turned as he stands for them (yaw 66), the camera looking from where the dock
+    camera stands as seen from the tip spot (1.60, -1.05)."""
+    way = Vector((-1.6, -9.38, 1.72)).normalized()
+
+    def cam(look, far):
+        return tuple(Vector(look) + way * far), tuple(look), 72
+    spot = lambda f: (0, 0, 0, 66.0)                                                           # noqa: E731
+    return {name: dict(props=[], root=spot, cam=cam((0.1, 0, 0.62), 4.6)) for name in ("scurry", "drag_sack", "tip_sack", "line_up", "nudge", "clap")}
+
+
+def weather_sets():
+    """Beat 3's clips: him at the middle turned as he stands for them (facing +X, 8 degrees toward the camera), the
+    camera looking from where the dock camera stands as seen from his spot (weather_look.STAGE)."""
+    way = Vector((-1.9, -10.13, 1.0)).normalized()
+
+    def cam(look, far):
+        return tuple(Vector(look) + way * far), tuple(look), 72
+    spot = lambda f: (0, 0, 0, 82.0)                                                           # noqa: E731
+    return {"throw_rope": dict(props=[], root=spot, cam=cam((0.15, 0, 0.75), 6.2)),
+            "haul_cloud": dict(props=[], root=spot, cam=cam((0.05, 0, 0.6), 4.6)),
+            "rain_start": dict(props=[], root=spot, cam=cam((0.05, 0, 0.6), 4.2)),
+            "shake_cloud": dict(props=[], root=spot, cam=cam((0.1, 0, 0.65), 4.4)),
+            "catch_flake": dict(props=[], root=spot, cam=cam((0.05, 0, 0.6), 4.2)),
+            "shoo": dict(props=[], root=spot, cam=cam((0.1, 0, 0.85), 5.4))}
+
+
+def lantern_at(name, f):
+    """How far the lantern is lit at a frame of a clip: lit in light_lantern, dipped and put out by the puffs of blow_out."""
+    if name == "light_lantern":
+        return 1.0 if f >= CUES[name]["lit"] else 0.0
+    if name == "blow_out":
+        return 0.0 if f >= PUFFS[1] else 0.35 if PUFFS[0] <= f < PUFFS[0] + 5 else 1.0
+    return 1.0 if name in ("slide_down", "land", "fix_hood") else 0.0
+
+
+class Shoot:
+    """The low-poly goblin in the open session (already emptied), on turf under the island's sky, with his taper and
+    whatever a clip's set stands round him: poses a frame of a clip and renders it."""
+
+    def __init__(self, fig, names, samples, size):
+        import assemble
+        self.scene = scene = bpy.context.scene
+        scene.render.fps = FPS
+        kit.setup_cycles(scene, samples=samples, width=size[0], height=size[1])
+        assemble.sky_stage(scene)
+        turf = bpy.data.meshes.new("turf")
+        turf.from_pydata([(math.cos(k / 24 * TAU) * 7.0, math.sin(k / 24 * TAU) * 7.0, 0.0) for k in range(24)], [], [list(range(24))])
+        turf.materials.append(assemble.camp_flat("turf", wa.C["turf"], 0.9))
+        scene.collection.objects.link(bpy.data.objects.new("turf", turf))
+        self.top, self.rig, self.made = make(names, fig=fig)
+        figure = [o for o in bpy.data.objects if o.type == "MESH" and o.parent is not None]
+        self.scale = 1.1 / fig.figure_top(figure)
+        self.top.scale = (self.scale,) * 3
+        with open(os.path.join(KIT, "manifest.json")) as fh:
+            self.manifest = json.load(fh)
+        self.load, self.cache, self.sets, self.placed = assemble.load, {}, sets(), []
+        held = self.load(self.manifest, "taper", "a", self.cache)
+        scene.collection.children.link(held)                 # linked whole, so it can ride a bone and its flame be turned upright
+        self.taper = next(o for o in held.all_objects if o.parent is None)
+        self.flame = next(o for o in held.all_objects if o.type == "EMPTY" and o.name.split(".")[0] == "flame")
+
+    def dress(self, name):
+        for o in self.placed:
+            bpy.data.objects.remove(o, do_unlink=True)
+        self.placed = []
+        for slot, at, yaw in self.sets[name]["props"]:
+            o = bpy.data.objects.new(slot, None)
+            o.instance_type, o.instance_collection = "COLLECTION", self.load(self.manifest, slot, self.manifest["slots"][slot]["default"], self.cache)
+            o.location, o.rotation_euler = at, (0, 0, math.radians(yaw))
+            self.scene.collection.objects.link(o)
+            self.placed.append(o)
+        self.cam = self.sets[name]["cam"]
+        at, look, lens = self.cam(self.frames(name)[0]) if callable(self.cam) else self.cam
+        self.placed.append(kit.add_camera(self.scene, at, look, lens=lens))
+
+    def frames(self, name):
+        return list(self.sets[name].get("frames", range(CLIPS[name][1] + (0 if CLIPS[name][2] else 1))))
+
+    def pose(self, name, f):
+        n, loops = CLIPS[name][1], CLIPS[name][2]
+        x, y, z, yaw = self.sets[name]["root"](f)
+        self.top.location, self.top.rotation_euler = (x, y, z), (0, 0, math.radians(yaw))
+        if callable(self.cam):                               # a camera that goes with him
+            self.scene.camera.location = self.cam(f)[0]
+            kit.look_at(self.scene.camera, self.cam(f)[1])
+        at = f % n if loops else min(f, n)
+        socket, lit = taper_at(name, at)
+        t = self.taper                                       # a bone's children hang from its tail, turned as it is: the stick along it
+        t.parent, t.parent_type, t.parent_bone = self.rig, "BONE", socket
+        t.matrix_parent_inverse = Matrix.Identity(4)
+        t.location, t.rotation_euler, t.scale = (0, -self.rig.data.bones[socket].length, 0), (-math.pi / 2, 0, 0), (1 / self.scale,) * 3
+        play(self.rig, self.made[name], at)
+        wa.glow(taper=1.0 if lit else 0.0, lantern=lantern_at(name, at))
+        bpy.context.view_layer.update()
+        self.flame.matrix_world = Matrix.Translation(self.flame.matrix_world.translation)      # a flame stands up whatever the stick does
+        bpy.context.view_layer.update()
+
+    def render(self, path):
+        self.scene.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        return path
+
+
+def _pixels(path):
+    import numpy as np
+    img = bpy.data.images.load(path)
+    w, h = img.size
+    a = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(a)
+    bpy.data.images.remove(img)
+    return a.reshape(h, w, 4)
+
+
+def _strips_live(folder, samples, names, cell, fig, per=6):
+    import numpy as np
+    shoot = Shoot(fig, names, samples, cell)
+    os.makedirs(folder, exist_ok=True)
+    for name in names:
+        shoot.dress(name)
+        frames = shoot.frames(name)
+        picks = frames[::max(1, math.ceil(len(frames) / (2 * per)))]
+        if picks[-1] != frames[-1]:
+            picks.append(frames[-1])
+        cells = []
+        for f in picks:
+            shoot.pose(name, f)
+            path = shoot.render(os.path.join(kit.OUT, "work", f"strip_{name}_{f:03d}.png"))
+            cells.append(_pixels(path))
+            os.remove(path)
+        cells += [np.ones_like(cells[0])] * (-len(cells) % per)
+        rows = [np.concatenate(cells[i:i + per], axis=1) for i in range(0, len(cells), per)]
+        full = np.concatenate(rows[::-1], axis=0)
+        img = bpy.data.images.new("strip", full.shape[1], full.shape[0], alpha=False)
+        img.pixels.foreach_set(full.ravel())
+        out = os.path.join(folder, f"strip_{name}.png")
+        img.filepath_raw, img.file_format = out, "PNG"
+        img.save()
+        wide = min(full.shape[1], 1600)
+        img.scale(wide, round(wide * full.shape[0] / full.shape[1]))
+        img.filepath_raw, img.file_format = out[:-4] + "_small.jpg", "JPEG"
+        img.save()
+        bpy.data.images.remove(img)
+        print("WROTE", out, "frames", picks)
+
+
+def stills(folder, samples, names, frames, size, fig, face=False):
+    """Single frames of Beat 2's clips in their sets, large, in the open session: for a close look at a pose, or with
+    `face` at his head from the same side."""
+    shoot = Shoot(fig, names, samples, size)
+    os.makedirs(folder, exist_ok=True)
+    for name in names:
+        shoot.dress(name)
+        for f in frames:
+            shoot.pose(name, f)
+            if face:
+                bone = shoot.rig.pose.bones["head"]
+                cam, head = shoot.scene.camera, shoot.rig.matrix_world @ bone.tail
+                if face == "front":     # from where he is looking, a little to one side
+                    turn = shoot.rig.matrix_world.to_3x3() @ bone.matrix.to_3x3() @ bone.bone.matrix_local.to_3x3().inverted()
+                    cam.location = head + (turn @ Vector((0.35, -1, 0.1))).normalized() * 1.5
+                else:
+                    cam.location = head + (cam.location - head).normalized() * 1.5
+                kit.look_at(cam, head)
+            out = shoot.render(os.path.join(folder, f"frame_{name}_{f:03d}{'_face' if face else ''}.png"))
+            img = bpy.data.images.load(out)
+            img.scale(*img.size)                             # reads it in, so it can be saved again
+            img.file_format, img.filepath_raw = "JPEG", out[:-4] + "_small.jpg"
+            img.save()
+            bpy.data.images.remove(img)
+            print("WROTE", out)
+
+
+def _reel_live(folder, samples, names, size, fig):
+    """Every frame of the clips asked for, as numbered stills: frame files sort into the order of CLIPS whichever clips a
+    run renders, so the reel can be rendered a few clips at a time and put together afterwards."""
+    shoot = Shoot(fig, names, samples, size)
+    os.makedirs(folder, exist_ok=True)
+    order = [n for n in CLIPS if n in shoot.sets]
+    for name in names:
+        shoot.dress(name)
+        frames = shoot.frames(name)
+        if CLIPS[name][2] and "frames" not in shoot.sets[name]:
+            frames = frames * 2                              # a loop in place goes round twice
+        for i, f in enumerate(frames[:-1] if not CLIPS[name][2] else frames):
+            shoot.pose(name, f)
+            shoot.render(os.path.join(folder, f"reel_{order.index(name):02d}_{name}_{i:03d}.png"))
+        print("WROTE", name, len(frames), "frames in", folder)
+
+
+def strip(out, samples=24, names=("greet", "walk", "cheer"), cell=(240, 340), fig=None, live=False):
+    """`live`: in the open session, which must not be reset, with `fig` the module that builds him: `out` is then a
+    folder, and each of Beat 2's clips named gets a strip of its own there, in its set (sets)."""
+    if live:
+        return _strips_live(out, samples, names, cell, fig)
     scene = kit.reset()
     scene.render.fps = FPS
     _table(scene, samples, *cell)
@@ -797,7 +2022,11 @@ def strip(out, samples=24, names=("greet", "walk", "cheer"), cell=(240, 340)):
     print("WROTE", out)
 
 
-def reel(out, samples=40):
+def reel(out, samples=40, names=None, size=(540, 720), fig=None, live=False):
+    """`live`: in the open session, which must not be reset: `out` is then a folder of numbered stills of Beat 2's
+    clips (those named, or all of them), each in its set, for an encoder to put together."""
+    if live:
+        return _reel_live(out, samples, names or [n for n in CLIPS if n in sets()], size, fig)
     scene = kit.reset()
     scene.render.fps = FPS
     tabletop = _table(scene, samples, 1280, 720)

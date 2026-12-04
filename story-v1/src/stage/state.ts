@@ -37,12 +37,23 @@ export interface Running {
 export const actions = {
   queue: [] as ActionKind[],
   cur: null as Running | null,
+  /** the action the kit island is on (its trot to the take's start included), till its end state is applied */
+  running: null as ActionKind | null,
   /** chip the cursor is over — the goblin glances at it */
   hover: null as Chip | null,
+  /** the kit island plays the queue while it is on screen (island/chips.ts), the old film's director after it */
+  island: false,
+  /** a visit to the story is under way (Overlay.tsx); outside it the island is the homepage's, at rest */
+  story: false,
 };
 
-// what each chip will be once the queue drains — clicks decide off this, so a fast
-// double click toggles twice instead of repeating the same action
+/** The visitor's saved choice: the site's palette and the homepage's resting island. Read from storage at load,
+ *  written there at a click; here it follows the island, so it changes as each take ends. The story starts from it
+ *  and returns to it, but its scroll does not hold it (state.*.clicked is only what was clicked in this visit). */
+export const saved = { night: 0, weather: 'clear' as Weather };
+
+// what each chip will be once its actions are done — the chip shows this from the click on, and clicks decide off
+// it, so a fast double click toggles twice instead of repeating the same action
 const predicted = { night: -1, weather: '' as Weather | '', shown: -1 };
 
 export interface Effective {
@@ -51,28 +62,62 @@ export interface Effective {
   shown: boolean;
 }
 
+export const chipOf = (kind: ActionKind): Chip =>
+  kind === 'lightOn' || kind === 'lightOff' ? 'light' : kind === 'monsters' || kind === 'swap' ? 'encounters' : 'weather';
+
 export function click(chip: Chip, eff: Effective): void {
-  if (actions.queue.length >= 2) return; // queue, never stack
-  const night = predicted.night >= 0 ? predicted.night > 0.5 : eff.night > 0.5;
-  const weather = (predicted.weather || eff.weather) as Weather;
-  const shown = predicted.shown >= 0 ? predicted.shown > 0 : eff.shown;
-  let kind: ActionKind;
+  // a chip holds at most one waiting action: a further click replaces it with the next state in its cycle. It
+  // starts from where the chip's running action ends, if it has one, else from the screen
+  const waiting = actions.queue.findIndex((k) => chipOf(k) === chip);
+  const run = actions.running ?? actions.cur?.kind ?? null;
+  const ran = run && chipOf(run) === chip ? run : null;
+  let kind: ActionKind | null;
   if (chip === 'light') {
-    kind = night ? 'lightOff' : 'lightOn';
+    const night = predicted.night >= 0 ? predicted.night > 0.5 : eff.night > 0.5;
     predicted.night = night ? 0 : 1;
+    const from = ran ? ran === 'lightOn' : eff.night > 0.5;
+    kind = from === !night ? null : night ? 'lightOff' : 'lightOn';
+    persistLight(!night);
   } else if (chip === 'weather') {
-    // clear → rain → (shoo) clear → snow → clear → rain …
-    if (weather !== 'clear') state.weather.lastWet = weather;
-    if (weather === 'clear') kind = state.weather.lastWet === 'rain' ? 'snow' : 'rain';
-    else kind = 'clear';
-    const next: Weather = kind === 'clear' ? 'clear' : kind === 'rain' ? 'rain' : 'snow';
+    // clear → rain → snow → clear …: he fetches the cloud, shakes it, shoos it
+    const weather = (predicted.weather || eff.weather) as Weather;
+    const next: Weather = weather === 'clear' ? 'rain' : weather === 'rain' ? 'snow' : 'clear';
     if (next !== 'clear') state.weather.lastWet = next;
     predicted.weather = next;
+    const from = ran ? (ran as Weather) : eff.weather;
+    kind = from === next ? null : next;
+    persistWeather(next);
   } else {
-    kind = shown ? 'swap' : 'monsters';
-    predicted.shown = 1;
+    // there is one set of monsters: the second click packs them away (`swap` plays monsters_off on the kit island)
+    const shown = predicted.shown >= 0 ? predicted.shown > 0 : eff.shown;
+    predicted.shown = shown ? 0 : 1;
+    const from = ran ? ran === 'monsters' : eff.shown;
+    kind = from === !shown ? null : shown ? 'swap' : 'monsters';
   }
-  actions.queue.push(kind);
+  if (waiting >= 0 && kind) actions.queue[waiting] = kind;
+  else if (waiting >= 0) actions.queue.splice(waiting, 1);
+  else if (kind) actions.queue.push(kind);
+  settled(chip);
+}
+
+/** A chip with nothing running and nothing waiting shows the island again */
+export function settled(chip: Chip): void {
+  const run = actions.running ?? actions.cur?.kind ?? null;
+  if ((run && chipOf(run) === chip) || actions.queue.some((k) => chipOf(k) === chip)) return;
+  if (chip === 'light') predicted.night = -1;
+  else if (chip === 'weather') predicted.weather = '';
+  else predicted.shown = -1;
+}
+
+/** The chips as the visitor sees them: where each is going from the moment it is clicked, and whether it is still
+ *  working on it */
+export function shownAs(eff: Effective): Effective & { busy: Record<Chip, boolean> } {
+  return {
+    night: predicted.night >= 0 ? predicted.night : eff.night,
+    weather: (predicted.weather || eff.weather) as Weather,
+    shown: predicted.shown >= 0 ? predicted.shown > 0 : eff.shown,
+    busy: { light: predicted.night >= 0, weather: predicted.weather !== '', encounters: predicted.shown >= 0 },
+  };
 }
 
 export function queueDrained(): void {
@@ -81,13 +126,18 @@ export function queueDrained(): void {
   predicted.shown = -1;
 }
 
-// the light choice is the site's dark mode, so it persists
+/** A visit to the story starts or ends: what was clicked in it no longer holds the scroll */
+export function storyVisit(on: boolean): void {
+  actions.story = on;
+  state.light.clicked = state.weather.clicked = state.encounters.clicked = false;
+}
+
+// the light and weather choices are the site's theme, so they persist (index.html applies them before first paint)
 try {
-  const saved = localStorage.getItem('gg.light');
-  if (saved === 'night' || saved === 'day') {
-    state.light.clicked = true;
-    state.light.night = saved === 'night' ? 1 : 0;
-  }
+  const light = localStorage.getItem('gg.light');
+  if (light === 'night' || light === 'day') saved.night = light === 'night' ? 1 : 0;
+  const wx = localStorage.getItem('gg.weather');
+  if (wx === 'clear' || wx === 'rain' || wx === 'snow') saved.weather = wx;
 } catch {
   /* storage blocked — default sequence */
 }
@@ -95,6 +145,14 @@ try {
 export function persistLight(night: boolean): void {
   try {
     localStorage.setItem('gg.light', night ? 'night' : 'day');
+  } catch {
+    /* fine */
+  }
+}
+
+export function persistWeather(kind: Weather): void {
+  try {
+    localStorage.setItem('gg.weather', kind);
   } catch {
     /* fine */
   }

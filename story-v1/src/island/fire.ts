@@ -130,8 +130,9 @@ const q = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color()
 
 export interface Fire {
   group: THREE.Group;
-  /** after the blockout's at(), which sets the lamps where the entrance has them; `on` is 0 under reduced motion */
-  update(dt: number, on: number): void;
+  /** after the blockout's at(), which sets the lamps where the entrance has them; `on` is 0 under reduced motion;
+   *  `lantern` is how far the lantern is lit (chips.ts), which its glass follows */
+  update(dt: number, on: number, lantern?: number): void;
 }
 
 /** The fire's embers, sparks, smoke and flicker, for the kit `root` (null if it has no campfire). `popped` says
@@ -190,7 +191,7 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
 
   return {
     group,
-    update(dt, on) {
+    update(dt, on, lanternLit = 1) {
       if (!on) {
         // reduced motion: a still fire gives off nothing
         if (group.visible) {
@@ -198,8 +199,8 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
           puffs.clear();
           group.visible = false;
           if (glow && glowAt) glow.position.copy(glowAt);
-          for (const pane of panes) pane.material.emissiveIntensity = pane.full;
         }
+        for (const pane of panes) pane.material.emissiveIntensity = pane.full * lanternLit;
         return;
       }
       group.visible = true;
@@ -217,7 +218,7 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
       }
       const steady = 1 + 0.05 * Math.sin(t * 2.3) + 0.03 * Math.sin(t * 5.9 + 1.2) + 0.02 * Math.sin(t * 11.3 + 0.5);
       if (lantern) lantern.intensity *= steady;
-      for (const pane of panes) pane.material.emissiveIntensity = pane.full * steady;
+      for (const pane of panes) pane.material.emissiveIntensity = pane.full * steady * lanternLit;
 
       // embers come off it steadily, more as it flares; a log cracks every few seconds and throws sparks
       owed += 15 * (1 + 0.6 * f) * lit * dt;

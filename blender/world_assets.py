@@ -15,6 +15,12 @@ an NLA track of the same name on every part it moves.
 The builders work in the packs' own units (UNIT to a metre) and `finish` converts. One treatment runs over every
 material, pack or built (`paint`): colour pulled a little off toy-bright, a dark wash in the recesses and a light
 drybrush on the edges, as on a painted miniature.
+
+What is lit only at night is built out, and a render turns it up with `glow()` once the pieces are in the scene:
+`glow(lantern=1)` lights the lantern's pane and lamp, `glow(spots=1)` the mushrooms' spots, `glow(taper=1)` the taper's
+flame and lamp; 0 puts each out again, anything between dims it. The .blend files are saved out. The .glb files carry
+the lantern and the taper lit, for the page to turn down and up, and the spots at strength 0 (the manifest has their
+colour and strength). The campfire and the candle always burn.
 """
 import colorsys
 import json
@@ -63,7 +69,8 @@ LOWPOLY = dict(wood="#8f5a34", wood_hi="#b98248", wood_lo="#6e4226", bark="#7d4d
                earth="#7a4f3c", path="#b98a5e", path_lo="#8f6444", strata_a="#8a6250", strata_b="#5e4654", cream="#ead9ad",
                petal="#fbf6e6", yolk="#f6c531", cap="#d8402b", orange="#ee6a22", orange_lo="#b9461a", ash="#3a2f2c",
                bone="#e6dcc0", ink="#2a1c18", pine="#2a7a4a", pine_hi="#58a84e", pine_lo="#18503a", lip="#93c93a",
-               lip_lo="#4f8f2c", cloud="#fdfbf6", cloud_lo="#d9cde0", cliff="#8d5f4e", cliff_hi="#b07e5f", cliff_lo="#4f3a4d")
+               lip_lo="#4f8f2c", cloud="#fdfbf6", cloud_lo="#d9cde0", cliff="#8d5f4e", cliff_hi="#b07e5f", cliff_lo="#4f3a4d",
+               amber="#5c5040", wax="#efe3c2")
 if FACET:
     C.update({k: palette.hex_rgb(v) for k, v in LOWPOLY.items()})
 
@@ -136,23 +143,65 @@ def graded(key, low, high, patches=0.0):
     return m
 
 
-def light_material(key, color, strength):
-    """Flame and lantern panes: light itself, so no paint."""
+def light_material(key, color, strength, base=None, faceted=False, switch=None):
+    """Flame and lantern panes: light itself, so no paint. `base` is the colour of the thing when it is out (black if
+    none is given); with `faceted` that colour goes into the piece's facet colours as any other part's does, so out it
+    cannot be told from the rest. `switch` names what turns it on (see glow): it is then built out, and keeps its
+    strength for when it is lit."""
     if key not in _mats:
         m = bpy.data.materials.new(key)
         m.use_nodes = True
         nt = m.node_tree
         b = nt.nodes["Principled BSDF"]
-        b.inputs["Base Color"].default_value = (0, 0, 0, 1)
-        b.inputs["Emission Strength"].default_value = strength * (0.55 if FACET else 1.0)    # the low-poly flame keeps its colour
-        tc = nt.nodes.new("ShaderNodeTexCoord")
-        sep = nt.nodes.new("ShaderNodeSeparateXYZ")
-        nt.links.new(tc.outputs["Generated"], sep.inputs[0])
-        tip = tuple(c * f for c, f in zip(color, (0.9, 0.35, 0.2)))
-        nt.links.new(camp.mix(nt, "MIX", camp.remap(nt, sep.outputs["Z"], 0.25, 1.0), color, tip), b.inputs["Emission Color"])
+        b.inputs["Base Color"].default_value = (*(base or (0, 0, 0)), 1)
+        lit = strength * (0.55 if FACET else 1.0)       # the low-poly flame keeps its colour
+        b.inputs["Emission Strength"].default_value = 0.0 if switch else lit
+        if switch:
+            m["glow"], m["lit"] = switch, lit
+        if faceted:                                      # the facet material, with a light in it
+            col = nt.nodes.new("ShaderNodeVertexColor")
+            col.layer_name = "Col"
+            nt.links.new(col.outputs["Color"], b.inputs["Base Color"])
+            b.inputs["Roughness"].default_value = 0.85
+            b.inputs["Emission Color"].default_value = (*color, 1)
+            m["vcol"], m["plain"] = True, list(b.inputs["Base Color"].default_value[:3])
+        else:
+            tc = nt.nodes.new("ShaderNodeTexCoord")
+            sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+            nt.links.new(tc.outputs["Generated"], sep.inputs[0])
+            tip = tuple(c * f for c, f in zip(color, (0.9, 0.35, 0.2)))
+            nt.links.new(camp.mix(nt, "MIX", camp.remap(nt, sep.outputs["Z"], 0.25, 1.0), color, tip), b.inputs["Emission Color"])
         m["plain_emit"] = list(color)
         _mats[key] = m
     return _mats[key]
+
+
+def switched(thing, switch):
+    """A lamp or a flame that glow() turns on. A lamp is built out and keeps its watts for when it is lit; a flame is
+    hidden once its module is put together."""
+    if thing.type == "LIGHT":
+        thing.data["glow"], thing.data["lit"] = switch, thing.data.energy
+        thing.data.energy = 0.0
+    else:
+        thing["glow"] = switch
+    return thing
+
+
+def glow(lantern=None, spots=None, taper=None):
+    """Turn up or down what is lit only at night, wherever it is in the open file: the lantern's pane and lamp, the
+    mushrooms' spots, the taper's flame and lamp. 0 is out, 1 is lit, None leaves it as it is."""
+    for switch, k in (("lantern", lantern), ("spots", spots), ("taper", taper)):
+        if k is None:
+            continue
+        for m in bpy.data.materials:
+            if m.get("glow") == switch:
+                m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = m["lit"] * k
+        for li in bpy.data.lights:
+            if li.get("glow") == switch:
+                li.energy = li["lit"] * k
+        for o in bpy.data.objects:
+            if o.get("glow") == switch and o.type == "MESH":
+                o.hide_render = o.hide_viewport = k <= 0
 
 
 def export_ready(mats):
@@ -264,7 +313,7 @@ def facet(objs, seed, jitter=0.07):
         cols = np.ones((len(me.loops), 4), dtype=np.float32)
         for p in me.polygons:
             m = mats[p.material_index] if p.material_index < len(mats) else None
-            if m in lights:
+            if m in lights and not m.get("vcol"):       # a light that is faceted takes its colour here, like the rest
                 continue
             centre = mw @ p.center
             if given:
@@ -512,17 +561,18 @@ def tuft(at=(0, 0, 0), blades=9, tall=0.8):
 
 
 def lantern(at):
-    """A box lantern hanging from a point: iron frame, warm panes. Returns its parts."""
+    """A box lantern hanging from a point: iron frame, panes of amber glass. Out by day; glow(lantern=1) lights it.
+    Returns its parts."""
     iron, x, y, z = flat("iron", 0.5), at[0], at[1], at[2]
     cap = aim(lathe("lantern_cap", 4, [(0.44, 0), (0.05, 0.30)], iron, phase=math.pi / 4), (0, 0, 1))
     cap.location = (x, y, z - 0.30)
-    pane = box("lantern_pane", (0.48, 0.48, 0.64), (x, y, z - 0.69), light_material("pane", (1.0, 0.62, 0.22), 2.2))
+    pane = box("lantern_pane", (0.48, 0.48, 0.64), (x, y, z - 0.69), light_material("pane", (1.0, 0.62, 0.22), 2.2, base=C.get("amber"), switch="lantern"))
     pane.visible_shadow = False
     out = [cap, pane, box("lantern_top", (0.72, 0.72, 0.07), (x, y, z - 0.335), iron), box("lantern_floor", (0.68, 0.68, 0.08), (x, y, z - 1.05), iron)]
     for dx, dy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
         out.append(box("lantern_bar", (0.08, 0.08, 0.66), (x + dx * 0.27, y + dy * 0.27, z - 0.69), iron))
-    if FACET:                                            # in the benchmark the lantern is lit, and lights its post
-        out.append(camp.point("lantern_lamp", (x, y, z - 0.69), 90.0, (1.0, 0.62, 0.22), 0.15))
+    if FACET:                                            # lit, it lights its post, as in the benchmark
+        out.append(switched(camp.point("lantern_lamp", (x, y, z - 0.69), 90.0, (1.0, 0.62, 0.22), 0.15), "lantern"))
     return out
 
 
@@ -698,6 +748,9 @@ def module(slot, variant="a", default=True, faceted=True):
                 o.name = name
                 parts[name] = o
             bpy.context.view_layer.update()
+            for o in root.children_recursive:           # a flame that glow() lights is out until then: not there
+                if o.type == "MESH" and o.get("glow"):
+                    o.hide_render = o.hide_viewport = True
             clips = spec["animate"](parts) if "animate" in spec else []
             return Module(slot, variant, root, parts, clips, spec.get("extra", {}))
         MODULES.setdefault(slot, {})[variant] = build
@@ -894,15 +947,21 @@ def daisies():
     return dict(parts=parts, animate=lambda P: sway_tuft(P, ["leaves", "flower_2", "flower_1", "flower_0"], 0.11))
 
 
+SPOT_GLOW, SPOT_STRENGTH = (0.45, 1.0, 0.78), 2.0          # the mushrooms' spots at night: a pale green light
+
+
 @module("mushroom")
 def mushrooms():
-    """A red cap and its smaller neighbour, white-spotted."""
+    """A red cap and its smaller neighbour, white-spotted. The spots are a light of their own, out by day and then
+    just the white they were; glow(spots=1) lights them, and the page raises them at night."""
+    spot = light_material("spot", SPOT_GLOW, SPOT_STRENGTH, base=C["petal"], faceted=True, switch="spots")
     for x, y, s in ((0.0, 0.0, 1.0), (0.34, -0.12, 0.62)):
         lathe("stem", 5, [(0.10 * s, 0), (0.075 * s, 0.34 * s)], flat("cream"), jitter=0.1).location = (x, y, 0)
         lathe("cap", 7, [(0.27 * s, 0.30 * s), (0.31 * s, 0.34 * s), (0.20 * s, 0.50 * s), (0.02, 0.56 * s)], flat("cap"), jitter=0.08).location = (x, y, 0)
         for k in range(4):
             a = k * 1.9 + s
-            hull("dot", (x + math.cos(a) * 0.19 * s, y + math.sin(a) * 0.19 * s, 0.50 * s), 0.05 * s, flat("petal"), points=7, squash=0.6)
+            hull("dot", (x + math.cos(a) * 0.19 * s, y + math.sin(a) * 0.19 * s, 0.50 * s), 0.05 * s, spot, points=7, squash=0.6)
+    return dict(extra=dict(glow=dict(material="spot", color=list(SPOT_GLOW), strength=spot["lit"])))
 
 
 @module("bush")
@@ -1028,10 +1087,118 @@ def signpost():
     return dict(parts=parts, animate=animate)
 
 
+# The signpost's snow (Weather, weather.py): a lumpy cap over its pyramid top and a ridge along the top of each board,
+# in the signpost's own space. Each piece is its own object with its origin at its foot, so weather.py grows it up
+# from there. The boards' numbers are signpost()'s.
+C["snow"] = palette.hex_rgb("#eef3f8")
+SIGN_BOARDS = ((4.45, 8, 2.2), (3.65, 188, 1.9), (2.85, 335, 2.0))      # height, yaw (degrees), length, pack units
+SIGN_TOP = (-0.06, 0.03, 5.2)                                         # the foot of the pyramid cap on the post
+RIDGE_FOOT = 0.27                                                     # a ridge's origin above its board's middle: the top edge
+
+
+@module("snow_cap", "signpost")
+def snow_cap():
+    r = random.Random(23)                               # its own: the shared rng would change every module built after it
+    snow = flat("snow", 0.9)
+
+    def piece(name, at, yaw, build):
+        bm = bmesh.new()
+        build(bm)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+        o = camp.mesh_object(name, bm, snow)
+        o.location, o.rotation_euler = at, (0, 0, yaw)
+        return o
+
+    def mound(bm):                                       # a dome over the pyramid (radius 0.26, tip 0.22 up), overhanging its foot
+        rings = [(0.30, -0.01, 8), (0.19, 0.12, 7), (0.08, 0.24, 5)]
+        loops = []
+        for rad, z, n in rings:
+            a0 = r.uniform(0, math.tau)
+            loops.append([bm.verts.new((math.cos(a0 + k / n * math.tau) * rad * r.uniform(0.9, 1.1),
+                                        math.sin(a0 + k / n * math.tau) * rad * r.uniform(0.9, 1.1), z + r.uniform(-0.015, 0.015))) for k in range(n)])
+        top = bm.verts.new((0.0, 0.0, 0.31))
+        found = bmesh.ops.convex_hull(bm, input=[v for loop in loops for v in loop] + [top])
+        spare = {v for v in found["geom_interior"] + found["geom_unused"] if isinstance(v, bmesh.types.BMVert)}
+        bmesh.ops.delete(bm, geom=list(spare), context="VERTS")
+
+    def ridge(length):                                   # along the board's top edge, from its blunt end to where the point starts
+        def build(bm):
+            x0, x1 = -0.32, length - 0.52
+            n = max(3, int((x1 - x0) / 0.24))
+            rows = []
+            for i in range(n + 1):
+                x = x0 + (x1 - x0) * i / n
+                z = 0.261 + (x + 0.35) / (length - 0.1) * 0.029 - RIDGE_FOOT     # the board's top edge rises a little toward the point
+                h = (0.035 if i in (0, n) else r.uniform(0.07, 0.11))
+                w = 0.085 if i in (0, n) else r.uniform(0.09, 0.105)
+                rows.append([bm.verts.new((x, y, z + dz)) for y, dz in ((-w, -0.01), (-w * 0.6, h * 0.75), (0.0, h), (w * 0.6, h * 0.75), (w, -0.01))])
+            for a, b in zip(rows, rows[1:]):
+                for k in range(4):
+                    bm.faces.new((a[k], b[k], b[k + 1], a[k + 1]))
+                bm.faces.new((a[4], b[4], b[0], a[0]))
+            bm.faces.new(rows[0])
+            bm.faces.new(rows[-1][::-1])
+        return build
+
+    piece("snow_cap", SIGN_TOP, 0.0, mound)
+    for i, (z, yaw, length) in enumerate(SIGN_BOARDS):
+        y = math.radians(yaw)
+        piece(f"snow_board_{i}", (-0.03 + math.sin(y) * 0.24, -math.cos(y) * 0.24, z + RIDGE_FOOT), y, ridge(length))
+    return dict()
+
+
+# Where the post stands in the camp, its arm turned toward the fire (camp_layout). Five pegs go up it for the goblin to
+# climb (Beat 2, Light): each one's height in metres and its side, +1 toward the dock camera (the island's -Y) and -1
+# away from it. He climbs the post's free side, the island's +X (the seat log is on its other side and the chest
+# behind it), seen in profile from the dock camera; so the pegs stand out toward the camera and away from it, each
+# turned PEG_SPLAY degrees toward +X, one to each of his hands and feet as he faces the post from there.
+LANTERN_AT = (1.5, 0.9)
+PEGS = ((0.40, 1), (0.74, -1), (1.08, 1), (1.42, -1), (1.76, 1))
+PEG_REACH, PEG_R, PEG_RISE = 0.33, 0.042, 0.02          # metres: its end from the post's middle, its radius, how much higher the end is
+PEG_SPLAY = 25.0                                        # degrees a peg is turned from straight toward or away from the camera, toward +X
+
+
+def peg_way(side):
+    """The way a peg on that side points, in the island's own axes (x, y)."""
+    a = math.radians(PEG_SPLAY)
+    return Vector((math.sin(a), -side * math.cos(a), 0.0))
+
+
+def lantern_pegs():
+    """The pegs in the post's own space, in metres: height, side, the middle of its foot inside the post, and of its end."""
+    yaw = math.atan2(camp.FIRE[1] - LANTERN_AT[1], camp.FIRE[0] - LANTERN_AT[0])     # the post's own +X, in the island
+    lean = Vector((0.06, 0.03, 0.0)) / 5.9                          # the post is not quite upright
+    out = []
+    for h, side in PEGS:
+        way = peg_way(side)
+        along = Vector((math.cos(yaw) * way.x + math.sin(yaw) * way.y, -math.sin(yaw) * way.x + math.cos(yaw) * way.y, 0.0))
+        foot = lean * h + Vector((0, 0, h))
+        out.append(dict(height=h, side=side, foot=foot, end=foot + along * PEG_REACH + Vector((0, 0, PEG_RISE))))
+    return out
+
+
 @module("lantern_post")
 def lantern_post():
     wood = flat("wood")
     camp.beam("lantern_post", (0, 0, 0), (0.06, 0.03, 5.9), 0.38, wood, wobble=0.03)
+    bm = bmesh.new()                    # the pegs: one mesh, named to sort after the rest so the other parts' facets keep their shades
+    knock = random.Random(23)           # whittled by hand: thicker where they go in, a little out of round, the end cut on a slant
+    for peg in lantern_pegs():
+        rings = []
+        for k, (at, r) in enumerate(((0.0, PEG_R * 1.15), (0.55, PEG_R * 1.0), (1.0, PEG_R * 0.86))):
+            centre = (peg["foot"].lerp(peg["end"], at)) * UNIT
+            ring = tube([peg["foot"] * UNIT, peg["end"] * UNIT], r * UNIT, 5)[0]
+            base = peg["foot"] * UNIT
+            rings.append([bm.verts.new(centre + (p - base) * (1 + knock.uniform(-0.12, 0.12))) for p in ring])
+        cut, mid = (peg["end"] - peg["foot"]).normalized(), peg["end"].z * UNIT
+        for v in rings[-1]:             # the end is cut a little on the slant, its top edge longest
+            v.co += cut * UNIT * 0.014 * ((v.co.z - mid) / (PEG_R * UNIT))
+        for a, b in zip(rings, rings[1:]):
+            for k in range(5):
+                bm.faces.new((a[k], a[(k + 1) % 5], b[(k + 1) % 5], b[k]))
+        bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    camp.mesh_object("pegs", bm, flat("wood_lo"))
     camp.beam("lantern_arm", (-0.35, 0, 5.42), (2.05, 0, 5.58), 0.26, wood, taper=0.85, wobble=0.02)
     camp.beam("lantern_brace", (0.12, 0, 4.15), (1.3, 0, 5.4), 0.18, flat("wood_lo"), taper=1.0, wobble=0.0)
     hung = [box("lantern_hook", (0.05, 0.05, 0.42), (1.72, 0, 5.24), flat("iron", 0.5))] + lantern((1.72, 0, 5.05))
@@ -1042,7 +1209,8 @@ def lantern_post():
                                        0.05 * gust(t, 0.09, 2.6, 3.0) + 0.03 * gust(t, 0.60, 3.0, 3.0),
                                        0.20 * gust(t, 0.07, 2.2, 1.0) + 0.10 * gust(t, 0.58, 2.6, 1.0)), step=1)
         return [c.close()]
-    return dict(parts=[("lantern", (1.72, 0, 5.45), hung, None)], animate=animate)
+    light = dict(part="lantern", lamp="lantern_lamp", pane="pane", note="lit in the file; out by day, lit at night")
+    return dict(parts=[("lantern", (1.72, 0, 5.45), hung, None)], animate=animate, extra=dict(light=light))
 
 
 @module("bench")
@@ -1131,7 +1299,43 @@ def crate():
 
 @module("sack")
 def sack():
-    pack(HEX_PROPS, "sack", 8.0, rot=(0, 0, 0.5))
+    """The pack's lying sack, and at its -Y end a gathered neck with a rope tie and a dark open mouth, so it reads as a
+    sack when it is tipped up (Beat 4, Encounters). The neck is small: lying by the table it changes little."""
+    root = pack(HEX_PROPS, "sack", 8.0, rot=(0, 0, 0.5))
+    bpy.context.view_layer.update()
+    body = meshes_of(root)
+    pts = [o.matrix_world @ v.co for o in body for v in o.data.vertices]
+    low = min(p.y for p in pts)
+    end = [p for p in pts if p.y < low + 0.06 * UNIT]
+    at = Vector((sum(p.x for p in end) / len(end), low, sum(p.z for p in end) / len(end)))
+    seen = []
+    for o in body:                                       # the burlap's own colour, as facet() will read it, for the neck
+        uv, m = o.data.uv_layers.active, o.data.materials[0] if o.data.materials else None
+        if uv is not None and m is not None and m.get("tex_node"):
+            img = m.node_tree.nodes[m["tex_node"]].image
+            for p in o.data.polygons:
+                q = [uv.data[i].uv for i in p.loop_indices]
+                seen.append(texel(img, sum(c.x for c in q) / len(q), sum(c.y for c in q) / len(q)))
+    cloth = tuple(float(sum(c[k] for c in seen) / max(len(seen), 1)) * 0.82 for k in range(3)) if seen else (0.42, 0.27, 0.14)
+
+    def plain(key, colour):
+        m = bpy.data.materials.new(key)
+        m.use_nodes = True
+        m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*colour, 1)
+        m["plain"] = list(colour)
+        return m
+    mouth = plain("sack_mouth", (0.035, 0.028, 0.024))
+    u = UNIT                                             # metres along the neck, out from the sack's end, to pack units
+    neck = lathe("sack_neck", 7, [(0.080 * u, -0.04 * u), (0.052 * u, 0.035 * u), (0.044 * u, 0.055 * u), (0.062 * u, 0.095 * u), (0.070 * u, 0.115 * u),
+                                  (0.050 * u, 0.112 * u)], plain("sack_neck", cloth), cap_mat=mouth, jitter=0.12)
+    cord = plain("sack_tie", (0.13, 0.075, 0.035))
+    tie = lathe("sack_tie", 7, [(0.050 * u, 0.028 * u), (0.063 * u, 0.038 * u), (0.063 * u, 0.058 * u), (0.050 * u, 0.068 * u)], cord, phase=0.3)
+    tail = lathe("sack_tie_end", 5, [(0.013 * u, 0.0), (0.011 * u, 0.085 * u)], cord)
+    for o in (neck, tie):
+        o.rotation_euler = (math.pi / 2, 0, 0)          # its own +Z out along the sack's -Y
+        o.location = at
+    tail.rotation_euler = (math.pi * 0.86, 0.25, 0)      # hanging from the tie, down and a little out
+    tail.location = at + Vector((0.02 * u, -0.05 * u, -0.045 * u))
 
 
 @module("anvil")
@@ -1829,6 +2033,28 @@ def rope():
             v.co = p * UNIT
 
 
+# The taper he lights the lantern with (Beat 2, Light), in metres. A held thing: its origin is where it is gripped, and
+# it runs along +Z from its butt to its wax tip; the "flame" part sits on the wick.
+TAPER = dict(long=0.42, butt=-0.10, tip=0.32, flame=0.335, flame_tall=0.12, watts=2.5)      # a small flame: his face warm in it, not white
+
+
+@module("taper")
+def taper():
+    """A lighting stick: a hand-cut stick, its end dipped in wax round a wick. Out until glow(taper=1), or until the page
+    shows its "flame" part: the flame and its lamp."""
+    butt, tip = TAPER["butt"], TAPER["tip"]
+    turned("taper_stick", 5, [(0.014, butt), (0.018, butt + 0.03), (0.017, tip - 0.14), (0.014, tip - 0.05)], flat("wood_hi"), jitter=0.08)
+    turned("taper_wax", 6, [(0.018, tip - 0.085), (0.026, tip - 0.07), (0.027, tip - 0.03), (0.020, tip - 0.008), (0.010, tip)], flat("wax"), jitter=0.08)
+    turned("taper_drip", 4, [(0.005, 0.0), (0.013, 0.014), (0.010, 0.045), (0.005, 0.06)], flat("wax")).location = (0.022 * UNIT, 0.006 * UNIT, (tip - 0.13) * UNIT)
+    turned("taper_wick", 4, [(0.006, tip - 0.005), (0.004, tip + 0.022)], flat("ink"))
+    at = (0, 0, TAPER["flame"] * UNIT)
+    fire = flame(at, TAPER["flame_tall"] * UNIT, 0.034 * UNIT, 1.3, light_material("taper_flame", (1.0, 0.62, 0.20), 3.2, switch="taper"))
+    fire.name = "taper_flame"                            # the part is the one called flame
+    lamp = camp.point("taper_lamp", (0, 0, (TAPER["flame"] + 0.045) * UNIT), TAPER["watts"], (1.0, 0.60, 0.22), 0.03)
+    held = dict(TAPER, origin="the grip", along="+Z", light=dict(part="flame", lamp="taper_lamp", note="lit in the file; show or hide the part"))
+    return dict(parts=[("flame", at, [switched(fire, "taper"), switched(lamp, "taper")], None)], extra=dict(held=held))
+
+
 # ---------------------------------------------------------------- the kit on disk
 def footprint(mod):
     bpy.context.view_layer.update()
@@ -1850,12 +2076,14 @@ def export(mod):
     bpy.data.libraries.write(os.path.join(KIT, mod.name + ".blend"), {col}, fake_user=True)
     mats = {m for o in objs if o.type == "MESH" for m in o.data.materials if m}
     undo = export_ready(mats)
+    glow(lantern=1.0, taper=1.0)                         # the .glb carries them lit, for the page to turn down and up
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
     bpy.context.view_layer.objects.active = mod.root
     bpy.ops.export_scene.gltf(filepath=os.path.join(KIT, mod.name + ".glb"), export_format="GLB", use_selection=True, export_apply=True,
                               export_animations=bool(mod.clips), export_animation_mode="NLA_TRACKS", export_lights=True, export_yup=True)
+    glow(lantern=0.0, taper=0.0)
     restore(undo)
     parts = []
     for name, p in mod.parts.items():
@@ -1900,7 +2128,7 @@ def camp_layout():
     put("bench", -1.5, -0.5, 98)
     put("seat_log", 0.95, 0.95, 150)
     put("anvil", -3.4, 1.0, 35)
-    put("lantern_post", 1.5, 0.9, math.degrees(math.atan2(fy - 0.9, fx - 1.5)))
+    put("lantern_post", *LANTERN_AT, math.degrees(math.atan2(fy - LANTERN_AT[1], fx - LANTERN_AT[0])))
     put("signpost", -2.4, -0.3, 0)
     put("table", tx, ty, 18)
     put("chest", tx - 1.2, ty + 1.2, -25)

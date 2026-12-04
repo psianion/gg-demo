@@ -6,8 +6,52 @@
   --font-quiet: 'Vollkorn', Georgia, 'Times New Roman', serif;
   color-scheme: light;
 }
+/* The site's theme is the island's look (site/theme.ts, which holds the same numbers and blends between them while
+   the story turns the island): night is the dark palette, rain a cooler, greyer tint of whichever is on, snow a
+   paler, frost-blue one. index.html puts the visitor's saved choice on the root before first paint. */
+:root.rain {
+  --paper: #eceef0;
+  --paper-2: #e3e6ea;
+  --paper-3: #d9dde3;
+  --line: #23272d;
+  --quiet: #4a4f57;
+}
+:root.snow {
+  --paper: #f4f8fc;
+  --paper-2: #eaf0f7;
+  --paper-3: #dfe7f1;
+  --line: #1f2530;
+  --quiet: #47505e;
+}
 :root.night {
   color-scheme: dark;
+  --paper: #161b2b;
+  --paper-2: #1d2336;
+  --paper-3: #252c42;
+  --line: #eee8da;
+  --quiet: #b9b6c4;
+  --pine: #8cc79a;
+  --pine-deep: #a9d8b4;
+  --warm: 0 0 0;
+  --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+:root.night.rain {
+  --paper: #1a1f28;
+  --paper-2: #212732;
+  --paper-3: #29303c;
+  --line: #e4e6ea;
+  --quiet: #b3b7c0;
+}
+:root.night.snow {
+  --paper: #1b2234;
+  --paper-2: #232b40;
+  --paper-3: #2c354c;
+  --line: #eef2f8;
+  --quiet: #bcc3d2;
+}
+:root.night body::before {
+  mix-blend-mode: screen;
+  opacity: 0.04;
 }
 
 * {

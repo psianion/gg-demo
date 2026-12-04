@@ -14,8 +14,9 @@ import * as THREE from 'three';
 // seed (0 to 1) keeps neighbours out of step.
 
 /** shared by every kit material: the island's own clock, and how alive it is (0 under reduced motion); and how far
- *  the docking has lifted the clouds away (dock.ts, metres), which is scroll and holds under reduced motion too */
-export const LIFE = { uTime: { value: 0 }, uLife: { value: 1 }, uAway: { value: 0 } };
+ *  the docking has lifted the clouds away (dock.ts, metres), which is scroll and holds under reduced motion too;
+ *  and how far the rain has guttered the fire's flames, across and up (chips.ts) */
+export const LIFE = { uTime: { value: 0 }, uLife: { value: 1 }, uAway: { value: 0 }, uFlames: { value: new THREE.Vector2(1, 1) } };
 
 /** The island's clock runs only while it is on screen; `on` is 0 under reduced motion. */
 export function stepLife(dt: number, on: number) {
@@ -104,6 +105,7 @@ export const LIFE_PARS = /* glsl */ `
   uniform float uTime;
   uniform float uLife;
   uniform float uAway;
+  uniform vec2 uFlames;
   varying float vLfGlow;
   const vec2 LF_WIND = vec2(${WIND.x.toFixed(2)}, ${WIND.z.toFixed(2)});
   float lfGust(vec2 p, float t) {
@@ -180,6 +182,10 @@ export const lifeVertex = (pop: number) => /* glsl */ `
       float swing = d * d * (0.13 * g * dot(side, LF_WIND) + 0.07 * sin(t * 1.9 - d * 1.2 + lfPh) + 0.03 * sin(t * 3.1 - d * 2.0 + lfPh * 1.7));
       transformed.xz += (face * push + side * swing) * lfOn;
       transformed.y += 0.5 * swing * swing / max(d * life.z, 0.05) * lfOn;
+    }
+    if (lfKind == 3.0) {
+      // the rain gutters the flames down toward their roots (still under reduced motion: it is the weather, not life)
+      transformed = life.yzw + (transformed - life.yzw) * vec3(uFlames.x, uFlames.y, uFlames.x);
     }
     if (lfKind == 2.0 && uAway > 0.0) {
       // docking: the clouds lift away up and out from the island, once their piece has popped

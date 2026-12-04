@@ -48,6 +48,12 @@ export interface Dock {
   lip: [number, number];
   /** everything of the beat at u; the goblin's clips are set, ready for his mixer's next update */
   at(u: number): DockAt;
+  /** the goblin's clips this beat steps, by name ('rest' is a stepped copy of his idle), for the chips after it */
+  actions: Map<string, THREE.AnimationAction>;
+  /** the sheet by night (chips.ts): `k` how far night has fallen, `page` the page it fades into, as the screen shows it */
+  night(k: number, page: THREE.Color): void;
+  /** the night's ink and paper (linear) and the day brightness that counts as all ink and as bare paper; set once */
+  inks(ink: THREE.Color, paper: THREE.Color, luma: [number, number]): void;
 }
 
 // the sweep's coordinate: the entrance's (blockout.ts), not held to the island, since the sheet reaches far past it
@@ -126,6 +132,9 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
   const U = {
     uSheetFront: { value: REACH }, uSheetAt: { value: new THREE.Vector3() },
     uFade: { value: new THREE.Vector2(near, far) }, uPage: { value: new THREE.Vector3(0xf7, 0xf5, 0xf0).divideScalar(255) }, // PAPER
+    // by night (blender/night.py night_paper): what was ink goes to light ink, what was paper to night paper, by how
+    // bright the day sheet's own colour is (uLuma: all ink at the first, bare paper at the second)
+    uNight: { value: 0 }, uInk: { value: new THREE.Color() }, uNightPaper: { value: new THREE.Color() }, uLuma: { value: new THREE.Vector2(0, 1) },
   };
   sheetFile.scene.updateMatrixWorld(true);
   const papers: THREE.Mesh[] = [];
@@ -142,7 +151,13 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSheetP = position + uSheetAt;');
       // nothing ahead of the colour's edge, and just behind it a little darker, where the wet paint pools
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', `#include <common>\n${COORD}`)
+        .replace('#include <common>', `#include <common>\n${COORD}\nuniform float uNight;\nuniform vec3 uInk;\nuniform vec3 uNightPaper;\nuniform vec2 uLuma;`)
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float shBare = clamp((dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) - uLuma.x) / (uLuma.y - uLuma.x), 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(uInk, uNightPaper, shBare), uNight);`,
+        )
         .replace(
           '#include <fog_fragment>',
           `#include <fog_fragment>
@@ -229,6 +244,16 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
     sheet,
     rope: ropeFile.scene,
     lip: [path.at.lip[0], -path.at.lip[1]],
+    actions,
+    night(k, page) {
+      U.uNight.value = k;
+      U.uPage.value.set(page.r, page.g, page.b);
+    },
+    inks(ink, paper, luma) {
+      U.uInk.value.copy(ink);
+      U.uNightPaper.value.copy(paper);
+      U.uLuma.value.set(luma[0], luma[1]);
+    },
     at(u) {
       const f = Math.min(Math.max(u, 0), 2) * path.per_u;
       const i = Math.min(Math.floor(f), path.turn.length - 2), k = f - i;

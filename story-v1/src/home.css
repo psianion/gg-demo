@@ -45,6 +45,83 @@
   }
 }
 
+/* the island's Light and Weather chips, under its right side: the story rail's drawn rings (ui/overlay.css) */
+.home-chips {
+  position: absolute;
+  right: var(--gutter);
+  bottom: clamp(20px, 5vh, 56px);
+  z-index: 1;
+  display: flex;
+  gap: 10px;
+  opacity: 0;
+  visibility: hidden;
+}
+.home.story .home-chips {
+  display: none;
+}
+.home-chip {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 72px;
+  padding: 6px 4px;
+  border: 0;
+  background: none;
+  color: var(--line);
+  cursor: pointer;
+}
+.home-chip-ring {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent);
+  transition: box-shadow 0.25s ease, transform 0.25s ease;
+}
+.home-chip:hover .home-chip-ring,
+.home-chip:focus-visible .home-chip-ring {
+  transform: scale(1.06);
+}
+.home-chip:focus-visible {
+  outline: none;
+}
+.home-chip:focus-visible .home-chip-label {
+  text-decoration: underline;
+}
+.home-chip.on .home-chip-ring {
+  box-shadow: 0 0 0 1.5px var(--line), 0 0 0 5px #b0913f, 0 0 0 6.5px var(--line);
+}
+.home-chip-label {
+  font-family: 'Metamorphous', var(--font-quiet);
+  font-size: 0.82rem;
+  letter-spacing: 0.02em;
+  opacity: 0.8;
+}
+/* clicked: the chip already shows where it is going; its glyph breathes until the goblin has done it */
+.home-chip.working .glyph {
+  animation: home-chip-working 0.9s ease-in-out infinite alternate;
+}
+@keyframes home-chip-working {
+  to {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-chip-ring {
+    transition: none;
+  }
+  .home-chip.working .glyph {
+    animation: none;
+    opacity: 0.55;
+  }
+  .home-chip:hover .home-chip-ring,
+  .home-chip:focus-visible .home-chip-ring {
+    transform: none;
+  }
+}
+
 /* the one eyebrow on the page: the beta date, as a small pill */
 .home-beta {
   display: inline-flex;
@@ -124,6 +201,14 @@
   }
   .home-copy {
     max-width: 34em;
+  }
+  .home-chips {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    order: 2;
+    justify-content: center;
+    margin: 4px 0 12px;
   }
 }
 @media (max-width: 480px) {

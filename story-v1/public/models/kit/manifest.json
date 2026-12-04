@@ -960,7 +960,16 @@
       0.255
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "glow": {
+      "material": "spot",
+      "color": [
+       0.45,
+       1.0,
+       0.78
+      ],
+      "strength": 1.1
+     }
     }
    }
   },
@@ -1446,16 +1455,16 @@
      "blend": "lantern_post__a.blend",
      "collection": "lantern_post__a",
      "footprint": [
-      1.108,
-      0.327,
+      1.268,
+      0.492,
       2.683
      ],
      "bounds": [
-      -0.162,
+      -0.323,
       -0.164,
       -0.001,
       0.945,
-      0.164,
+      0.329,
       2.683
      ],
      "parts": [
@@ -1481,7 +1490,13 @@
        ],
        "note": ""
       }
-     ]
+     ],
+     "light": {
+      "part": "lantern",
+      "lamp": "lantern_lamp",
+      "pane": "pane",
+      "note": "lit in the file; out by day, lit at night"
+     }
     }
    }
   },
@@ -1688,12 +1703,12 @@
      "collection": "sack__a",
      "footprint": [
       0.579,
-      0.657,
+      0.772,
       0.235
      ],
      "bounds": [
       -0.298,
-      -0.31,
+      -0.425,
       -0.009,
       0.282,
       0.347,
@@ -1813,16 +1828,16 @@
      "blend": "d20__a.blend",
      "collection": "d20__a",
      "footprint": [
-      0.694,
-      0.638,
+      0.671,
+      0.628,
       0.62
      ],
      "bounds": [
-      -0.347,
-      -0.319,
+      -0.335,
+      -0.316,
       -0.003,
-      0.347,
-      0.319,
+      0.335,
+      0.312,
       0.617
      ],
      "parts": [
@@ -1914,6 +1929,363 @@
      ],
      "parts": [],
      "clips": []
+    }
+   }
+  },
+  "tabletop": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "tabletop__a.glb",
+     "blend": "tabletop__a.blend",
+     "collection": "tabletop__a",
+     "footprint": [
+      31.945,
+      31.9,
+      1.831
+     ],
+     "bounds": [
+      -15.946,
+      -15.95,
+      -1.8,
+      15.999,
+      15.95,
+      0.031
+     ],
+     "parts": [],
+     "clips": []
+    }
+   }
+  },
+  "map_sheet": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "map_sheet__a.glb",
+     "blend": "map_sheet__a.blend",
+     "collection": "map_sheet__a",
+     "footprint": [
+      20.059,
+      17.034,
+      0.702
+     ],
+     "bounds": [
+      -10.028,
+      -8.514,
+      -0.014,
+      10.031,
+      8.52,
+      0.688
+     ],
+     "parts": [],
+     "clips": []
+    },
+    "wide": {
+     "glb": "map_sheet__wide.glb",
+     "blend": "map_sheet__wide.blend",
+     "collection": "map_sheet__wide",
+     "footprint": [
+      59.691,
+      50.583,
+      0.703
+     ],
+     "bounds": [
+      -29.852,
+      -25.288,
+      -0.016,
+      29.839,
+      25.295,
+      0.687
+     ],
+     "parts": [],
+     "clips": [],
+     "squares": [
+      38,
+      32
+     ],
+     "cell": 1.524,
+     "margin": 1.0,
+     "borders": [
+      [
+       0.8,
+       0.055
+      ],
+      [
+       0.62,
+       0.025
+      ]
+     ]
+    }
+   }
+  },
+  "pencil": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "pencil__a.glb",
+     "blend": "pencil__a.blend",
+     "collection": "pencil__a",
+     "footprint": [
+      7.05,
+      0.27,
+      0.234
+     ],
+     "bounds": [
+      -3.525,
+      -0.135,
+      -0.004,
+      3.525,
+      0.135,
+      0.229
+     ],
+     "parts": [],
+     "clips": []
+    }
+   }
+  },
+  "candle": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "candle__a.glb",
+     "blend": "candle__a.blend",
+     "collection": "candle__a",
+     "footprint": [
+      2.1,
+      2.1,
+      4.22
+     ],
+     "bounds": [
+      -1.05,
+      -1.05,
+      0.0,
+      1.05,
+      1.05,
+      4.22
+     ],
+     "parts": [],
+     "clips": []
+    }
+   }
+  },
+  "mooring": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "mooring__a.glb",
+     "blend": "mooring__a.blend",
+     "collection": "mooring__a",
+     "footprint": [
+      4.138,
+      2.425,
+      2.08
+     ],
+     "bounds": [
+      -0.9,
+      -0.85,
+      -0.3,
+      3.238,
+      1.575,
+      1.78
+     ],
+     "parts": [
+      {
+       "name": "line",
+       "pivot": [
+        0.0,
+        0.0,
+        0.75
+       ],
+       "parent": null
+      },
+      {
+       "name": "stake",
+       "pivot": [
+        3.0,
+        0.0,
+        0.0
+       ],
+       "parent": null
+      }
+     ],
+     "clips": [],
+     "stake_tie": 0.55
+    }
+   }
+  },
+  "rope": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "rope__a.glb",
+     "blend": "rope__a.blend",
+     "collection": "rope__a",
+     "footprint": [
+      3.15,
+      5.457,
+      5.786
+     ],
+     "bounds": [
+      -2.576,
+      -5.003,
+      -4.604,
+      0.575,
+      0.455,
+      1.182
+     ],
+     "parts": [],
+     "clips": [],
+     "points": 72,
+     "sides": 5
+    }
+   }
+  },
+  "taper": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "taper__a.glb",
+     "blend": "taper__a.blend",
+     "collection": "taper__a",
+     "footprint": [
+      0.066,
+      0.066,
+      0.555
+     ],
+     "bounds": [
+      -0.029,
+      -0.037,
+      -0.1,
+      0.037,
+      0.028,
+      0.455
+     ],
+     "parts": [
+      {
+       "name": "flame",
+       "pivot": [
+        0.0,
+        0.0,
+        0.335
+       ],
+       "parent": null
+      }
+     ],
+     "clips": [],
+     "held": {
+      "long": 0.42,
+      "butt": -0.1,
+      "tip": 0.32,
+      "flame": 0.335,
+      "flame_tall": 0.12,
+      "watts": 2.5,
+      "origin": "the grip",
+      "along": "+Z",
+      "light": {
+       "part": "flame",
+       "lamp": "taper_lamp",
+       "note": "lit in the file; show or hide the part"
+      }
+     }
+    }
+   }
+  },
+  "snow_cap": {
+   "default": "signpost",
+   "variants": {
+    "signpost": {
+     "glb": "snow_cap__signpost.glb",
+     "blend": "snow_cap__signpost.blend",
+     "collection": "snow_cap__signpost",
+     "footprint": [
+      1.418,
+      0.585,
+      1.095
+     ],
+     "bounds": [
+      -0.655,
+      -0.418,
+      1.41,
+      0.763,
+      0.167,
+      2.505
+     ],
+     "parts": [],
+     "clips": []
+    }
+   }
+  },
+  "skeleton": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "skeleton__a.glb",
+     "collection": "skeleton",
+     "source": "KayKit Character Pack: Skeletons, Skeleton_Minion (CC0), cut down, flat colour a face",
+     "height": 1.25,
+     "origin": "between the feet, on the ground",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 1884,
+     "units_per_metre": 1.7263,
+     "clips": [
+      {
+       "name": "bundle",
+       "first": 0,
+       "last": 24,
+       "seconds": 1.0,
+       "loop": true,
+       "use": "Curled into a heap of bones, settling with a small rattle; it tumbles out of the sack like this."
+      },
+      {
+       "name": "rise",
+       "first": 0,
+       "last": 30,
+       "seconds": 1.25,
+       "loop": false,
+       "use": "The bundle shivers, unfolds and stands with an overshoot, the skull last with a gasp. Backward, it folds."
+      },
+      {
+       "name": "idle",
+       "first": 0,
+       "last": 48,
+       "seconds": 2.0,
+       "loop": true,
+       "use": "A slow sway, arms hanging after it, two clacks of the jaw. The three play it out of step."
+      },
+      {
+       "name": "shuffle",
+       "first": 0,
+       "last": 12,
+       "seconds": 0.5,
+       "loop": true,
+       "use": "Shuffling into line, carried in the hips, ribs and skull."
+      },
+      {
+       "name": "rattle",
+       "first": 0,
+       "last": 36,
+       "seconds": 1.5,
+       "loop": false,
+       "use": "Prodded: a jolt, the skull spins right round, the frame shakes loose and pulls itself together."
+      }
+     ],
+     "sockets": {
+      "material": "skeleton_sockets",
+      "color": [
+       0.55,
+       0.92,
+       1.0
+      ],
+      "strength": 4.0,
+      "note": "the eyes' light, 0 by day: chips.json gives each monster a `sockets` track (0 to 1) and night.sockets the glow at full night"
+     },
+     "ball": [
+      0.0,
+      -0.42,
+      0.8
+     ],
+     "copies": 3
     }
    }
   }
