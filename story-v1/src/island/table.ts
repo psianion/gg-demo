@@ -419,12 +419,21 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     const az = R(K.az) * DEG, d0 = R(K.d) * size;
     let el = R(K.el) * DEG, d = fit(el, az, d0, aspect);
     // once the land has grown, the frame's top edge must meet it well inside its far rim, however far back the
-    // window put the camera: up a degree at a time until the top ray lands within REACH of the look point
+    // window put the camera: the least tilt up (within 40 degrees) at which the top ray lands within REACH of the look
+    // point, found by halving, so that it moves on smoothly with u (a degree at a time, it jumped a degree at once)
+    const near = (s: number) => {
+      const pitch = s - 16 * DEG, h = look.y + d * Math.sin(s);
+      return pitch > 0 && h / Math.tan(pitch) - d * Math.cos(s) <= REACH * size;
+    };
     let steep = el;
-    for (let i = 0; i < 40; i++) {
-      const pitch = steep - 16 * DEG, h = look.y + d * Math.sin(steep);
-      if (pitch > 0 && h / Math.tan(pitch) - d * Math.cos(steep) <= REACH * size) break;
-      steep += DEG;
+    if (!near(el)) {
+      let lo = el, hi = el + 40 * DEG;
+      for (let i = 0; i < 24; i++) {
+        const mid = (lo + hi) / 2;
+        if (near(mid)) hi = mid;
+        else lo = mid;
+      }
+      steep = hi;
     }
     if (steep !== el) {
       el += (steep - el) * smooth(seg(u, 9.4, 10));
@@ -434,6 +443,63 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     out.az = az;
     out.el = el;
     out.d = d;
+  };
+
+  /** the track, with the page's own dock framing at u 8 eased into it: what differs between the two at u 8 is
+   *  carried and let go by u 10 */
+  const rawCamera = (u: number, from: Pose, aspect: number, out: Pose) => {
+    track(U0, aspect, atDock);
+    v.subVectors(from.look, atDock.look);
+    const az = from.az - atDock.az, el = from.el - atDock.el, d = Math.log(from.d) - Math.log(atDock.d);
+    track(u, aspect, out);
+    const w = 1 - smoother(seg(u, U0, 10));
+    out.look.addScaledVector(v, w);
+    out.az += az * w;
+    out.el += el * w;
+    out.d *= Math.exp(d * w);
+  };
+
+  // The baked camera only ever tilts up, and comes in until it is held (then eases out to the laptop framing). What
+  // the page lays over it (the tilt that keeps the land's far rim out of the top of the frame, the distance that
+  // keeps the party, the die and the sack in) can turn it back for a while: the rim's need eases as the camera comes
+  // in, and the tilt sank 0.2 degrees before the track's own rise took over (u 9.97 to 10.11 at 1920 by 911). So both
+  // are made once for the window, every STEP of u: the tilt held wherever it would sink, the distance wherever it would
+  // grow before the hold, each then averaged over SPAN of u either side (a function of u: no lag) so that the hold
+  // starts and ends without a kink. Holding only raises the tilt and the distance, so the rim stays hidden and
+  // everything stays in frame.
+  const STEP = 0.005, SPAN = 8; // samples: 0.04 of u
+  const shaped = { key: '', el: [] as number[], d: [] as number[] };
+  // where the baked distance stops coming in (the hold before the ease out to the laptop)
+  const inUntil = (() => {
+    const D = file.camera.d;
+    let i = 1;
+    while (i < D.length && D[i] <= D[i - 1] + 1e-6) i++;
+    return U0 + (i - 1) / perU;
+  })();
+  const averaged = (a: number[], i0: number, i1: number) => {
+    const out = a.slice();
+    for (let i = i0; i <= i1; i++) {
+      const k = Math.min(SPAN, i - i0, i1 - i);
+      let s = 0;
+      for (let j = i - k; j <= i + k; j++) s += a[j];
+      out[i] = s / (2 * k + 1);
+    }
+    return out;
+  };
+  const scratch: Pose = { look: new THREE.Vector3(), az: 0, el: 0, d: 1 };
+  const shape = (from: Pose, aspect: number) => {
+    const at: Pose = { look: from.look.clone(), az: from.az, el: from.el, d: from.d };
+    const n = Math.round((U1 - U0) / STEP) + 1, el: number[] = [], d: number[] = [];
+    for (let i = 0; i < n; i++) {
+      rawCamera(U0 + i * STEP, at, aspect, scratch);
+      el.push(scratch.el);
+      d.push(scratch.d);
+    }
+    for (let i = 1; i < n; i++) el[i] = Math.max(el[i], el[i - 1]);
+    const end = Math.round((inUntil - U0) / STEP);
+    for (let i = end - 1; i >= 0; i--) d[i] = Math.max(d[i], d[i + 1]);
+    shaped.el = averaged(el, 0, n - 1);
+    shaped.d = averaged(d, 0, end);
   };
 
   const grey = (u: number) => smooth(seg(u, FREEZE.grey_in[0], FREEZE.grey_in[1])) * (1 - smooth(seg(u, FREEZE.grey_out[0], FREEZE.grey_out[1])));
@@ -655,6 +721,22 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       const warm = gl.compileAsync(scene, cam);
       for (const o of fresh) o.visible = false;
       await warm.catch(() => {});
+      // and what compiling leaves to the first frame each is drawn in (it stalled 8 to 22 ms at u 8.62, 8.72, 8.84,
+      // 9.06 as the party and the dressing first showed): their textures' upload, and their shadows' programs, which
+      // only a drawn frame builds (here into a pixel nobody sees)
+      for (const o of fresh)
+        o.traverse((c) => {
+          const m = (c as THREE.Mesh).material;
+          for (const mm of Array.isArray(m) ? m : m ? [m] : [])
+            for (const x of Object.values(mm)) if ((x as THREE.Texture | null)?.isTexture) gl.initTexture(x as THREE.Texture);
+        });
+      const pixel = new THREE.WebGLRenderTarget(1, 1);
+      for (const o of fresh) o.visible = true;
+      gl.setRenderTarget(pixel);
+      gl.render(scene, cam);
+      gl.setRenderTarget(null);
+      for (const o of fresh) o.visible = false;
+      pixel.dispose();
       t.loaded = true;
     },
 
@@ -784,17 +866,17 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     },
 
     camera(u, from, aspect, out) {
-      // the track as the page shows it, then the page's own dock framing at u 8 eased into it: what differs between
-      // the two at u 8 is carried and let go by u 10
-      track(U0, aspect, atDock);
-      v.subVectors(from.look, atDock.look);
-      const az = from.az - atDock.az, el = from.el - atDock.el, d = Math.log(from.d) - Math.log(atDock.d);
-      track(u, aspect, out);
-      const w = 1 - smoother(seg(u, U0, 10));
-      out.look.addScaledVector(v, w);
-      out.az += az * w;
-      out.el += el * w;
-      out.d *= Math.exp(d * w);
+      // the tilt and the distance along u for this window and this dock framing, made once (`from` is `out` in
+      // Stage.tsx: read before it is written)
+      const key = `${aspect}|${from.look.toArray().join()}|${from.az}|${from.el}|${from.d}`;
+      if (key !== shaped.key) {
+        shaped.key = key;
+        shape(from, aspect);
+      }
+      rawCamera(u, from, aspect, out);
+      const f = (Math.min(Math.max(u, U0), U1) - U0) / STEP;
+      out.el = lerpAt(shaped.el, f);
+      out.d = lerpAt(shaped.d, f);
     },
 
     still: (u) => t.loaded && still(u),
