@@ -219,7 +219,7 @@ function coast(slab: THREE.BufferGeometry, b: number[], r: () => number) {
 }
 
 /** A solid's edges as the old film's hand drew them: wobbling, overshooting the corners. Six numbers a stroke. */
-function strokesOf(geometry: THREE.BufferGeometry, threshold: number, size: number): Float32Array {
+export function strokesOf(geometry: THREE.BufferGeometry, threshold: number, size: number): Float32Array {
   // the hand's wobble is sized for what the lens sees, so the solid is drawn at display size and put back
   const shown = geometry.clone().scale(size, size, size);
   const line = sketch(shown, threshold).children[1] as LineSegments2;

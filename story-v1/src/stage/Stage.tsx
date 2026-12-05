@@ -8,6 +8,8 @@ import { LIFE, stepLife } from '../island/life';
 import { createFire, type Fire } from '../island/fire';
 import { createDock, type Dock, type DockAt } from '../island/dock';
 import { createChips, type Chips, type ChipsLook } from '../island/chips';
+import { apartOf, createTable, readTable, type Table } from '../island/table';
+import { createRoom, type Room } from '../island/room';
 import { createHeroLife, type HeroLife } from '../hero/film/stages/heroLife.ts';
 import { rig } from '../hero/film/stages/trilayer.ts';
 import { prmAmbient } from '../hero/film/stages/rigs.ts';
@@ -29,11 +31,15 @@ const DEG = Math.PI / 180;
 const FOLLOW = { yaw: 16, pitch: 6 };
 
 // BEATS 0 TO 2 (rebuild). The hero is the kit island, and the kit docks it onto its map sheet over the first two
-// units of scroll (island/dock.ts); the goblin acts out the three chips on it from 2 to 8 (island/chips.ts); the old
-// film takes over at the end of that, until its beats are rebuilt too.
+// units of scroll (island/dock.ts); the goblin acts out the three chips on it from 2 to 8 (island/chips.ts); the party
+// arrives, the land grows and the die is rolled from 8 to 13 (island/table.ts); from 13 to 18 the island is on the
+// DM's laptop in the room (island/room.ts), held as Beat 3 leaves it. The old film is drawn only if the kit cannot
+// load.
 // The kit is in metres, about 5.2 from middle to rim, and its front faces +Z; the hero camera stands on the -Z
 // side of an island 2.6 units from middle to rim.
-const KIT_UNTIL = 8;
+const KIT_UNTIL = 18;
+// from here the island stays as Beat 3 leaves it, and is seen on the laptop's screen
+const ROOM_U = 13;
 const KIT_SCALE = ISLAND_RX / 7.2; // smaller than rim-to-rim, so its tall trees stay inside the hero frame
 // its rim, as the film's framings take one: docking ends on the film's own dock framing of it (camera.ts)
 const KIT_RIM = Array.from({ length: 48 }, (_, i) => {
@@ -63,6 +69,9 @@ interface KitHero {
   turn: THREE.Group; dock: Dock | null;
   // the chips after it (chips.ts, u 2 to 8), and the lights the night and the weather turn
   chips: Chips | null; lights: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight };
+  // Beat 3 (table.ts, u 8 to 13): set up with the chips, its figures and land loaded once the entrance is over; the
+  // room of Beats 4 and 5 (room.ts, u 13 to 18) with them
+  table: Table | null; tableAsked: boolean; room: Room | null;
   // a page that comes back mid-beat is not shown the entrance: the island is there, painted
   skip: boolean;
 }
@@ -163,7 +172,7 @@ function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
   scene.add(key, key.target, fill, turn);
   return {
     scene, float, root, mixers: [], draw, since, loaded: false, ready: false, paintAt: null, move, sky, fog, fire: null, turn, dock: null,
-    chips: null, lights: { hemi, key }, skip: false,
+    chips: null, lights: { hemi, key }, skip: false, table: null, tableAsked: false, room: null,
   };
 }
 
@@ -195,7 +204,8 @@ function StageScene() {
     const l = createHeroLife(world.hero, { engaged: () => dir.current?.engaged() ?? true });
     life.current = l;
     const d = createDirector(world.hero, {
-      onDieFire: () => window.dispatchEvent(new CustomEvent('gg-die')),
+      // while the kit island draws Beat 3 its own throw holds the wheel (table.ts)
+      onDieFire: () => !kit.current?.table && window.dispatchEvent(new CustomEvent('gg-die')),
     });
     dir.current = d;
     // the rail reads the toggles off the kit island while it is on screen, off the old film after it
@@ -227,21 +237,24 @@ function StageScene() {
         const k = kitHeroScene(plan, move, live.current.t);
         kit.current = k;
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__kit = k;
-        return buildKit(mixers, plan)
-          .then((built) => Promise.all([built, createDock(built, KIT_SCALE)]))
-          .then(([built, dock]) => {
+        // Beat 3's file first: what of the island it changes is merged apart (table.ts)
+        return readTable()
+          .then((file) => buildKit(mixers, plan, apartOf(file)).then((built) => Promise.all([built, createDock(built, KIT_SCALE), file])))
+          .then(([built, dock, file]) => {
             // the blockout learns the island first, so the chips' weather goes on over its pop and paint
             k.draw.attach(built.root);
             const S = k.sky;
             return Promise.all([built, dock, createChips(built, dock, {
               scene: k.scene, lights: k.lights, sky: { low: S.uLow.value, mid: S.uMid.value, high: S.uHigh.value }, fog: k.fog, mixers,
               popped: k.draw.popped,
-            })]);
+            }), file]);
           })
-          .then(([built, dock, chips]) => {
+          .then(([built, dock, chips, file]) => {
             if (!on) return;
             k.root.add(built.root);
             k.fire = createFire(built.root, k.draw.popped);
+            k.table = createTable(built, chips, file, plan, KIT_SCALE, mixers);
+            k.room = createRoom();
             k.turn.add(dock.sheet);
             k.dock = dock;
             k.chips = chips;
@@ -494,9 +507,13 @@ function StageScene() {
     const hw = (1 - smooth(seg(u, 0, 0.9))) * (reduced ? 0 : 1);
 
     // ---- camera
-    const roomMode = inRoom(u);
+    // the old film's room only if the kit island could not load
+    const roomMode = inRoom(u) && !kit.current;
     let docked: DockAt | null = null;
     let look: ChipsLook | null = null;
+    // Beats 4 and 5: the island stays as Beat 3 leaves it (u 13), seen on the laptop through the room's own lens
+    const inside = u >= ROOM_U && kit.current?.room?.loaded ? kit.current.room : null;
+    const iu = Math.min(u, ROOM_U);
     if (!roomMode) {
       let p = reduced ? heldPose(u, f) : islandPose(u, f, pose);
       const hero = u <= KIT_UNTIL ? kit.current : null;
@@ -523,6 +540,10 @@ function StageScene() {
           p.look.y += look.up * KIT_SCALE;
           p.d *= 1 - look.into;
         }
+        // Beat 3 (u 8 to 13): the party, the land and the die over what the chips left at u 8, and its camera on
+        // from that dock framing; held at 13 after it
+        hero.table?.at(iu, dt, reduced);
+        if (hero.table && u > 8) hero.table.camera(iu, p, cam.aspect, p);
         // the way in gives way to the scroll
         const w = 1 - smooth(seg(u, 0, 0.06));
         if (hero.paintAt === null && !hero.skip && hero.loaded && hero.ready && L.t - hero.since >= DRAWN) {
@@ -538,9 +559,14 @@ function StageScene() {
           p.d *= 1 + (m.d - 1) * w;
         }
       }
-      placeCamera(cam, p);
+      if (inside) {
+        // the island's camera for the screen's picture, and the room's for the window
+        placeCamera(inside.lens, p);
+        inside.lens.updateMatrixWorld();
+        inside.at(u, reduced, cam);
+      } else placeCamera(cam, p);
       cam.updateMatrixWorld();
-      if (hero) {
+      if (hero && !inside) {
         // where the kit island's centre and reach fall in the lens at this pose, before the breath, the lean and
         // HERO_REST's own turn of the lens (hero.ts): the homepage's glide works in these
         tmpPos.set(0, 0, 0).applyMatrix4(cam.matrixWorldInverse);
@@ -560,8 +586,10 @@ function StageScene() {
         tmpPos.applyQuaternion(q);
         tmpLook.applyQuaternion(q);
       }
-      cam.position.copy(tmpPos);
-      cam.lookAt(tmpLook);
+      if (!inside) {
+        cam.position.copy(tmpPos);
+        cam.lookAt(tmpLook);
+      }
       rig.depthNear.value = p.d * 0.95;
       rig.depthFar.value = p.d * 2.4;
     } else {
@@ -597,15 +625,15 @@ function StageScene() {
     const lens = roomMode ? rtCam : cam;
     lens.updateMatrixWorld();
     actions.island = !!look;
-    // past the kit island (u 8) it finishes its own takes at once, so nothing is left paused or handed to the director
-    if (!look) kit.current?.chips?.settle();
+    // past the chips (u 8) the kit island finishes its own takes at once, so nothing is left paused or handed on
+    if (!look || u > 8) kit.current?.chips?.settle();
     if (l.entranceDone()) d.frame(u, dt, lens, ps);
     // the site's palette follows whichever island is on screen
     sceneOut.night = look ? look.night : ps.night;
     sceneOut.rain = look ? look.rain : ps.rain;
     sceneOut.snow = look ? look.snow : ps.snow;
     sceneOut.island = !!look;
-    sceneOut.freeze = ps.freeze;
+    sceneOut.freeze = look && kit.current?.table ? kit.current.table.grey(u) : ps.freeze;
     world.updateIsland(u, ps, L.wt, lens, l.entranceDone() ? d.hands : handsSpare, l.entranceDone(), l.toggles);
 
     // ---- render (nothing to draw once the page has carried the stage away)
@@ -616,20 +644,24 @@ function StageScene() {
       return;
     }
     const canvas = gl.domElement;
-    // under reduced motion the docking scrubs through (no held cut inside it), and dips to paper at its cut to the film
-    const dip = u <= KIT_UNTIL + 0.18 && kit.current ? clamp(Math.abs(u - KIT_UNTIL) / 0.18) : prmDip(u);
+    // under reduced motion the kit island scrubs through (no held cut inside it), and the room's held framings swap at
+    // a paper dip, as the film's did
+    const dip = kit.current ? 1 : prmDip(u);
     canvas.style.opacity = reduced ? String(dip * roomDip(u)) : '1';
     if (!roomMode) {
-      // the grid acquires edges: everything is clipped toward the laptop's 16:10 rect
+      // the film's grid acquires edges: everything is clipped toward the laptop's 16:10 rect (not the kit island: its
+      // room's screen covers the window at u 13)
       const s = u >= ROOM_TO ? 1 : smooth(seg(u, 12.6, ROOM_FROM));
-      if (s > 0) {
+      const kitOn = !!kit.current?.loaded && u <= KIT_UNTIL;
+      if (s > 0 && !kitOn) {
         const rx = lerp(0, f.rect.x, s) * W, ry = lerp(0, f.rect.y, s) * Hh;
         const rw = lerp(1, f.rect.w, s) * W, rh = lerp(1, f.rect.h, s) * Hh;
         gl.setScissorTest(true);
         gl.setScissor(rx, Hh - ry - rh, rw, rh);
+      }
+      if (s > 0 && !kitOn) {
         gl.clear();
         gl.render(world.island, cam);
-        gl.setScissorTest(false);
       } else if (!kit.current && !kitTried.current && u <= KIT_UNTIL) {
         // the kit's plan is still loading: leave the paper bare, so the drawing is the first thing seen
       } else if (kit.current && u <= KIT_UNTIL) {
@@ -638,6 +670,16 @@ function StageScene() {
         // His clips were set for this u with the camera above, before his mixer runs here
         const k = kit.current;
         const m = reduced ? 0 : 1;
+        // Beat 3's figures and land load once the entrance is over (or skipped, or the scroll has begun)
+        if (k.loaded && k.table && !k.tableAsked && (k.skip || u > 0.3 || (k.paintAt !== null && L.t - k.paintAt > 4))) {
+          k.tableAsked = true;
+          k.table.load(gl, k.scene, cam).catch(() => {});
+          k.room?.load(gl, k.scene).catch(() => {});
+        }
+        // in Beat 3's freeze nothing lives but the goblin and the die (table.ts)
+        const run = k.table?.still(iu) ? 0 : 1;
+        // from u 13 the island is drawn through the room's lens, into the laptop's screen
+        const isl = inside ? inside.lens : cam;
         for (const mixer of k.mixers) mixer.update(dt * m);
         const bob = (docked?.bob ?? 1) * m;
         k.float.position.y = (Math.sin(L.t * 0.9) * 0.13 + Math.sin(L.t * 0.37) * 0.05) * bob;
@@ -650,9 +692,9 @@ function StageScene() {
         sceneOut.painted = painted;
         // what lives on it once painted (life.ts, fire.ts): wind in the trees, drifting clouds, the fire. After
         // the entrance has set the lamps, since the fire's flicker rides on them
-        stepLife(dt, m);
+        stepLife(dt * run, m);
         LIFE.uAway.value = docked?.away ?? 0;
-        k.fire?.update(dt * m, m, look?.lantern ?? 0);
+        k.fire?.update(dt * m * run, m, look?.lantern ?? 0);
         if (k.dock) k.dock.rope.visible = k.draw.popped(k.dock.lip[0], k.dock.lip[1]) > 0.5;
         // the single-hero page rests the island right of centre (hero.ts HERO_REST): the lens turns to that as
         // the paint crosses, so the drawing has the whole window and the painted island settles to the right
@@ -668,22 +710,34 @@ function StageScene() {
         const sky = docked?.sky ?? 1;
         k.sky.uSky.value = painted * painted * (3 - 2 * painted) * sky;
         // the wash follows the island on the screen, and reaches as far as the island is wide there
-        const reach = (5.2 * KIT_SCALE * cam.zoom) / (cam.position.length() * Math.tan((cam.fov * DEG) / 2));
-        tmpPos.set(0, 0, 0).project(cam);
+        const reach = (5.2 * KIT_SCALE * isl.zoom) / (isl.position.length() * Math.tan((isl.fov * DEG) / 2));
+        tmpPos.set(0, 0, 0).project(isl);
         k.sky.uCentre.value.set(tmpPos.x, tmpPos.y);
-        k.sky.uReach.value.set(reach / cam.aspect, reach);
+        k.sky.uReach.value.set(reach / isl.aspect, reach);
         // haze begins at the island's near rim and thickens behind it; it clears with the sky, off the sheet
-        k.fog.near = cam.position.length() - 5.2 * KIT_SCALE + (1 - sky) * 400;
+        k.fog.near = isl.position.length() - 5.2 * KIT_SCALE + (1 - sky) * 400;
         k.fog.far = k.fog.near + 40 * KIT_SCALE;
         // the night's and the weather's lights over the lamps the blockout has set, his brim, the taper's flame, the
         // line, the stars behind the island (all after his mixer has run and the lens has its last turn)
-        k.chips?.after(dt * m, m, cam);
-        gl.render(k.scene, cam);
+        k.chips?.after(dt * m * run, m, isl);
+        // Beat 3 over that: the goblin in or out of the sack, the die, the fire's light in the freeze, the names
+        k.table?.after(iu, look, isl);
+        if (inside)
+          inside.render(gl, cam, (target) => {
+            gl.setRenderTarget(target);
+            gl.render(k.scene, isl);
+            gl.setRenderTarget(null);
+          });
+        else {
+          gl.render(k.scene, cam);
+          k.table?.ink(gl, cam);
+        }
       } else {
         // the film's own island (past the docking, or if the kit could not load) has no paint to wait for
         sceneOut.painted = 1;
         gl.render(world.island, cam);
       }
+      if (s > 0 && !kitOn) gl.setScissorTest(false);
     } else {
       // island → texture through the screen camera (same pose as the last direct frame).
       // The texture is drawn at the resolution the screen actually covers on the page:

@@ -383,6 +383,82 @@
           20
         ]
       }
+    },
+    {
+      "name": "startle",
+      "first": 0,
+      "last": 20,
+      "seconds": 0.83,
+      "loop": false,
+      "use": "Hears the party: a jolt off his heels, arms up, ears pricked, a look round to the big tree; drops into a crouch. Beat 5."
+    },
+    {
+      "name": "dive_in",
+      "first": 0,
+      "last": 54,
+      "seconds": 2.25,
+      "loop": false,
+      "use": "Head first into the sack: a crouch, a leap that lays him flat, in to the hips, legs kicking, drawn in, still. In place; his hips travel DIVE_REACH. Beat 5.",
+      "cues": {
+        "in": 20,
+        "kick": [
+          20,
+          40
+        ],
+        "tuck": [
+          40,
+          50
+        ],
+        "still": 50
+      }
+    },
+    {
+      "name": "climb_out",
+      "first": 0,
+      "last": 36,
+      "seconds": 1.5,
+      "loop": false,
+      "use": "Out of the sack's neck: dive_in backward, quicker; ends standing where the dive started, facing the sack. Beat 3, the freeze."
+    },
+    {
+      "name": "look_die",
+      "first": 0,
+      "last": 18,
+      "seconds": 0.75,
+      "loop": false,
+      "use": "Looks down at the die, head cocked, hands on hips. Beat 3, the freeze."
+    },
+    {
+      "name": "look_us",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": false,
+      "use": "Square to the camera, a flat look and one slow blink, hands on hips (the page turns his root to the camera). Beat 3, the freeze."
+    },
+    {
+      "name": "shrug",
+      "first": 0,
+      "last": 16,
+      "seconds": 0.67,
+      "loop": false,
+      "use": "Shoulders up, palms up and out, head tilted. Beat 3, the freeze."
+    },
+    {
+      "name": "tip",
+      "first": 0,
+      "last": 20,
+      "seconds": 0.83,
+      "loop": false,
+      "use": "Both hands up on the die's top edge, a pull, a hop back with arms up as it goes over. Beat 3, the freeze."
+    },
+    {
+      "name": "shove",
+      "first": 0,
+      "last": 24,
+      "seconds": 1.0,
+      "loop": false,
+      "use": "Shoulder down, both palms on the die, a heave that takes him a step on (contact at SHOVE_PUSH), straightens. Beat 3, the freeze."
     }
   ],
   "secondary_bones": [

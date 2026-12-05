@@ -1,11 +1,11 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import HeroWordmark from '../hero/HeroWordmark';
-import { Glyph } from './Glyph';
 
 // The waitlist card: floats over the stage at the end of the story (Overlay), is a page
 // section of its own on a return visit (After), and fills the site's "Get early access" dialog.
-// Same markup, same styles. Its links go to the three products on the homepage.
+// Same markup, same styles. Its links go to the three products on the homepage. `peek` marks the story's own copy,
+// over whose top edge the goblin looks (Overlay.tsx).
 
 export default function WaitlistCard({ className = 'card', peek = false }: { className?: string; peek?: boolean }) {
   const go = useNavigate();
@@ -34,13 +34,6 @@ export default function WaitlistCard({ className = 'card', peek = false }: { cla
         <button type="button" onClick={() => go('/#live-table')}>The live table</button>
         <button type="button" onClick={() => go('/#discord-bot')}>The Discord bot</button>
       </div>
-      {peek && (
-        <div className="peek" aria-hidden="true">
-          <div className="peek-glyph">
-            <Glyph name="goblin-peek" />
-          </div>
-        </div>
-      )}
     </section>
   );
 }
