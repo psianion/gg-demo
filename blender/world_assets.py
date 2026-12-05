@@ -1336,6 +1336,21 @@ def sack():
         o.location = at
     tail.rotation_euler = (math.pi * 0.86, 0.25, 0)      # hanging from the tie, down and a little out
     tail.location = at + Vector((0.02 * u, -0.05 * u, -0.045 * u))
+    # Beat 5: a shape key "full", the sack filled out round the goblin when he is in it. Its length (own Y) by
+    # SACK_FULL[0], its width by [1], its height by [2], about its middle and its lowest point, neck and tie with it.
+    bpy.context.view_layer.update()
+    mid = sum(pts, Vector()) / len(pts)
+    floor = min(p.z for p in pts)
+    for o in body + [neck, tie, tail]:
+        inv = o.matrix_world.inverted()
+        o.shape_key_add(name="Basis")
+        kb = o.shape_key_add(name="full", from_mix=False)
+        for v, k in zip(o.data.vertices, kb.data):
+            p = o.matrix_world @ v.co
+            k.co = inv @ Vector((mid.x + (p.x - mid.x) * SACK_FULL[1], mid.y + (p.y - mid.y) * SACK_FULL[0], floor + (p.z - floor) * SACK_FULL[2]))
+
+
+SACK_FULL = (1.25, 1.7, 2.4)                             # the sack filled out round him: length, width, height (Beat 5, table.py)
 
 
 @module("anvil")
@@ -1400,8 +1415,27 @@ def path_stones():
         pack(HEX_NATURE, name, s, (x, y, -0.03 if name.endswith("A") else -0.28), (0, 0, yaw))
 
 
-@module("d20")                                             # a die from the table, not a piece of the island, in the same facets
-def die():
+D20B_ONE = 1        # die b: which of face 17's three neighbours (the 20) carries the 1, so the two share an edge
+
+
+def die_numbers(bm=None):
+    """Die b's numbering: a's ((7 i mod 20) + 1 on face i, 20 on face 17), with the 1 swapped onto a face beside the 20."""
+    own = bm is None
+    if own:
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=1.0)
+    bm.faces.ensure_lookup_table()
+    nums = [(i * 7) % 20 + 1 for i in range(len(bm.faces))]
+    ring = {v.index for v in bm.faces[17].verts}
+    beside = [f.index for f in bm.faces if f.index != 17 and len(ring & {v.index for v in f.verts}) == 2]
+    one, at = nums.index(1), beside[D20B_ONE]
+    nums[one], nums[at] = nums[at], nums[one]
+    if own:
+        bm.free()
+    return nums
+
+
+def die_parts(numbers=None, slim=False):
     size = 0.85
     bm = bmesh.new()
     bmesh.ops.create_icosphere(bm, subdivisions=1, radius=size)
@@ -1416,12 +1450,14 @@ def die():
     resin["plain"] = [0.50, 0.17, 0.04]
     body = camp.mesh_object("d20_body", bm, resin)
     bev = body.modifiers.new("bevel", "BEVEL")
-    bev.width, bev.segments = size * 0.12, 4
+    bev.width, bev.segments = size * 0.12, (1 if slim else 4)
     texts = []
     for i, (c, nrm) in enumerate(faces):
         cu = bpy.data.curves.new(f"n{i}", "FONT")
-        cu.body = str((i * 7) % 20 + 1)
-        cu.align_x, cu.align_y, cu.size, cu.extrude = "CENTER", "CENTER", size * 0.40, size * 0.004
+        cu.body = str(numbers[i] if numbers else (i * 7) % 20 + 1)
+        cu.align_x, cu.align_y, cu.size, cu.extrude = "CENTER", "CENTER", size * 0.40, (0.0 if slim else size * 0.004)
+        if slim:
+            cu.resolution_u = 2
         t = bpy.data.objects.new(f"n{i}", cu)
         bpy.context.scene.collection.objects.link(t)
         t.matrix_world = settle @ Matrix.Translation(c * 1.004) @ nrm.to_track_quat("Z", "Y").to_matrix().to_4x4()
@@ -1492,7 +1528,147 @@ def die():
         info = c.close()
         P["die"].rotation_quaternion = Quaternion()
         return [info]
+    if slim:                                             # die b: no roll clip (table.json carries its throw and tip)
+        return dict(parts=[("die", (0, 0, inner), [body, numerals], None)])
     return dict(parts=[("die", (0, 0, inner), [body, numerals], None)], animate=animate)
+
+
+@module("d20")                                             # a die from the table, not a piece of the island, in the same facets
+def die():
+    return die_parts()
+
+
+# ---------------------------------------------------------------- d20 c: Beat 3's hero die
+D20C_LAYOUT = "standard"     # "standard": opposite faces sum to 21 (the 20 under the 1); "tip": the 20 beside the 1
+D20C = dict(size=0.85, bevel=0.075, segments=2, numeral=0.60, bold=0.022, lift=0.004,
+            body=(0.30, 0.018, 0.016), ink=(0.86, 0.74, 0.50), gloss=0.28, matte=0.85)
+# size: the icosahedron's corner radius (pack units, as a and b); bevel: the edges' bevel, a share of it; numeral: a
+# numeral's text size, a share of it; bold: the outline's offset that thickens the strokes, a share of the text size;
+# lift: how far the numerals stand proud of their face, a share of it (flush to the eye); body and ink: linear colours
+
+
+def d20c_faces():
+    """The icosahedron as built for d20 c, turned so face 0 lies on top: [(centre, normal, corners)] in pack units."""
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=1, radius=D20C["size"])
+    bm.faces.ensure_lookup_table()
+    up = bm.faces[0].normal.copy().rotation_difference(Vector((0, 0, 1))).to_matrix()
+    faces = [(up @ f.calc_center_median(), (up @ f.normal).normalized(), [up @ v.co for v in f.verts]) for f in bm.faces]
+    bm.free()
+    return faces
+
+
+def d20c_numbers(layout=None):
+    """The number on each face: face 0 (on top as built) carries the 1. Standard: each opposite pair sums to 21, the
+    pairs numbered round the die from the top's neighbours down. Tip: the same, but the 20 swapped onto a face beside
+    the 1 (the face that had that number goes underneath)."""
+    faces = d20c_faces()
+    n = len(faces)
+    opp = [min(range(n), key=lambda j: (faces[j][1] + faces[i][1]).length) for i in range(n)]
+    nums = [0] * n
+    nums[0], nums[opp[0]] = 1, 20
+    order = sorted((i for i in range(n) if not nums[i]), key=lambda i: (-faces[i][1].z, math.atan2(faces[i][1].y, faces[i][1].x)))
+    k = 2
+    for i in order:                                      # bounded: twenty faces
+        if nums[i]:
+            continue
+        nums[i], nums[opp[i]] = k, 21 - k
+        k += 1
+    if (layout or D20C_LAYOUT) == "tip":
+        beside = max((i for i in range(n) if abs(faces[i][1].angle(faces[0][1]) - math.radians(41.81)) < 0.03), key=lambda i: faces[i][1].y)
+        j = nums.index(20)
+        nums[beside], nums[j] = 20, nums[beside]
+    return nums
+
+
+def d20c_parts(numbers):
+    """A cast d20: a true icosahedron, its edges bevelled in two rounds (soft corners), flat faces and a rolled edge,
+    deep red with a little gloss; each face's number an inlaid numeral (text made mesh, thickened, flush), matte cream,
+    upright toward the face's highest corner (on the top face, toward +Y, so it reads from the story camera); the 6
+    and the 9 underlined."""
+    S = D20C["size"]
+    faces = d20c_faces()
+    bm = bmesh.new()
+    vs = {}
+    for _, _, corners in faces:
+        for p in corners:
+            key = tuple(round(c, 5) for c in p)
+            if key not in vs:
+                vs[key] = bm.verts.new(p)
+    for _, _, corners in faces:
+        bm.faces.new([vs[tuple(round(c, 5) for c in p)] for p in corners])
+    bm.normal_update()
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=S * D20C["bevel"], segments=D20C["segments"], profile=0.5, affect="EDGES")
+    bm.normal_update()
+    normals = [f[1] for f in faces]
+    for f in bm.faces:                                  # the big faces flat, the bevel rolled
+        f.smooth = not any(f.normal.dot(n) > 0.9998 and f.calc_area() > (S * 0.3) ** 2 for n in normals)
+    body = bpy.data.materials.new("d20c_body")
+    body.use_nodes = True
+    b = body.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*D20C["body"], 1)
+    b.inputs["Roughness"].default_value = D20C["gloss"]
+    ink = bpy.data.materials.new("d20c_ink")
+    ink.use_nodes = True
+    i_ = ink.node_tree.nodes["Principled BSDF"]
+    i_.inputs["Base Color"].default_value = (*D20C["ink"], 1)
+    i_.inputs["Roughness"].default_value = D20C["matte"]
+    die_body = camp.mesh_object("d20c_body", bm, body)
+    texts = []
+    size = S * D20C["numeral"]
+    try:                                                 # Blender's own Inter (SIL Open Font Licence): a 1 with a flag, a plain 0
+        font = bpy.data.fonts.load(os.path.join(bpy.utils.resource_path("LOCAL"), "datafiles", "fonts", "Inter.woff2"), check_existing=True)
+    except RuntimeError as err:
+        print("D20C font: Blender's default, the mono font would not load:", err)
+        font = None
+    for k, (c, n, corners) in enumerate(faces):          # bounded: twenty numerals
+        cu = bpy.data.curves.new(f"d20c_n{k}", "FONT")
+        cu.body = str(numbers[k]) + ("." if numbers[k] in (6, 9) else "")      # the 6 and the 9 marked with a dot, as many real dice
+        if font is not None:
+            cu.font = font
+        cu.align_x, cu.align_y, cu.size = "CENTER", "CENTER", size * (0.80 if numbers[k] > 9 else 1.0)
+        cu.offset = size * D20C["bold"]
+        cu.resolution_u = 4
+        t = bpy.data.objects.new(f"d20c_n{k}", cu)
+        bpy.context.scene.collection.objects.link(t)
+        if abs(n.z) > 0.999:
+            top = max(corners, key=lambda p: p.y)
+        else:
+            top = max(corners, key=lambda p: p.z)
+        upv = (top - c - n * (top - c).dot(n)).normalized()
+        right = upv.cross(n).normalized()
+        basis = Matrix((right, upv, n)).transposed().to_4x4()
+        t.matrix_world = Matrix.Translation(c + n * S * D20C["lift"]) @ basis
+        texts.append(t)
+    bpy.context.view_layer.update()
+    deps = bpy.context.evaluated_depsgraph_get()
+    glyphs = bmesh.new()
+    for t in texts:
+        me = bpy.data.meshes.new_from_object(t.evaluated_get(deps))
+        me.transform(t.matrix_world)
+        glyphs.from_mesh(me)
+        bpy.data.meshes.remove(me)
+        bpy.data.objects.remove(t, do_unlink=True)
+    numerals = camp.mesh_object("d20c_numerals", glyphs, ink)
+    inner = faces[0][0].length
+    for o in (die_body, numerals):
+        o.location.z = inner
+    return dict(parts=[("die", (0, 0, inner), [die_body, numerals], None)],
+                extra=dict(numbers=list(numbers), layout=D20C_LAYOUT, top="face 0 carries the 1 as built, its numeral's top toward +Y",
+                           numeral="inlaid: each number a filled mesh (Blender's font, outline thickened), flush on its face, matte cream; the 6 and 9 underlined"))
+
+
+@module("d20", "c", default=False, faceted=False)
+def die_c():
+    """Beat 3's hero die (d20c_parts): the numbering from D20C_LAYOUT."""
+    return d20c_parts(d20c_numbers())
+
+
+@module("d20", "b", default=False)
+def die_b():
+    """Beat 3's die: the 1 beside the 20 (die_numbers), so one face's tip turns the 1 into a 20; a single bevel and
+    coarser numerals, for size. No clip: its throw (seconds) and tip (scroll) are tracks in table.json."""
+    return die_parts(numbers=die_numbers(), slim=True)
 
 
 # ---------------------------------------------------------------- the island

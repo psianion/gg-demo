@@ -1339,6 +1339,167 @@ def clap(t):
     return c
 
 
+# ---------------------------------------------------------------- Beat 3, the table (table.py): he hears the party and hides
+STARTLE_LOOK = 40.0                          # degrees his head snaps round to his left, toward the big tree, at the startle
+DIVE_REACH = 1.89                            # rig units his hips travel forward through dive_in (0.95 m): from where he stands into the sack
+DIVE_FIRST = 1.30                            # of which this much by the time he is in up to the hips (frame DIVE_IN)
+DIVE_HIP_Z = -0.03                           # his hips' height in the sack against their rest, rig units
+DIVE_IN, DIVE_KICK, DIVE_TUCK, DIVE_STILL = 20, (20, 40), (40, 50), 50     # in up to the hips; the kicking; legs drawn in; still
+
+
+def startle(t):
+    """He hears them: a jolt off his heels, arms flung up, ears pricked, his head snapped round toward the big tree
+    behind his left shoulder; he drops back into a crouch, ready to run."""
+    c = stand()
+    fr = t * FPS
+    jolt = bell(fr, 4, 3)
+    hold = K(fr, [(2, 0), (6, 1), (13, 1), (20, 0)])
+    land = bell(fr, 9, 2)
+    ready = K(fr, [(12, 0), (20, 1)])
+    c["hip"] = Vector((0, 0.02 * hold, -0.02 + 0.10 * jolt - 0.05 * land - 0.06 * ready))
+    c["hip_rot"] = (2 - 6 * hold + 8 * ready, 0, 0)
+    c["spine"] = (2 - 4 * hold + 4 * ready, 0, 0.25 * STARTLE_LOOK * hold)
+    c["chest"] = (4 - 8 * hold + 4 * ready, 0, 0.35 * STARTLE_LOOK * hold)
+    c["head"] = (-6 - 6 * hold, 0, STARTLE_LOOK * hold)
+    for s, side in (("l", 1), ("r", -1)):
+        hang, up = Vector((side * 0.13, -0.03, -0.555)), Vector((side * 0.34, -0.06, 0.06))
+        c[f"arm_{s}"] = {"off": hang.lerp(up, hold), "pole": Vector((side * 0.6, 1, -0.2)), "hand": (-30 * hold, 0, 0)}
+        c[f"foot_{s}"] = {"off": Vector((side * (0.02 + 0.03 * ready), 0, 0.18 * jolt)), "pitch": 20 * jolt, "yaw": 10.0 + 6 * ready, "toe": 20 * jolt}
+    c["squash"] = (1 + 0.05 * land, 1 - 0.07 * land + 0.04 * jolt)
+    c["ears"] = -0.7 * hold
+    c["blink"] = bell(fr, 3, 1.5)
+    return c
+
+
+def dive_in(t):
+    """Head first into the sack at his feet: a crouch, a leap that lays him out flat, in to the hips (DIVE_IN), his legs
+    kicking out of its mouth (DIVE_KICK), drawn in after him (DIVE_TUCK), then still. Ears pinned all the way in so
+    nothing pokes through. In place: his hips travel DIVE_REACH forward; table.py stands him that far from the sack."""
+    c = stand()
+    fr = t * FPS
+    crouch = K(fr, [(0, 0), (6, 1), (9, 0)])
+    lay = smooth(K(fr, [(6, 0), (15, 1)]))
+    go, deeper = smooth(K(fr, [(7, 0), (DIVE_IN, 1)])), smooth(K(fr, [(DIVE_TUCK[0], 0), (DIVE_TUCK[1], 1)]))
+    reach = DIVE_FIRST * go + (DIVE_REACH - DIVE_FIRST) * deeper
+    lift = 0.22 * bell(fr, 13, 4)
+    hz = -0.12 * crouch + lift + DIVE_HIP_Z * lay
+    c["hip"] = Vector((0, -reach, hz))
+    c["hip_rot"] = (10 * crouch + 90 * lay, 0, 0)
+    c["spine"], c["chest"], c["head"] = (4 * lay, 0, 0), (4 * lay, 0, 0), (-6 - 14 * lay, 0, 0)
+    for s, side in (("l", 1), ("r", -1)):
+        back, over = Vector((side * 0.15, 0.20, -0.45)), Vector((side * 0.10, -0.05, 0.50))
+        c[f"arm_{s}"] = {"off": Vector((side * 0.13, -0.03, -0.555)).lerp(back, crouch).lerp(over, lay), "pole": Vector((side * 0.6, 0.6, 0.0)), "hand": (0, 0, 0)}
+    hips = Vector((0, -reach, 0.571 + hz))
+    kick = K(fr, [(DIVE_KICK[0] - 2, 0), (DIVE_KICK[0] + 2, 1), (DIVE_KICK[1] - 4, 1), (DIVE_KICK[1], 0)])
+    trail = smooth(K(fr, [(8, 0), (16, 1)]))
+    for s, side, phase in (("l", 1, 0.0), ("r", -1, math.pi)):
+        a = TAU * (fr - DIVE_KICK[0]) / 8 + phase
+        bend = 0.5 + 0.5 * math.sin(a)
+        behind = hips + Vector((side * 0.17, 0.58 - 0.26 * bend * kick, 0.04 + 0.26 * bend * kick))
+        tucked = hips + Vector((side * 0.12, 0.30, 0.12))
+        target = behind.lerp(tucked, deeper)
+        ankle = Vector((side * 0.171, 0.019, 0.145))
+        ground = Vector((side * (0.02 + 0.03 * crouch), 0, 0))
+        c[f"foot_{s}"] = {"off": ground.lerp(target - ankle, trail), "pitch": 70 * trail + 20 * bend * kick, "yaw": 10.0, "toe": 20 * trail,
+                          "pole": (side * 0.2, -1 + trail, -trail)}
+    c["ears"] = 1.6 * smooth(K(fr, [(6, 0), (12, 1)]))
+    c["blink"] = 0.9 * smooth(K(fr, [(11, 0), (14, 1)]))
+    return c
+
+
+# ---------------------------------------------------------------- Beat 3 (rest), the freeze (table.py): out of the sack, the look, the tip
+def climb_out(t):
+    """Out of the sack's neck: dive_in played backward, quicker (36 frames for its 54): his legs come out, he wriggles
+    back, pushes up and stands where the dive started, facing the sack (table.py turns him from there)."""
+    return dive_in(max(0.0, (54 - t * FPS * 1.5) / FPS))
+
+
+def look_die(t):
+    """Stands over the die and looks down at it, head cocked, hands on hips."""
+    c = stand()
+    k = smooth(K(t * FPS, [(0, 0), (8, 1)]))
+    c["head"] = (6 + 18 * k, 6 * k, -28 * k)                  # the die is to his right: table.py half turns him to it
+    c["chest"] = (2 + 6 * k, 0, -4 * k)
+    for s, side in (("l", 1), ("r", -1)):
+        hang, hip = Vector((side * 0.13, -0.03, -0.555)), Vector((side * 0.30, 0.02, -0.30))
+        c[f"arm_{s}"] = {"off": hang.lerp(hip, k), "pole": Vector((side * 1.0, 0.4, 0.0)), "hand": (0, 0, side * -20 * k)}
+    c["blink"] = bell(t * FPS, 12, 1.5)
+    return c
+
+
+def look_us(t):
+    """Square to the camera (table.py turns his root to it): a flat look straight out, one slow blink, hands on hips."""
+    c = stand()
+    c["head"] = (-4, 0, 0)
+    c["chest"] = (0, 0, 0)
+    for s, side in (("l", 1), ("r", -1)):
+        c[f"arm_{s}"] = {"off": Vector((side * 0.30, 0.02, -0.30)), "pole": Vector((side * 1.0, 0.4, 0.0)), "hand": (0, 0, side * -20)}
+    c["blink"] = bell(t * FPS, 13, 2.5)
+    return c
+
+
+def shrug(t):
+    """Shoulders up, palms turned up and out, head tilted: oh well."""
+    c = stand()
+    k = K(t * FPS, [(0, 0), (5, 1), (11, 1), (16, 0.3)])
+    c["hip"] = Vector((0, 0, -0.015 + 0.03 * k))
+    c["head"] = (-4, 14 * k, 0)
+    c["chest"] = (-3 * k, 0, 0)
+    for s, side in (("l", 1), ("r", -1)):
+        hang, out = Vector((side * 0.13, -0.03, -0.555)), Vector((side * 0.36, -0.22, -0.20))
+        c[f"arm_{s}"] = {"off": hang.lerp(out, k), "pole": Vector((side * 1.0, 0.3, -0.5)), "hand": (0, side * 70 * k, 0)}
+    c["blink"] = bell(t * FPS, 6, 1.5)
+    return c
+
+
+def tip(t):
+    """Tips the die toward himself and hops clear: both hands up on its top edge in front of him, a pull down and back,
+    then a hop back with his arms up as it goes over (TIP_PULL)."""
+    c = stand()
+    fr = t * FPS
+    reach = K(fr, [(0, 0), (5, 1), (10, 1), (13, 0.3)])
+    pull = smooth(K(fr, [(7, 0), (11, 1)]))
+    hop = bell(fr, 15, 3.5)
+    c["hip"] = Vector((0, 0.10 * pull + 0.30 * smooth(K(fr, [(12, 0), (19, 1)])), -0.02 - 0.06 * pull + 0.20 * hop))
+    c["hip_rot"] = (-10 * pull, 0, 0)
+    c["chest"] = (-6 * reach - 6 * pull, 0, 0)
+    c["head"] = (-14 * reach, 0, 0)
+    for s, side in (("l", 1), ("r", -1)):
+        up, back, hang = Vector((side * 0.18, -0.62, 1.62)), Vector((side * 0.24, -0.30, 1.30)), Vector((side * 0.34, -0.10, 0.84))
+        c[f"arm_{s}"] = {"off": hang.lerp(up, reach).lerp(back, pull * (1 - hop)).lerp(Vector((side * 0.40, -0.10, 1.80)), hop), "pole": Vector((side * 0.8, 0.6, 0.0)),
+                         "space": "world", "twist": 0, "hand": (0, 0, 0)}
+    air = Vector((0, 0.05, 0.20)) * hop
+    c["foot_l"] = {"off": Vector((0.03, 0.0, 0)) + air, "pitch": 20 * hop, "yaw": 10.0, "toe": 20 * hop}
+    c["foot_r"] = {"off": Vector((-0.03, 0.10 * pull, 0)) + air, "pitch": 20 * hop, "yaw": 6.0, "toe": 20 * hop}
+    c["ears"] = 0.6 * hop
+    c["blink"] = bell(fr, 9, 1.5)
+    return c
+
+
+def shove(t):
+    """Shoves the die over: sets his feet, leans his shoulder in with both palms flat on it at chest height, a heave
+    that drives him a step forward (contact at SHOVE_PUSH), then straightens and steps back."""
+    c = stand()
+    fr = t * FPS
+    set_ = smooth(K(fr, [(0, 0), (6, 1)]))
+    heave = K(fr, [(6, 0), (SHOVE_PUSH, 1), (16, 1), (22, 0.2)])
+    c["hip"] = Vector((0, -0.10 * set_ - 0.16 * heave, -0.05 * set_ - 0.04 * heave))
+    c["hip_rot"] = (14 * set_ + 10 * heave, 0, 0)
+    c["chest"] = (10 * set_ + 8 * heave, 0, 0)
+    c["head"] = (-16 * set_ - 6 * heave, 0, 0)
+    for s, side in (("l", 1), ("r", -1)):
+        hang, palm, far = Vector((side * 0.34, -0.10, 0.84)), Vector((side * 0.20, -0.45, 1.05)), Vector((side * 0.18, -0.70, 1.10))
+        c[f"arm_{s}"] = {"off": hang.lerp(palm, set_).lerp(far, heave), "pole": Vector((side * 0.8, 0.6, -0.2)), "space": "world", "twist": 0, "hand": (-60 * set_, 0, 0)}
+    c["foot_l"] = {"off": Vector((0.04, -0.18 * set_, 0)), "pitch": 0.0, "yaw": 10.0}
+    c["foot_r"] = {"off": Vector((-0.04, 0.22 * set_ - 0.10 * heave, 0.02 * heave)), "pitch": 25 * set_, "yaw": 6.0, "toe": 25 * set_}
+    c["ears"] = 0.5 * heave
+    c["blink"] = bell(fr, SHOVE_PUSH, 1.5)
+    return c
+
+
+SHOVE_PUSH = 12                                       # the frame of shove at which his palms drive into the die
+
+
 CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose parts as {frame: {bone: velocity}})
     "idle_alive": (idle_alive, 96, True, "Standing by: breathing, shifting weight, a look round, an ear flick, blinks.",
                    {49: {"ear.r.1": Vector((0.3, 0.9, 1.6))}, 80: {"ear.l.1": Vector((-0.3, 0.8, 1.4))}, 50: {"ear.r.2": Vector((0.2, 1.2, 2.0))}}),
@@ -1379,6 +1540,18 @@ CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose 
     "nudge": (nudge, 48, False, "Reaches out a foot and prods the nearest one's shin, then hops back, arms up, as it comes apart. Beat 4.",
               {NUDGE_HOP[0]: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
     "clap": (clap, 36, False, "Two claps in front of his chest: pack up. Beat 4, the second click.", {}),
+    "startle": (startle, 20, False, "Hears the party: a jolt off his heels, arms up, ears pricked, a look round to the big tree; drops into a crouch. Beat 5.",
+                {4: {"ear.l.2": Vector((0, -1.0, 1.6)), "ear.r.2": Vector((0, -1.0, 1.6))}}),
+    "dive_in": (dive_in, 54, False, "Head first into the sack: a crouch, a leap that lays him flat, in to the hips, legs kicking, drawn in, still. In place; "
+                "his hips travel DIVE_REACH. Beat 5.", {}),
+    "climb_out": (climb_out, 36, False, "Out of the sack's neck: dive_in backward, quicker; ends standing where the dive started, facing the sack. Beat 3, the freeze.", {}),
+    "look_die": (look_die, 18, False, "Looks down at the die, head cocked, hands on hips. Beat 3, the freeze.", {}),
+    "look_us": (look_us, 24, False, "Square to the camera, a flat look and one slow blink, hands on hips (the page turns his root to the camera). Beat 3, the freeze.", {}),
+    "shrug": (shrug, 16, False, "Shoulders up, palms up and out, head tilted. Beat 3, the freeze.", {}),
+    "tip": (tip, 20, False, "Both hands up on the die's top edge, a pull, a hop back with arms up as it goes over. Beat 3, the freeze.",
+            {15: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
+    "shove": (shove, 24, False, "Shoulder down, both palms on the die, a heave that takes him a step on (contact at SHOVE_PUSH), straightens. Beat 3, the freeze.",
+              {SHOVE_PUSH: {"ear.l.1": Vector((0, 0.6, -1.6)), "ear.r.1": Vector((0, 0.6, -1.6))}}),
 }
 
 # Where the taper is in each clip, from that frame on: the socket that carries it (goblin_lp.sockets) and whether it
@@ -1397,6 +1570,7 @@ CUES.update({"throw_rope": {"release": THROW[0], "catch": THROW[1]}, "shake_clou
              "shoo": {"slips": SLIPS, "belted": BELTED}})
 CUES.update({"tip_sack": {"shakes": list(TIP_SHAKES), "fling": TIP_FLING, "hop": list(TIP_HOP)}, "nudge": {"prod": NUDGE_PROD, "hop": list(NUDGE_HOP)},
              "clap": {"claps": list(CLAPS)}})
+CUES.update({"dive_in": {"in": DIVE_IN, "kick": list(DIVE_KICK), "tuck": list(DIVE_TUCK), "still": DIVE_STILL}})
 
 
 def taper_at(name, frame):
