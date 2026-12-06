@@ -24,6 +24,20 @@ export const live = {
 // painted: how far the hero island's paint has crossed it (0 to 1), for the page's words to follow; night, rain and
 // snow: the island's look, which the site's palette follows; island: the kit island is the one on screen
 export const sceneOut = { night: 0, rain: 0, snow: 0, island: false, freeze: 0, painted: 0 };
+/** Beat 3 (island/table.ts) and the turn pill (Overlay.tsx). The pill's Roll button asks for the throw (`roll`) and
+ *  says where it is on the stage (`from`: the button's middle, -1 to 1 across and up). The island says what the pill
+ *  shows and where, on the stage (-1 to 1, or null when not shown), the party's names and the damage number go */
+export const table = {
+  roll: null as null | (() => void),
+  from: null as null | (() => { x: number; y: number } | null),
+  pill: 'turn' as 'turn' | 'roll' | 'rolling' | 'one' | 'twenty',
+  plates: [] as ({ x: number; y: number; k: number } | null)[],
+  damage: null as null | { x: number; y: number; k: number },
+  /** the die's disc on the stage (middle -1 to 1; reach in halves of the stage's height), for the names to give way */
+  die: null as null | { x: number; y: number; r: number },
+  /** the beat's captions and their spans of u (table.json cues.captions), once its file is read */
+  captions: null as null | { text: string; show: [number, number] }[],
+};
 /** the stage renders the after-page stills on request (data URLs) */
 export const capture = { fn: null as null | (() => Promise<string[]>) };
 

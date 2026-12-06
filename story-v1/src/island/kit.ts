@@ -41,7 +41,11 @@ export const STAIN = (() => {
   return new THREE.CanvasTexture(c);
 })();
 
-function place(node: THREE.Object3D, pos: [number, number, number], yaw = 0, scale = 1) {
+/** What Beat 3 must change of the island (table.ts) is merged apart from the rest, under a tag of its own: '' for
+ *  everything else. `piece` is the placed piece, `mesh` one of its meshes. */
+export type Apart = (piece: THREE.Object3D, mesh: THREE.Mesh) => string;
+
+export function place(node: THREE.Object3D, pos: [number, number, number], yaw = 0, scale = 1) {
   node.position.set(pos[0], pos[2], -pos[1]);
   node.rotation.y = THREE.MathUtils.degToRad(yaw);
   node.scale.multiplyScalar(scale);
@@ -56,9 +60,9 @@ function place(node: THREE.Object3D, pos: [number, number, number], yaw = 0, sca
 }
 
 /** Everything that stands still is drawn as one mesh per material: tens of draw calls instead of thousands. */
-function batch(root: THREE.Group, moving: Set<THREE.Object3D>): THREE.Group {
+export function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Apart): THREE.Group {
   root.updateMatrixWorld(true);
-  const groups = new Map<string, { material: THREE.Material; parts: THREE.BufferGeometry[] }>();
+  const groups = new Map<string, { material: THREE.Material; parts: THREE.BufferGeometry[]; tag: string }>();
   const taken: THREE.Mesh[] = [];
   const moves = (o: THREE.Object3D) => {
     for (let p: THREE.Object3D | null = o; p; p = p.parent) if (moving.has(p)) return true;
@@ -95,17 +99,19 @@ function batch(root: THREE.Group, moving: Set<THREE.Object3D>): THREE.Group {
     for (let i = 0; i < life.length; i += 4) life.set(vec, i);
     flat.setAttribute('life', new THREE.BufferAttribute(life, 4));
     const shape = Object.entries(flat.attributes).map(([name, a]) => `${name}:${a.array.constructor.name}:${a.itemSize}`);
-    const key = `${material.uuid}|${shape.sort().join(',')}`;
-    if (!groups.has(key)) groups.set(key, { material, parts: [] });
+    const tag = apart?.(piece, mesh) ?? '';
+    const key = `${material.uuid}|${shape.sort().join(',')}|${tag}`;
+    if (!groups.has(key)) groups.set(key, { material, parts: [], tag });
     groups.get(key)!.parts.push(flat);
     taken.push(mesh);
   });
   for (const mesh of taken) mesh.removeFromParent();
   const still = new THREE.Group();
-  for (const { material, parts } of groups.values()) {
+  for (const { material, parts, tag } of groups.values()) {
     const merged = new THREE.Mesh(mergeGeometries(parts), material);
     merged.castShadow = true;
     merged.receiveShadow = true;
+    merged.userData.apart = tag;
     still.add(merged);
   }
   return still;
@@ -119,7 +125,7 @@ export async function readPlan(): Promise<Plan> {
   return { manifest, layout };
 }
 
-export async function build(mixers: THREE.AnimationMixer[], plan?: Plan): Promise<Built> {
+export async function build(mixers: THREE.AnimationMixer[], plan?: Plan, apart?: Apart): Promise<Built> {
   const { manifest, layout } = plan ?? (await readPlan());
   const loader = new GLTFLoader();
   const files = new Map<string, Promise<GLTF>>();
@@ -166,7 +172,7 @@ export async function build(mixers: THREE.AnimationMixer[], plan?: Plan): Promis
   }
   root.add(goblin);
   moving.add(goblin); // he stays a rig of separate parts
-  root.add(batch(root, moving));
+  root.add(batch(root, moving, apart));
   loose.add(batch(loose, new Set()));
   return { root, loose, tableY: layout.stage.table_z, goblin: { node: goblin, mixer, clips: rig.animations } };
 }

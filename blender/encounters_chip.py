@@ -87,7 +87,9 @@ B = ahead(N, YAW["N"], -NUDGE_BACK)                      # where the nudge's hop
 _R1 = ahead(N, YAW["N"], NUDGE_GAP)
 ROW = [(_R1[0], _R1[1], -25.0), (_R1[0] + 0.95, _R1[1] + 0.05, -38.0), (_R1[0] + 1.90, _R1[1] + 0.10, -32.0)]     # the first more to the camera: its skull's face clears his hood
 RISE = [(2.30, -1.45, 10.0), (3.15, -1.30, -20.0), (4.05, -1.35, 15.0)]     # where each bundle lands and rises, facing about the camera
-EMPTY = (1.95, -0.50, 90.0, 60.0)                        # the flung sack: its middle, yaw (mouth toward +X) and how far it lies rolled on its side
+LAND = (1.06, -4.30)                                     # the flung sack lands here, on the open path at the front, where Beat 5 (table.py) needs it:
+NECK_TO = (1.0, 0.35)                                    # lying as it lay in the camp, its neck turned this way (he dives in from its +X side)
+FLING = (16, 1.0)                                        # frames the flung sack is in the air, and how high its arc rises (m)
 IDLE_PHASE = (0.0, 0.7, 1.3)                             # seconds: the three idles out of step
 FLIGHT = 0.40                                            # seconds a bundle tumbles from the mouth to the turf
 BUNDLE = 0.55                                            # a bundle's size; it grows to 1 as it rises
@@ -314,12 +316,16 @@ def rest_on_turf(m):
     return Matrix.Translation((0, 0, ground(mid.x, mid.y) - low)) @ m
 
 
-def empty_sack(roll=None):
-    x, y, yaw, rolled = EMPTY
+def empty_sack():
+    """Where the flung sack lies: as it lay in the camp (its layout turn), its neck turned to NECK_TO, its middle at LAND,
+    on the turf. Beat 5 starts from here, whether or not the skeletons were packed away."""
     sg = sack_geom()
-    a = math.radians(yaw)
-    along = Vector((math.sin(a), -math.cos(a), 0))
-    m = sack_by(Vector((x, y, 0.3)) - along * (sg["mouth"] - sg["held"]).length / 2, along, rolled if roll is None else roll)
+    home = sg["home"]
+    mid = home @ sg["mid"]
+    neck = home @ sg["mouth"]
+    a = math.atan2(neck.y - mid.y, neck.x - mid.x)
+    turn = Matrix.Rotation(math.atan2(NECK_TO[1], NECK_TO[0]) - a, 4, "Z")
+    m = Matrix.Translation((LAND[0], LAND[1], 0)) @ turn @ Matrix.Translation((-mid.x, -mid.y, 0)) @ home
     return rest_on_turf(m)
 
 
@@ -362,10 +368,10 @@ def sack_at(u):
         return sg["home"]
     fr = times(u)["tip_sack"] * g.FPS if u >= tp[0] else 0.0
     if fr >= g.TIP_FLING:                                # flung aside: up and over onto the turf
-        k = smooth((fr - g.TIP_FLING) / 10)
+        k = smooth((fr - g.TIP_FLING) / FLING[0])
         start = sack_at(tp[0] + (tp[1] - tp[0]) * (g.TIP_FLING - 0.01) / g.CLIPS["tip_sack"][1])
         m = blend_m(start, empty_sack(), k)
-        return Matrix.Translation((0, 0, 0.45 * 4 * k * (1 - k))) @ m
+        return Matrix.Translation((0, 0, FLING[1] * 4 * k * (1 - k))) @ m
     at, yaw, z, _ = walker(u)
     w, t = weights(u), times(u)
     holders = [(w.get("pick_up", 0.0), hands_of("pick_up", t["pick_up"])), (w.get("drag_sack", 0.0), hands_of("drag_sack", t["drag_sack"])),
@@ -570,19 +576,11 @@ def off_parts():
     clap_len = g.CLIPS["clap"][1] / g.FPS
     fold_len = skeleton_lp.SK_CLIPS["rise"][1] / skeleton_lp.FPS
     folds = [0.50 + 0.35 * i for i in range(3)]
-    hop_len = 0.45
-    walk_from = max(clap_len, folds[-1] + fold_len + hop_len) + 0.05
-    beside = off_spot()
-    walk_len = math.dist(B, beside) / g.SCURRY_SPEED     # he trots over: the walk would take 3 s
-    pick_from = walk_from + walk_len
-    end = pick_from + (PICK[1] - PICK[0]) + 0.2
-    return dict(clap=(0.0, clap_len), folds=folds, fold_len=fold_len, hop_len=hop_len, walk=(walk_from, pick_from), pick=(pick_from, pick_from + PICK[1] - PICK[0]), end=end)
-
-
-def off_spot():
-    """Where he stands to set the sack upright: at its -X end, as he stood at the tip."""
-    x, y, _, _ = EMPTY
-    return ahead((x, y), YAW["T"], -0.45)
+    hop_len = 0.75                                       # the sack lies at the front of the path (LAND): a long hop each
+    end = max(clap_len, folds[-1] + fold_len + hop_len) + 0.3
+    # The sack stays lying where the fling left it (LAND), so Beat 5 finds it in the same place and the same way up
+    # whether or not the visitor packed the skeletons away: he no longer walks over and stands it up.
+    return dict(clap=(0.0, clap_len), folds=folds, fold_len=fold_len, hop_len=hop_len, walk=(end, end), pick=(end, end), end=end)
 
 
 def off_state(s):
@@ -594,33 +592,12 @@ def off_state(s):
     t0 = times(LAST)
     clips, w = {n: (0.0, tt) for n, (_, tt) in end["clips"].items()}, {}
     at, yaw = B, YAW["B"]
-    beside = off_spot()
-    if s < p["clap"][1]:
-        w["clap"] = 1.0
-    elif s < p["walk"][0]:
-        w["idle_alive"] = 1.0
-    elif s < p["walk"][1]:
-        k = chips.glide(seg(s, *p["walk"]))
-        at, yaw = vlerp(B, beside, k), turn_to(YAW["B"], heading(B, beside), smooth(seg(s, p["walk"][0], p["walk"][0] + 0.3)))
-        w["scurry"] = 1.0
-    else:
-        at, yaw = beside, turn_to(heading(B, beside), YAW["T"], smooth(seg(s, p["pick"][0], p["pick"][0] + 0.3)))
-        w["pick_up" if s < p["pick"][1] else "idle_alive"] = 1.0
+    w["clap" if s < p["clap"][1] else "idle_alive"] = 1.0
     for n in w:
-        if n == "clap":
-            tt = s
-        elif n == "scurry":
-            tt = t0["scurry"] + math.dist(B, at) / ga().SCURRY_SPEED
-        elif n == "pick_up":
-            tt = PICK[0] + (s - p["pick"][0])
-        else:
-            tt = t0["idle_alive"] + s
-        clips[n] = (w[n], tt)
-    # the sack: lying rolled where it was flung, set upright where it lay as he lifts it
+        clips[n] = (w[n], s if n == "clap" else t0["idle_alive"] + s)
+    # the sack: lying where it was flung (LAND); the bundles hop into its mouth
     lying = empty_sack()
-    upright = empty_sack(roll=0.0)
-    k = smooth(((s - p["pick"][0]) + PICK[0] - GRAB[0]) / (GRAB[1] - GRAB[0])) if s >= p["pick"][0] else 0.0
-    sack = blend_m(lying, upright, k)
+    sack = lying
     sg = sack_geom()
     mouth = lying @ sg["mouth"]
     mons = []
@@ -645,7 +622,7 @@ def off_state(s):
             yaw0 = q.to_euler().z
             ball = Matrix.Rotation(yaw0, 3, "Z") @ (Vector(skeleton_lp.BALL) * S * BUNDLE)
             start = loc + ball
-            centre = start.lerp(mouth, k) + Vector((0, 0, 0.45 * 4 * k * (1 - k)))
+            centre = start.lerp(mouth, k) + Vector((0, 0, (0.45 + 0.25 * (mouth - start).length) * 4 * k * (1 - k)))
             size = BUNDLE * (1 - 0.7 * smooth(k))
             r = Matrix.Rotation(-math.tau * smooth(k), 4, Vector((0, 1, 0))) @ Matrix.Rotation(yaw0, 4, "Z")
             m = Matrix.Translation(centre - r.to_3x3() @ (Vector(skeleton_lp.BALL) * S * size)) @ r
@@ -773,7 +750,7 @@ def write_path():
         lu = [j for j in range(len(mo["x"])) if LINE_UP[0] <= chips.FIRST + j / PER_U <= LINE_UP[1] + 0.01]
         d = max(math.dist((mo["x"][j], mo["y"][j]), (mo["x"][j - 1], mo["y"][j - 1])) for j in lu)
         print("STEP monster", i + 1, "largest shuffle step", round(d, 4), "m")
-    print("ROW", [[round(v, 3) for v in r] for r in ROW], "N", [round(v, 3) for v in N], "B", [round(v, 3) for v in B], "EMPTY", EMPTY,
+    print("ROW", [[round(v, 3) for v in r] for r in ROW], "N", [round(v, 3) for v in N], "B", [round(v, 3) for v in B], "LAND", LAND, "NECK_TO", NECK_TO,
           "events", [{k: round(v, 3) for k, v in e.items()} for e in events()["each"]], "prod", round(events()["prod"], 3))
 
 

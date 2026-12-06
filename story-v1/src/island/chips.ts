@@ -30,7 +30,7 @@ const WATT = 683 / (4 * Math.PI) / 10000; // Blender lamp watts -> Point/SpotLig
 // more than its watts to light the same patch of dirt; the emissive glows (spots, eyes, fireflies, the taper) are
 // Blender's emission strengths times GLOW, since nothing here blooms.
 const POOL_GAIN = 2.5;
-const GLOW = 0.6;
+export const GLOW = 0.6;
 
 const KIT = '/models/kit/';
 const DEG = Math.PI / 180;
@@ -100,8 +100,12 @@ export interface Chips {
   effective(u: number): Effective;
   /** what the goblin is doing: following the scroll, on a take, held where one left him, or trotting */
   doing(): 'scroll' | 'take' | 'held' | 'trot';
-  /** past u 8 the island is not drawn: whatever it is doing or has waiting is finished at once, its end state applied */
+  /** past u 8 the chips are done: whatever it is doing or has waiting is finished at once, its end state applied */
   settle(): void;
+  /** the three skeletons, their clips in MON_CLIPS order: from u 8 Beat 3 stands them in their row (table.ts) */
+  monsters: { holder: THREE.Group; eyes?: THREE.MeshStandardMaterial; acts: (THREE.AnimationAction | null)[] }[];
+  /** the weather on what the island gains after this (table.ts's land and figures), as on the island's own */
+  dress(o: THREE.Object3D, role: 'goblin' | 'land'): void;
 }
 
 export interface ChipsStage {
@@ -139,7 +143,7 @@ const L = { night: 0, lantern: 1, size: 2 };
 // the weather: the cloud's middle, belly and squash; how grey, rain, snow, the hush; the line
 const W = { x: 0, y: 1, z: 2, sx: 3, sz: 4, grey: 5, rain: 6, snow: 7, hush: 8, coil: 9, reach: 10, held: 11, sway: 12, size: 13 };
 // the encounter: the sack's place and turn, then each monster's place, turn, size, sockets and its clips (w, t)
-const MON_CLIPS = ['bundle', 'rise', 'idle', 'shuffle', 'rattle'] as const;
+export const MON_CLIPS = ['bundle', 'rise', 'idle', 'shuffle', 'rattle'] as const;
 const MON = 9 + MON_CLIPS.length * 2;
 const E = { sack: 0, mon: 7, size: 7 + 3 * MON };
 
@@ -946,6 +950,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage): 
       monsters.forEach((m, i) => {
         const o = E.mon + i * MON;
         const size = e[o + 7];
+        if (m.eyes) m.eyes.emissiveIntensity = (N.sockets.strength * l[L.night] + 4 * e[o + 8]) * GLOW;
         m.holder.visible = size > 1e-3;
         if (!m.holder.visible) return;
         kit(e[o], e[o + 1], e[o + 2], m.holder.position);
@@ -957,7 +962,6 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage): 
           a.setEffectiveWeight(wt);
           a.time = skelLoops.has(MON_CLIPS[j]) ? ((t % long) + long) % long : Math.min(Math.max(t, 0), long - 1e-4);
         });
-        if (m.eyes) m.eyes.emissiveIntensity = (N.sockets.strength * l[L.night] + 4 * e[o + 8]) * GLOW;
       });
 
       look.up = gShown[G.up];
@@ -1096,6 +1100,8 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage): 
 
     effective,
     doing: () => mode.kind,
+    monsters,
+    dress: (o, role) => weatherAll(o, role),
 
     settle() {
       if (mode.kind === 'take') finish(mode.name);
