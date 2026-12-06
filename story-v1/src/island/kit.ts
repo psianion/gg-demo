@@ -12,8 +12,9 @@ import { lifeOf } from './life';
 
 const KIT = '/models/kit/';
 const QUERY = new URLSearchParams(window.location.search);
-export const PROOF = QUERY.get('proof') === '1';
-export const PLAY = QUERY.get('play') === '1';
+// both are test switches, read in development only
+export const PROOF = import.meta.env.DEV && QUERY.get('proof') === '1';
+export const PLAY = import.meta.env.DEV && QUERY.get('play') === '1';
 
 type Variant = { glb: string; bounds?: number[]; clips?: { name: string; loop: boolean }[] };
 type Manifest = { slots: Record<string, { default: string; variants: Record<string, Variant> }> };

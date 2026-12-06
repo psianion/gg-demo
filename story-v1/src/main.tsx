@@ -14,13 +14,17 @@ import './styles.css';
 const HomePage = lazy(() => import('./Home'));
 const Site = lazy(() => import('./site/Site'));
 
+// The two test pages below exist in development only; a production build leaves them out.
+
 // ?art=1 — the artist's prop gallery (each prop with a reveal slider)
-const ART = new URLSearchParams(window.location.search).get('art') === '1';
-const galleries = import.meta.glob('./art/Gallery.tsx') as Record<string, () => Promise<{ default: React.ComponentType }>>;
+const ART = import.meta.env.DEV && new URLSearchParams(window.location.search).get('art') === '1';
+const galleries = import.meta.env.DEV
+  ? (import.meta.glob('./art/Gallery.tsx') as Record<string, () => Promise<{ default: React.ComponentType }>>)
+  : {};
 const Gallery = ART && galleries['./art/Gallery.tsx'] ? lazy(galleries['./art/Gallery.tsx']) : null;
 
 // ?island=1 — the pipeline proof: the Blender-built camp island, loaded from the kit
-const ISLAND = new URLSearchParams(window.location.search).get('island') === '1';
+const ISLAND = import.meta.env.DEV && new URLSearchParams(window.location.search).get('island') === '1';
 const IslandProof = ISLAND ? lazy(() => import('./island/IslandProof')) : null;
 
 createRoot(document.getElementById('root')!).render(
