@@ -124,7 +124,7 @@ export default function Home() {
   const island = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLParagraphElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
@@ -488,9 +488,10 @@ export default function Home() {
           <div className="home-text" ref={text}>
             <div className="home-lift" ref={lift}>
               <p className="home-beta">Closed beta, {BETA_STARTS}</p>
-              <h1 id="home-title" ref={title}>
+              <p className="home-mark" id="home-title" ref={title}>
                 Good Goblin
-              </h1>
+              </p>
+              <h1>The free virtual tabletop you host yourself.</h1>
               <p className="home-copy">
                 <span>A free, open-source virtual tabletop, built for D&amp;D and ready for any tabletop RPG.</span>{' '}
                 <span>Dynamic lighting, live fog of war, multi-level maps and full control of your table.</span>{' '}
