@@ -700,7 +700,11 @@ def run():
 ROOM_U = dict(bezel=(13.0, 13.45), table=(13.35, 14.3), rest=(13.9, 14.5), sweep=(14.5, 15.7), lamp=(14.6, 15.3), dof=(14.5, 16.0))
 CAM_SEGS = ((13.0, 14.5, "F", "R1"), (14.5, 16.0, "R1", "R2"), (16.0, 16.9, "R2", "F"), (16.9, 18.0, "F", "F"))
 ASPECTS = (0.46, 0.56, 0.75, 1.0, 1.33, 1.6, 1.78, 2.11, 2.4)
-PORTRAIT = dict(up=0.30, right=-0.46, look=(0.0, 0.28, -0.06))     # the phone's R1: higher, further round to the DM's side, looking nearer
+PORTRAIT = dict(up=0.50, right=-0.55, look=(0.0, 0.40, -0.25))     # the phone's R1: higher, further round to the DM's side, looking nearer
+# (cleanup pass, 2026-12-06: was up 0.30, right -0.46, look (0, 0.28, -0.06), which left the top quarter of a phone's frame bare
+# wall. Searched outside Blender on room__a.glb's points: the room's highest point now stands at 0.87 of the frame's height
+# at worst (0.74 before) for 390 x 844 and aspect 0.56 at R1 and R2, the screen 0.355 of the frame's width (0.345), the DM's
+# head wholly in frame (0.79 of it at R1 before))
 BEAT5 = dict(chrome=(16.85, 17.25), dim=(17.25, 17.7), card=(17.3, 17.85), peek=(17.62, 17.98), peek_rise=(17.62, 17.80), peek_look=(17.80, 17.98))
 SWEEP_SOFT = 0.06                                        # metres either side of the paint's edge over which pencil turns to colour
 LAMP_W = 14.0                                            # the lamp's point light, Blender watts
@@ -839,7 +843,7 @@ def room_kit():
     """out/kit/room__a.glb: the table, the laptop (its screen a separate quad named laptop_screen, its own plain material
     for the page to map the island's picture onto), the lamp (its bulb named lamp_bulb), the pencil, the sheets, the
     bowl and the five busts (each a node with a head node turning about HEAD_PIVOT), the island's facet colours in
-    vertex colour. Not the walls, the dice (the page places two d20__b, room.json) or the lights."""
+    vertex colour. Not the walls, the dice (the page places two d20__c, room.json) or the lights."""
     import kit
     import world_assets as wa
     image = bpy.data.images.get("screen_island.png") or bpy.data.images.load(os.path.join(out_dirs()[1], "screen_island.png"))
@@ -931,7 +935,7 @@ def room_json():
         out = dict(
             per_u=100, span=[13.0, 18.0], frame="room metres, Blender axes: x right as the DM sits, y away from him across the table, z up; the floor under "
                                               "the table's middle at the origin. Degrees, linear RGB.",
-            files=dict(room="room__a.glb", die="d20__b.glb", sprite=["peek_head.png", "peek_head@2x.png"]),
+            files=dict(room="room__a.glb", die="d20__c.glb", sprite=["peek_head.png", "peek_head@2x.png"]),
             screen=dict(node="laptop_screen", centre=[round(v, 4) for v in C], normal=[round(v, 5) for v in nrm.normalized()], size=list(LAPTOP["screen"]),
                         corners=[[round(v, 4) for v in p] for p in screen_corners(C, nrm)], corner_order="bottom left, bottom right, top right, top left (as the DM sees it)",
                         picture="the island from table.json's camera at u 13 (the laptop framing), 16:10, mapped corner to corner"),
@@ -956,7 +960,9 @@ def room_json():
                      note="0 is no blur; the f-number, with the lens of a 32 degree vertical view on a 24 mm frame (41.85 mm)"),
             busts=dict(head_pivot=list(HEAD_PIVOT), nodes={n: dict(root=n, head=n + "_headpivot") for n in PEOPLE}, tracks=busts,
                        note="yaw turns the head about its pivot's z (+ to its own left), pitch about x (+ down), lean tips the whole bust about its base's x (+ forward)"),
-            dice=[dict(file="d20__b.glb", at=[x, y, TOP], yaw=20.0 + 50 * i, scale=round(k_die, 4)) for i, ((x, y), _) in enumerate(DICE)],
+            dice=[dict(file="d20__c.glb", at=[x, y, TOP], yaw=20.0 + 50 * i, scale=round(k_die, 4),   # (cleanup pass) the story's die, not the old b
+                       note="d20__c's root is the middle of its bottom face (the 20's): at the table top it rests on that face, the 1 up")
+                  for i, ((x, y), _) in enumerate(DICE)],
             captions=[dict(text=t, show=[a, b]) for t, a, b in CAPTIONS],
             beat5=dict(chrome=list(BEAT5["chrome"]), dim=list(BEAT5["dim"]), card=list(BEAT5["card"]), peek=list(BEAT5["peek"]),
                        peek_rise=list(BEAT5["peek_rise"]), peek_look=list(BEAT5["peek_look"]),
