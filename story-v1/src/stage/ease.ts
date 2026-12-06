@@ -17,15 +17,6 @@ export function settle(t: number): number {
     ? (Math.pow(2 * t, 2) * ((c2 + 1) * 2 * t - c2)) / 2
     : (Math.pow(2 * t - 2, 2) * ((c2 + 1) * (t * 2 - 2) + c2) + 2) / 2;
 }
-/** a 0→1→0 bump across [a, b], smooth at both ends */
-export const bump = (u: number, a: number, b: number) => Math.sin(Math.PI * seg(u, a, b)) ** 2;
 /** on across [a,a+f], off across [b-f,b] */
 export const window01 = (u: number, a: number, b: number, f = 0.12) =>
   smooth(seg(u, a, a + f)) * (1 - smooth(seg(u, b - f, b)));
-
-export function lerpAngle(a: number, b: number, t: number): number {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return a + d * t;
-}

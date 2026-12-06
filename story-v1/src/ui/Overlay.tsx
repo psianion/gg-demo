@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { frameHooks, live, nav, sceneOut, table } from '../stage/bus';
+import { frameHooks, live, nav, room, sceneOut, table } from '../stage/bus';
 import { NAMES } from '../island/table';
 import { themeTo } from '../site/theme';
 import { clock } from '../stage/clock';
 import { lerp, seg, settle, smooth, window01 } from '../stage/ease';
-import { actions, click, shownAs, storyVisit, type Chip } from '../stage/state';
+import { click, shownAs, storyVisit, type Chip } from '../stage/state';
 import { Glyph } from './Glyph';
 import WaitlistCard from './WaitlistCard';
 import './overlay.css';
@@ -17,13 +17,14 @@ interface Cap { a: number; b: number; text: string; small?: boolean; cue?: numbe
 const CAPTIONS: Cap[] = [
   { a: 0.9, b: 2.05, text: 'Every world needs a stagehand.' }, // whole by 1.2, as the goblin hauls
   { a: 2.3, b: 4.0, text: 'You decide. He does.' },
-  { a: 8.3, b: 10.1, text: 'Your players sit down. The table’s already set.' },
-  // Beat 3's cues: the crit as the die comes up 20, then his line once the hit has landed
-  { a: 12.24, b: 12.6, text: 'Critical hit!', cue: 0 },
-  { a: 12.6, b: 12.98, text: 'You’re welcome.', small: true, cue: 1 },
+  // Beat 3's cues: the party's arrival, and his line once the hit has landed (the crit, the file's second, is the turn
+  // pill's)
+  { a: 8.4, b: 10.1, text: 'Your players sit down. The table’s already set.', cue: 0 },
+  { a: 12.6, b: 12.98, text: 'You’re welcome.', small: true, cue: 2 },
   { a: 13.5, b: 15.05, text: 'Runs on the DM’s machine. Nothing for players to install.' },
   { a: 15.1, b: 16.15, text: 'They never see me. That’s the job.' },
 ];
+const ROOM_U = 13; // captions from here are over the room (island/room.ts)
 
 const CHIPS: { id: Chip; label: string; seg: [number, number] }[] = [
   { id: 'light', label: 'Light', seg: [2, 4] },
@@ -126,6 +127,15 @@ export default function Overlay() {
         const draw = smooth(seg(u, a, a + 0.3));
         caps[i].style.opacity = String(o);
         caps[i].style.visibility = o > 0.001 ? 'visible' : 'hidden';
+        // over the room the caption turns pale on a dark glow as the paint crosses the wall behind it: the paint's
+        // share along its line, from one end to the other
+        if (c.a >= ROOM_U && o > 0.001 && room.painted) {
+          const box = el.getBoundingClientRect(), r = caps[i].getBoundingClientRect();
+          const y = 1 - ((r.top + r.height / 2 - box.top) / box.height) * 2;
+          let k = 0;
+          for (let j = 0; j < 9; j++) k += room.painted(((r.left + (r.width * j) / 8 - box.left) / box.width) * 2 - 1, y) / 9;
+          caps[i].style.setProperty('--dark', k.toFixed(3));
+        }
         caps[i].style.clipPath = `inset(-20% ${(1 - draw) * 100}% -20% 0)`;
         caps[i].style.transform = `translate(-50%, ${lerp(8, 0, smooth(seg(u, a, a + 0.25)))}px)`;
       });
@@ -181,7 +191,7 @@ export default function Overlay() {
   return (
     <div id="overlay" ref={root}>
       {CAPTIONS.map((c) => (
-        <p key={c.text} className={`caption${c.small ? ' small' : ''}`}>
+        <p key={c.text} className={`caption${c.small ? ' small' : ''}${c.a >= ROOM_U ? ' room' : ''}`}>
           {c.text}
         </p>
       ))}
@@ -193,10 +203,6 @@ export default function Overlay() {
             type="button"
             className={`chip${used[c.id] ? ' used' : ''}`}
             onClick={() => press(c.id)}
-            onPointerEnter={() => (actions.hover = c.id)}
-            onPointerLeave={() => (actions.hover = null)}
-            onFocus={() => (actions.hover = c.id)}
-            onBlur={() => (actions.hover = null)}
           >
             <span className="chip-ring">
               <Glyph name={c.id === 'weather' ? `weather-${wx}` : c.id} />

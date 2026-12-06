@@ -1,5 +1,3 @@
-import { clamp } from './ease';
-
 // THE ONE CLOCK. ScrollTrigger writes `target` (raw pinned-track progress in units);
 // a single critically damped spring turns it into `u`, which drives the whole stage.
 // Exact integration (no overshoot, frame-rate independent), so position AND velocity
@@ -39,9 +37,6 @@ export const clock = {
 };
 
 const params = new URLSearchParams(window.location.search);
-/** dev-only: ?u=<n> parks the page at that u on load */
-export const HOLD_U: number | null =
-  import.meta.env.DEV && params.has('u') ? clamp(parseFloat(params.get('u') || '0') || 0, 0, U_MAX + 1.5) : null;
 /** dev-only: ?hud=1 readout */
 export const SHOW_HUD = import.meta.env.DEV && params.get('hud') === '1';
 

@@ -2436,7 +2436,7 @@
        "name": "idle",
        "first": 0,
        "last": 48,
-       "seconds": 2,
+       "seconds": 2.0,
        "loop": true,
        "use": "The loose stance, breathing, the head moving a little."
       },
@@ -2511,7 +2511,7 @@
        "name": "idle",
        "first": 0,
        "last": 48,
-       "seconds": 2,
+       "seconds": 2.0,
        "loop": true,
        "use": "The loose stance, breathing, the head moving a little."
       },
@@ -2559,7 +2559,7 @@
        "name": "strike",
        "first": 0,
        "last": 24,
-       "seconds": 1,
+       "seconds": 1.0,
        "loop": false,
        "use": "The fighter's blow: the axe up and back, the lunge, both hands bringing the blade down onto the skull (impact at frame 11), held."
       }
@@ -2602,7 +2602,7 @@
        "name": "idle",
        "first": 0,
        "last": 48,
-       "seconds": 2,
+       "seconds": 2.0,
        "loop": true,
        "use": "The loose stance, breathing, the head moving a little."
       },
@@ -2677,7 +2677,7 @@
        "name": "idle",
        "first": 0,
        "last": 48,
-       "seconds": 2,
+       "seconds": 2.0,
        "loop": true,
        "use": "The loose stance, breathing, the head moving a little."
       },

@@ -2,8 +2,8 @@ import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router';
 import HeroWordmark from '../hero/HeroWordmark';
 
-// The waitlist card: floats over the stage at the end of the story (Overlay), is a page
-// section of its own on a return visit (After), and fills the site's "Get early access" dialog.
+// The waitlist card: floats over the stage at the end of the story (Overlay) and fills the site's
+// "Get early access" dialog.
 // Same markup, same styles. Its links go to the three products on the homepage. `peek` marks the story's own copy,
 // over whose top edge the goblin looks (Overlay.tsx).
 

@@ -194,7 +194,7 @@ export default function Story({
     <>
       <div className="story-track" ref={track} aria-hidden="true" />
       <div className="story-stage" ref={layer}>
-        <HeroDom storyOn />
+        <HeroDom />
         <Overlay />
         <div className="story-top" ref={top}>
           <button type="button" className="btn btn-sm quiet" onClick={onBack}>

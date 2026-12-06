@@ -24,7 +24,7 @@ export default function Hud() {
           `night  ${sceneOut.night.toFixed(2)}${state.light.clicked ? ' (clicked)' : ''}  freeze ${sceneOut.freeze.toFixed(2)}`,
           `wx     ${state.weather.clicked ? `${state.weather.kind} (clicked)` : 'sequence'}`,
           `enc    ${state.encounters.clicked ? `set ${state.encounters.set} (clicked)` : 'sequence'}`,
-          `action ${actions.cur ? `${actions.cur.kind} ${actions.cur.tau.toFixed(2)}` : '-'} q${actions.queue.length}`,
+          `action ${actions.running ?? '-'} q${actions.queue.length}`,
         ];
         if (ref.current) ref.current.textContent = lines.join('\n');
         acc = 0;
