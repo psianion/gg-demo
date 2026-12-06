@@ -21,10 +21,15 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** Flat-coloured shards, each facet shaded by which way it faces, so a tumbling shard glints. Fogged like the island. */
+/** Flat-coloured shards, each facet shaded by which way it faces, so a tumbling shard glints. Fogged like the island.
+ *  In Beat 3's freeze they are drawn in its pencil (table.ts shares its uniforms into the `uPencil` three): paper where
+ *  a facet faces the light, lead where it turns away. */
 function shardMaterial(shade: number, smoke: boolean) {
   return new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uShade: { value: shade } }]),
+    uniforms: THREE.UniformsUtils.merge([
+      THREE.UniformsLib.fog,
+      { uShade: { value: shade }, uPencil: { value: 0 }, uPaper: { value: new THREE.Color() }, uLead: { value: new THREE.Color() } },
+    ]),
     vertexShader: /* glsl */ `
       attribute vec4 tint;
       varying vec4 vTint;
@@ -40,6 +45,7 @@ function shardMaterial(shade: number, smoke: boolean) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uShade;
+      uniform float uPencil; uniform vec3 uPaper; uniform vec3 uLead;
       varying vec4 vTint;
       varying vec3 vView;
       #include <fog_pars_fragment>
@@ -49,6 +55,7 @@ function shardMaterial(shade: number, smoke: boolean) {
         gl_FragColor = vec4(vTint.rgb * mix(1.0, 0.6 + 0.55 * facet, uShade), vTint.a);
         #include <colorspace_fragment>
         #include <fog_fragment>
+        gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uPaper, uLead, (1.0 - step(0.3, facet)) * 0.6), uPencil);
       }
     `,
     fog: true,

@@ -1,14 +1,13 @@
 import { useEffect, useRef } from 'react';
-import { frameHooks, story } from '../stage/bus';
+import { frameHooks } from '../stage/bus';
 import { seg, smooth } from '../stage/ease';
 import './hero.css';
 
 // The hero's page furniture (from story/'s Hero.tsx, minus the film): the drafting
-// sheet and the scroll hint. heroLife writes the entrance onto these ids; scroll then
-// fades the hint. The wordmark block (wordmark, tagline, subline, and its shrink to the
+// sheet and the scroll hint (Story shows the hint); scroll then fades it. The wordmark block (wordmark, tagline, subline, and its shrink to the
 // top-left corner on scroll) is out for now.
 
-export default function HeroDom({ storyOn }: { storyOn: boolean }) {
+export default function HeroDom() {
   const hint = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
@@ -45,23 +44,13 @@ export default function HeroDom({ storyOn }: { storyOn: boolean }) {
           <div id="hero-gridghost" />
         </div>
       </div>
-      {/* a return visit gets "See for yourself" where the scroll hint sits; the entrance
-          fades #hero-hint in either way */}
       <div ref={hint} className="hint-wrap">
-        <div id="hero-hint" aria-hidden={storyOn}>
-          {storyOn ? (
-            <>
-              <span>scroll</span>
-              <svg viewBox="0 0 12 26">
-                <path d="M6 1 C7 8 5 14 6 21" />
-                <path d="M2.5 17.5 L6 21.5 L9.5 17.5" />
-              </svg>
-            </>
-          ) : (
-            <button type="button" id="hero-see" onClick={() => story.start()}>
-              See for yourself
-            </button>
-          )}
+        <div id="hero-hint" aria-hidden="true">
+          <span>scroll</span>
+          <svg viewBox="0 0 12 26">
+            <path d="M6 1 C7 8 5 14 6 21" />
+            <path d="M2.5 17.5 L6 21.5 L9.5 17.5" />
+          </svg>
         </div>
       </div>
       <p id="hero-note" aria-hidden="true">

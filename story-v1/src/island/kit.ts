@@ -139,7 +139,9 @@ export async function build(mixers: THREE.AnimationMixer[], plan?: Plan, apart?:
   await Promise.all(
     layout.instances.map(async (inst) => {
       const slot = manifest.slots[inst.slot];
-      if (!slot) return;
+      // what lies on the table beside the island is shown only by the match view (IslandProof.tsx, &proof=1): the
+      // page does not fetch it
+      if (!slot || (inst.slot === 'd20' && !PROOF)) return;
       const variant = slot.variants[inst.variant ?? slot.default];
       const gltf = await file(variant.glb);
       const node = clone(gltf.scene);

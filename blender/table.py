@@ -946,8 +946,9 @@ def party_clips():
         acts = [party_bake(rig, body, who, clip, hold) for clip in mine]
         made += acts
         party_pose(rig, stance(who))
-        s0 = top.scale.x
+        s0, x0 = top.scale.x, top.location.copy()
         top.scale = (s0 * FULL,) * 3
+        top.location = (0, 0, 0)                         # (cleanup pass) at the origin, not at its place in the line-up
         bpy.context.view_layer.update()
         mpu = s0 * FULL
         bpy.ops.object.select_all(action="DESELECT")
@@ -959,11 +960,13 @@ def party_clips():
         want = dict(filepath=glb, export_format="GLB", use_selection=True, export_apply=True, export_animations=True, export_animation_mode="NLA_TRACKS",
                     export_force_sampling=True, export_frame_range=False, export_skins=True, export_yup=True, export_vertex_color="MATERIAL",
                     export_cameras=False, export_lights=False, export_texcoords=False,
-                    export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=False)     # bones that never move carry no channel
+                    export_optimize_animation_size=True, export_optimize_animation_keep_anim_armature=True)   # (cleanup pass) every clip keys every
+                                                         # bone, a still one with its one value kept (it used to be dropped, leaving the bone at the T-pose)
         known = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
         bpy.ops.export_scene.gltf(**{k: v for k, v in want.items() if k in known})
         bpy.ops.object.select_all(action="DESELECT")
-        top.scale = (s0,) * 3
+        top.scale, top.location = (s0,) * 3, x0
+        rest_as(glb, "idle")                             # (cleanup pass) its joints' resting pose is the stance it stands idle in
         tris = sum(len(p.vertices) - 2 for o in objs if o.type == "MESH" for p in o.data.polygons)
         tall_m = tall(top) * FULL
         entries[who] = dict(glb=f"party__{who}.glb", collection="party_" + who, size=FULL, height=round(tall_m, 3), origin="between the feet, on the ground",
@@ -983,6 +986,39 @@ def party_clips():
             bpy.data.libraries.remove(lb)
     bpy.data.libraries.write(lib(), set(cols) | set(made), fake_user=True)
     print("WROTE", lib(), os.path.getsize(lib()), "bytes, clips", [a.name for a in made])
+
+
+def rest_as(path, clip):
+    """(cleanup pass) A .glb's joints given, as their own resting values, the first frame of one of its clips: what the
+    page's mixer falls back to wherever its clips' weights add up to less than one is then that pose, not the T-pose the
+    skin was bound in (the skin itself is untouched). Rewrites the file's JSON chunk only."""
+    import json
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    j = json.loads(data[20:20 + jlen])
+    tail = data[20 + jlen:]                              # the BIN chunk, header and all
+    blen = struct.unpack_from("<I", tail, 0)[0]
+    binb = tail[8:8 + blen]
+    anim = next(a for a in j["animations"] if a["name"] == clip)
+    joints = set(j["skins"][0]["joints"])
+    done = 0
+    for ch in anim["channels"]:
+        node, prop = ch["target"].get("node"), ch["target"]["path"]
+        if node not in joints or prop not in ("translation", "rotation", "scale"):
+            continue
+        a = j["accessors"][anim["samplers"][ch["sampler"]]["output"]]
+        bv = j["bufferViews"][a["bufferView"]]
+        n = {"VEC3": 3, "VEC4": 4}[a["type"]]
+        v = struct.unpack_from(f"<{n}f", binb, bv.get("byteOffset", 0) + a.get("byteOffset", 0))
+        j["nodes"][node][prop] = [round(x, 7) for x in v]
+        done += 1
+    js = json.dumps(j, separators=(",", ":")).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, 20 + len(js) + len(tail)) + struct.pack("<II", len(js), 0x4E4F534A) + js + tail)
+    print("REST", os.path.basename(path), "joints set from", clip, "frame 0:", done, "channels")
 
 
 def party_actions():
@@ -1696,13 +1732,25 @@ KNOCK = 18.0                                             # degrees the struck sk
 TUCK = dict(out=-0.10, up=-0.18)                         # tipped: his hips this far out of the neck (in, below 0), head and arms out at the mouth
 LOOK_AT = (3.25, -2.85)                                  # the look at the die and at us: beside the die's right, far enough that his shrug clears it
 WALK_CTRL = (3.30, -3.60)                                # his walk from the sack's neck to LOOK_AT bows right through here, round the die's front
-APPROACH_CTRL = (3.36, -2.66)                            # and his few steps back to the shove, through here
-SHOVE_REACH = 1.48                                       # metres from the die's middle to his root as the shove starts: the clip's heave lunges ~0.9 m
+APPROACH_CTRL = (3.36, -2.66)                            # (Run 3's approach, kept for its stills)
+# Cleanup pass (2026-12-06): he shoves from the die's right flank, a little toward the camera, so the story camera sees
+# him beside it, not behind it: his root SHOVE_REACH from the die's middle on the bearing SHOVE_BEARING (degrees, 0 = +X),
+# facing it, stepping SHOVE_STEP in with the heave so his palms meet its face at the shove's contact frame (staged
+# outside Blender on clean_dump's numbers, then checked on the baked clip as the page poses it: palms within a few
+# millimetres of its face at the contact frame, his head 12 cm clear, nothing of him behind it).
+SHOVE_REACH = 1.212
+SHOVE_BEARING = -15.0
+SHOVE_STEP = 0.10
+TURN_TO_DIE = (12.085, 12.195)                           # u over which he turns from us to the die (75 degrees: through the shrug, his steps and the
+TURN_FAST = 12.0                                         # shove's set), at up to this many degrees a sample (7.5 elsewhere)
 # Run 3, the real die, routed outside Blender (die_dump, then a search over runs of tips, turns and spots on its numbers):
 # the die lands in the open ground right of the path, 0.9 m up from the sack's neck, and he shoves it from its right; six
 # tips carry it left between the fighter and the sack (empty while he is out) to rest left of the old spot, the 20 up.
 DIE_SPOT = (2.075, -3.0)                                 # the throw's rest (DIE stays the old spot: the land's trees and clear zones keep to it)
-ROLL = dict(seq=(1, 1, 0, 2, 0, 0), turn=33.0)          # each tip's edge of the face on the turf (die_plan's numbering); the rest's turn, degrees
+ROLL = dict(seq=(1, 1, 0, 2, 0, 0), turn=33.0)          # each tip's edge of the face on the turf (die_plan's numbering); the roll's start turn, degrees
+REST_TURN = 25.2                                         # the throw's rest turn (cleanup pass): its 1 upright on the story camera's frame. No run of
+TWIST = 0.35                                             # tips from it brings the 20 within 4 degrees too, so the die turns from REST_TURN to the
+                                                         # roll's turn about its own vertical while the shove rocks it (this share of the first tip)
 THROW_HITS = ((0.45, 0.92), (0.70, 0.97), (0.87, 0.99))  # (seconds, share of the way): the first touch past the sack, two short bounces
 ROLL_CLEAR = (                                           # the island's pieces under the roll, the bounces and his steps round the die (they shrink away
     ("bush", 2.6, -3.9), ("bush", 3.3, -2.3), ("flowers", 2.363, -2.966), ("flowers", 2.467, -3.12), ("flowers", 2.654, -2.637),   # with the
@@ -2826,13 +2874,15 @@ def die_plan():
         return math.degrees(math.atan2((b[0] - a[0]) * SIZE_ASPECT, b[1] - a[1]))
     i1 = next(i for i, f in enumerate(faces) if f[3] == 1)
     i20 = next(i for i, f in enumerate(faces) if f[3] == 20)
+    roll0 = rest                                         # the roll starts from the roll's turn; the throw rests at REST_TURN and the
+    rest = Matrix.Translation(C0) @ Matrix.Rotation(math.radians(REST_TURN), 4, "Z") @ Matrix.Translation(-C0) @ base_root   # shove turns it
     up1 = rest.to_3x3() @ faces[i1][4]
     up20 = M.to_3x3() @ faces[i20][4]
     err = lambda u: math.degrees(abs((ang_of(Vector((u.x, u.y, 0))) - ang_of(fwd) + math.pi) % math.tau - math.pi))   # noqa: E731
     lift0 = contact_lift(rest, body)
-    p = dict(rest=Matrix.Translation((0, 0, lift0)) @ rest, rest0=rest, lift0=lift0, centre=C0 + Vector((0, 0, lift0)), k=k, inner=inner, tips=tips, end=M,
-             end_centre=C, top_rest=21 - faces[bottom(rest.to_3x3())][3], top_end=21 - end_top,
-             err1=err(up1), err20=err(up20), screen1=screen_err(rest, i1), screen20=screen_err(M, i20), faces=faces, body=body,
+    p = dict(rest=Matrix.Translation((0, 0, lift0)) @ rest, rest0=rest, roll0=roll0, lift0=lift0, centre=C0 + Vector((0, 0, lift0)), k=k, inner=inner, tips=tips, end=M,
+             end_centre=C, top_rest=21 - faces[bottom(rest.to_3x3())][3], top_end=21 - end_top, C0=C0,
+             err1=err(up1), err20=err(up20), screen1=screen_err(rest, i1), screen1_roll=screen_err(roll0, i1), screen20=screen_err(M, i20), faces=faces, body=body,
              clear_pieces=[(x, y) for _, x, y in ROLL_CLEAR])
     _R1["die"] = p
     print("DIE plan:", len(tips), "tips, from", [round(v, 3) for v in C0.xy], "to", [round(v, 3) for v in C.xy], "; top after the throw", p["top_rest"],
@@ -2872,13 +2922,15 @@ def die_at(u):
     tips = p["tips"]
     n = len(tips)
     bounds = roll_bounds(n)
-    M = p["rest0"].copy()
+    M = p["roll0"].copy()
     for i, t in enumerate(tips):                         # bounded: the tips
         a, b = bounds[i], bounds[i + 1]
         if u <= a:
             break
         x = min(max((u - a) / (b - a), 0.0), 1.0)
-        if i == 0:                                       # rocks up a quarter and settles back, then goes over
+        if i == 0:                                       # rocks up a quarter and settles back, then goes over; while it rocks the
+            tw = math.radians(REST_TURN - ROLL["turn"]) * (1 - smoother(x / TWIST))     # shove turns it from the rest's turn to the roll's
+            M = Matrix.Translation(p["C0"]) @ Matrix.Rotation(tw, 4, "Z") @ Matrix.Translation(-p["C0"]) @ M
             f = 0.25 * math.sin(math.pi * x / 0.35) if x < 0.35 else smoother((x - 0.35) / 0.65)
         elif i == n - 1:                                 # carried on by the last fall, slowing to the balance point, then over (Run 3:
             f = 0.5 * (1 - (1 - x / 0.8) ** 2) if x < 0.8 else 0.5 + 0.5 * ((x - 0.8) / 0.2) ** 2   # off the sack before it fills)
@@ -2913,42 +2965,43 @@ def goblin_late(u, f):
     dive_at, dive_yaw = Vector((*tb["dive_at"], 0)), tb["dive_yaw"]
     p = die_plan()
     die_c = p["centre"]
-    first = p["tips"][0]["pivot"]
-    away = Vector((die_c.x - first.x, die_c.y - first.y, 0)).normalized()     # from the first tip's edge back through the middle
-    shove_at = Vector((die_c.x, die_c.y, 0)) + away * SHOVE_REACH
+    side = Vector((math.cos(math.radians(SHOVE_BEARING)), math.sin(math.radians(SHOVE_BEARING)), 0))   # from the die's middle out to him
+    shove_at = Vector((die_c.x, die_c.y, 0)) + side * SHOVE_REACH
+    planted = shove_at - side * SHOVE_STEP               # where the heave's step leaves him, his palms on its face
     look_at = Vector((*LOOK_AT, 0))
-    walk_c, appr_c = Vector((*WALK_CTRL, 0)), Vector((*APPROACH_CTRL, 0))
+    walk_c = Vector((*WALK_CTRL, 0))
     eye = cam_eye(story_pose(11.6))
     dur = {n: gan.CLIPS[n][1] / FPS for n in gan.CLIPS}
+    # (cleanup pass) each scurry eased in and out along its own length, his legs stepped by the metres gone
+    paths = dict(walk=[bez(dive_at, walk_c, look_at, j / 40)[0] for j in range(41)], approach=[look_at, shove_at], back=[planted, dive_at])
+    trot = {n: (lambda uu, n=n: glide(uu, *KU[n], paths[n])[2] / gan.SCURRY_SPEED) for n in paths}
     rows = [(*KU["climb"], "climb_out", 0.0, dur["climb_out"], False),
-            (KU["walk"][0], KU["walk"][1], "scurry", 0.0, bez_len(dive_at, walk_c, look_at) / gan.SCURRY_SPEED, False),
+            (*KU["walk"], "scurry", trot["walk"], None, False),
             (*KU["look_die"], "look_die", 0.0, dur["look_die"], False),
             (*KU["look_us"], "look_us", 0.0, dur["look_us"], False),
             (*KU["shrug"], "shrug", 0.0, dur["shrug"], False),
-            (KU["approach"][0], KU["approach"][1], "scurry", bez_len(look_at, appr_c, shove_at) / gan.SCURRY_SPEED, 0.0, False),   # played backward: he backs off
+            (*KU["approach"], "scurry", trot["approach"], None, False),
             (*KU["shove"], "shove", 0.0, dur["shove"], False),
-            (KU["back"][0], KU["back"][1], "scurry", 0.0, (dive_at - shove_at).length / gan.SCURRY_SPEED, False),
+            (*KU["back"], "scurry", trot["back"], None, False),
             (*KU["duck"], "dive_in", 0.0, dur["dive_in"], True)]
     clips = seg_clips(u, rows, ("dive_in", dur["dive_in"]) if u < KU["climb"][0] else ("idle_alive", 0.0))
+    y0, y1 = yaw_to(look_at, eye), yaw_to(shove_at, die_c)
+    face = y0 + ((y1 - y0 + 180) % 360 - 180) * smoothk(segk(u, *TURN_TO_DIE))     # from us round to the die: through the shrug, the steps, the set
     if u < KU["walk"][0]:
         at, yaw = dive_at, dive_yaw
     elif u < KU["look_die"][0]:
-        k = segk(u, *KU["walk"])
-        at, tan = bez(dive_at, walk_c, look_at, k)       # an arc bowed toward the camera, round the cleared bush
+        at, tan, _s, _L = glide(u, *KU["walk"], paths["walk"])     # an arc bowed toward the camera, round the cleared bush
         yaw = yaw_to((0, 0), tan.xy)
     elif u < KU["approach"][0]:
-        at, yaw = look_at, yaw_to(look_at, eye)          # square to us from the look at the die on (his head turns to the die)
+        at, yaw = look_at, face                          # square to us from the look at the die on (his head turns to the die)
     elif u < KU["shove"][0]:
-        k = segk(u, *KU["approach"])
-        at, _tan = bez(look_at, appr_c, shove_at, k)     # he backs off a few steps for a run at it, turning from us to the die
-        y0, y1 = yaw_to(look_at, eye), yaw_to(shove_at, die_c)
-        yaw = y0 + ((y1 - y0 + 180) % 360 - 180) * smoothk(k)
+        at, _tan, _s, _L = glide(u, *KU["approach"], paths["approach"])   # a few steps toward us, round to the die's flank
+        yaw = face
     elif u < KU["back"][0]:
-        at, yaw = shove_at - away * 0.10 * smoothk(segk(u, KU["shove"][0], KU["shove"][0] + 0.05)), yaw_to(shove_at, die_c)   # his step in with the heave
+        at, yaw = shove_at - side * SHOVE_STEP * smoothk(segk(u, KU["shove"][0], KU["shove"][0] + 0.04)), face   # his step in with the heave
     elif u < KU["duck"][0]:
-        start = shove_at - away * 0.10
-        k = segk(u, *KU["back"])
-        at, yaw = start.lerp(dive_at, k), yaw_to(start, dive_at)
+        at, _tan, _s, _L = glide(u, *KU["back"], paths["back"])
+        yaw = yaw_to(planted, dive_at)
     else:
         at, yaw = dive_at, dive_yaw
     turn_in = smoothk(segk(u, KU["back"][1] - 0.01, KU["duck"][0] + 0.005))
@@ -2959,6 +3012,37 @@ def goblin_late(u, f):
     in_k = smoothk(segk(u, KU["duck"][0] + 13 / 54 * (KU["duck"][1] - KU["duck"][0]), KU["duck"][0] + 22 / 54 * (KU["duck"][1] - KU["duck"][0])))
     full = 1.0 - out_k + in_k if u >= KU["climb"][0] else 1.0
     return dict(x=at.x, y=at.y, z=ground(at.x, at.y), yaw=yaw, shown=shown, clips=clips, full=min(max(full, 0.0), 1.0))
+
+
+_EASE = {}
+
+
+def eased(x, n):
+    """0 to 1 eased in and out over a span of n samples, its speed running 1 - a cos(2 pi x), with a as large as keeps
+    every sample's step within 1.45 times its neighbour's (the first and last steps are the slowest, not zero)."""
+    if n not in _EASE:
+        lo, hi = 0.0, 0.95
+        for _ in range(30):                              # bounded: bisection
+            mid = (lo + hi) / 2
+            e = [i / n - mid * math.sin(math.tau * i / n) / math.tau for i in range(n + 1)]
+            steps = [b - a for a, b in zip(e, e[1:])]
+            ok = all(max(s1, s2) / min(s1, s2) <= 1.45 for s1, s2 in zip(steps, steps[1:]))
+            lo, hi = (mid, hi) if ok else (lo, mid)
+        _EASE[n] = lo
+    x = min(max(x, 0.0), 1.0)
+    return x - _EASE[n] * math.sin(math.tau * x) / math.tau
+
+
+def glide(u, u0, u1, pts):
+    """Along a path of points at u, eased in and out by its length over u0 to u1: (point, heading, metres gone, length)."""
+    lens = [0.0]
+    for a, b in zip(pts, pts[1:]):
+        lens.append(lens[-1] + (b - a).length)
+    L = lens[-1]
+    s = L * eased(segk(u, u0, u1), max(1, round((u1 - u0) * 100)))
+    i = len(pts) - 2 if s >= L else max(j for j in range(len(pts) - 1) if lens[j] <= s)
+    k = min(max((s - lens[i]) / max(lens[i + 1] - lens[i], 1e-9), 0.0), 1.0)
+    return pts[i].lerp(pts[i + 1], k), pts[i + 1] - pts[i], s, L
 
 
 def bez(a, c, b, k):
@@ -3017,14 +3101,38 @@ def throw_track():
             pos, q = centre.copy(), rest_q
         m = Matrix.Translation(pos) @ q.to_matrix().to_4x4() @ Matrix.Scale(k, 4) @ Matrix.Translation(-Vector((0, 0, p["inner"])))
         share = 0.1 + 0.9 * smoother(t / 0.35)
-        out.append((t, m, share))
-    return out
+        out.append([t, m, share])
+    # (cleanup pass) never below the turf: the page plays these frames straight between (the place lerped, the turn
+    # slerped), so each span is tried at quarter steps and its frames raised by what its bevelled body sinks there (the
+    # last frame stays the rest: only the one before it rises)
+    body = p["body"]
+
+    def between(m0, m1, s):
+        l0, q0, s0 = m0.decompose()
+        l1, q1, _ = m1.decompose()
+        return Matrix.LocRotScale(l0.lerp(l1, s), q0.slerp(q1, s), s0)
+    for _ in range(4):                                   # bounded: four passes
+        raised = 0.0
+        for i in range(len(out) - 1):
+            for s in (0.0, 0.25, 0.5, 0.75):
+                sink = contact_lift(between(out[i][1], out[i + 1][1], s), body)
+                if sink > 1e-5:
+                    last = i + 1 == len(out) - 1
+                    up = sink / (1 - s) + 1e-4 if last else sink + 1e-4
+                    out[i][1] = Matrix.Translation((0, 0, up)) @ out[i][1]
+                    if not last:
+                        out[i + 1][1] = Matrix.Translation((0, 0, up)) @ out[i + 1][1]
+                    raised = max(raised, up)
+        if raised == 0.0:
+            break
+    return [tuple(f) for f in out]
 
 
 # ---------------------------------------------------------------- the beat after u 10
 def seg_clips(u, rows, background=None):
     """rows: [(u0, u1, clip, t0, t1, hold)]: each clip plays t0 to t1 over its span, crossing in over CUT (held at t1
-    after it if `hold`); `background` (clip, t) takes what is left. {clip: (w, t)}, weights summing to 1."""
+    after it if `hold`); `background` (clip, t) takes what is left. {clip: (w, t)}, weights summing to 1. A t0 that is
+    a function gives the clip's time at u (within the span) itself."""
     out, left = {}, 1.0
     for u0, u1, clip, t0, t1, hold in reversed(rows):    # the later wins
         if u < u0 - CUT:
@@ -3035,7 +3143,7 @@ def seg_clips(u, rows, background=None):
         if not hold and u > u1:
             w *= 1 - smoothk((u - u1) / CUT)
         w *= left
-        t = t0 + (t1 - t0) * min(max((u - u0) / (u1 - u0), 0.0), 1.0)
+        t = t0(min(max(u, u0), u1)) if callable(t0) else t0 + (t1 - t0) * min(max((u - u0) / (u1 - u0), 0.0), 1.0)
         if w > 1e-4:
             out[clip] = (out.get(clip, (0.0, t))[0] + w, t)
         left -= w
@@ -3050,15 +3158,44 @@ def last_of(track):
     return track[-1] if isinstance(track, list) else track
 
 
+def grey_at(u):
+    """How far into the freeze's pencil the world is at u (0 to 1): in over grey_in, out over grey_out."""
+    return smoothk(segk(u, FREEZE_U[0], FREEZE_U[1])) * (1 - smoothk(segk(u, FREEZE_U[2], FREEZE_U[3])))
+
+
+_CALM = []
+SKEL_IDLE_SHIFT = 0.649      # seconds of idle the skeletons' clock gains between u 10 and the freeze, so each skeleton's idle stands at
+                             # the blow (u 12.6325) in the phase the strike was routed against (Run 3's strike_dump): the blade on the skull
+
+
+
+
+
+def calm(u):
+    """Units of u since u 10 that the world's clock has run at u: it slows to a stop as the grey comes in and starts
+    again as it goes (the idle clips of the party and the skeletons hold still in the freeze)."""
+    if not _CALM:
+        acc, step = 0.0, 0.0005
+        for i in range(round((END - LAST) / step) + 1):   # bounded: a table every 0.0005 of u
+            _CALM.append(acc)
+            v = LAST + i * step
+            acc += step * (1 - (grey_at(v) + grey_at(v + step)) / 2)
+    i = (u - LAST) / 0.0005
+    k = min(max(int(i), 0), len(_CALM) - 2)
+    return _CALM[k] + (_CALM[k + 1] - _CALM[k]) * min(max(i - k, 0.0), 1.0)
+
+
 def party_late(who, u, f):
-    """The party after u 10: idle (its clock running on), the fighter's three steps, all look up at the throw and drop
-    at the 1, back to idle as the colour returns; the fighter's lunge and blow; all cheer."""
+    """The party after u 10: idle (its clock running on, held in the freeze), the fighter's three steps, all look up at
+    the throw and drop at the 1 (held so to the colour's return), back to idle as the colour returns; the fighter's
+    lunge and blow (his turn to the skeleton in the lunge, after the colour is back); all cheer."""
     tr = f["scroll"]["party"][who]
     x, y, yaw0 = last_of(tr["x"]), last_of(tr["y"]), last_of(tr["yaw"])
-    idle_t = last_of(tr["clips"]["idle"]["t"]) + (u - LAST) * f["clock"]["party"]
+    at10 = round((LAST - FIRST) * 100)
+    idle_t = tr["clips"]["idle"]["t"][at10] + calm(u) * f["clock"]["party"]    # (cleanup pass: from u 10's value, not the last sample's)
     dur = {c: PARTY_CLIPS[c][0] / FPS for c in PARTY_CLIPS}
     rows = [(*KU["look_up"], "look_up", 0.0, dur["look_up"], True),
-            (KU["dismay"][0], FREEZE_U[2], "dismay", 0.0, dur["dismay"], False),
+            (KU["dismay"][0], FREEZE_U[2], "dismay", lambda uu: dur["dismay"] * segk(uu, *KU["dismay"]), None, False),   # played by 11.7, held
             (*KU["cheer"], "cheer", 0.0, dur["cheer"], False)]
     yaw = yaw0
     die_c = die_plan()["centre"]
@@ -3078,11 +3215,11 @@ def party_late(who, u, f):
         to_die = yaw_to((bx, by), die_c.xy)
         yaw = yaw + ((to_die - yaw + 180) % 360 - 180) * smoothk(segk(u, *KU["turn"]))
         to_skel = STRIKE_YAW
-        yaw = yaw + ((to_skel - yaw + 180) % 360 - 180) * smoothk(segk(u, FREEZE_U[2] - 0.02, KU["lunge"][0]))     # turned before the lunge
+        yaw = yaw + ((to_skel - yaw + 180) % 360 - 180) * smoothk(segk(u, *KU["lunge"]))     # (cleanup pass) turned in the lunge, not in the freeze
         del step_t
     clips = seg_clips(u, rows, ("idle", idle_t))
     p = Vector((x, y, 0))
-    return dict(x=x, y=y, z=turf_under(p, yaw) + soles()[who], yaw=yaw, shown=1.0, clips=clips)
+    return dict(x=x, y=y, z=turf_under(p, yaw) + soles()[who], yaw=yaw, shown=1.0, clips=clips, idle_t=idle_t)
 
 
 def monster_late(i, u, f):
@@ -3090,7 +3227,8 @@ def monster_late(i, u, f):
     backward), the other two rattle where they stand."""
     mo = f["scroll"]["monsters"][i]
     impact = KU["strike"][0] + 11 / 24 * (KU["strike"][1] - KU["strike"][0])
-    idle_t = last_of(mo["clips"]["idle"]["t"]) + (u - LAST) * f["clock"]["party"]
+    idle_t = mo["clips"]["idle"]["t"][round((LAST - FIRST) * 100)] + calm(u) * f["clock"]["party"] + \
+        SKEL_IDLE_SHIFT * smoothk(segk(u, LAST, FREEZE_U[0]))     # (cleanup pass) held in the freeze, eased to the blow's phase before it
     rl = skeleton_lp.SK_CLIPS["rattle"][1] / skeleton_lp.FPS
     since = (u - impact) * f["clock"]["party"]
     clips = {n: (0.0, 0.0) for n in skeleton_lp.SK_CLIPS}
@@ -3116,6 +3254,151 @@ def screen_track_pose():
 
 
 # ---------------------------------------------------------------- the land's file
+def sparse_normals(path):
+    """(cleanup pass) A .glb's morph targets' NORMAL deltas stored sparse, as their POSITION deltas already are (only
+    the points whose normal a shape changes), and the binary chunk packed again. Same data, a smaller file."""
+    import json
+    import struct
+    import numpy as np
+    with open(path, "rb") as fh:
+        data = fh.read()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    j = json.loads(data[20:20 + jlen])
+    tail = data[20 + jlen:]
+    blen = struct.unpack_from("<I", tail, 0)[0]
+    binb = bytearray(tail[8:8 + blen])
+    views, accs = j["bufferViews"], j["accessors"]
+    extra = []                                           # new views: (bytes)
+    for mesh in j["meshes"]:
+        for prim in mesh["primitives"]:
+            for t in prim.get("targets", []):
+                a = accs[t.get("NORMAL", -1)] if "NORMAL" in t else None
+                if a is None or "sparse" in a or "bufferView" not in a:
+                    continue
+                bv = views[a["bufferView"]]
+                off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+                d = np.frombuffer(bytes(binb[off:off + a["count"] * 12]), dtype="<f4").reshape(-1, 3)
+                rows = np.nonzero(np.abs(d).max(axis=1) > 1e-3)[0]      # a normal turned by less than 0.06 degrees is left as it is
+                big = a["count"] > 65535
+                ib = rows.astype("<u4" if big else "<u2").tobytes()
+                vb = d[rows].astype("<f4").tobytes()
+                extra.append(ib)
+                extra.append(vb)
+                a.pop("bufferView")
+                a.pop("byteOffset", None)
+                a["sparse"] = dict(count=int(len(rows)), indices=dict(bufferView=len(views) + len(extra) - 2, componentType=5125 if big else 5123),
+                                   values=dict(bufferView=len(views) + len(extra) - 1))
+    for b in extra:
+        views.append(dict(buffer=0, byteLength=len(b), _new=b))
+    used = set()
+    for a in accs:
+        if "bufferView" in a:
+            used.add(a["bufferView"])
+        if "sparse" in a:
+            used.update((a["sparse"]["indices"]["bufferView"], a["sparse"]["values"]["bufferView"]))
+    for im in j.get("images", []):
+        if "bufferView" in im:
+            used.add(im["bufferView"])
+    order = sorted(used)
+    remap, out = {}, bytearray()
+    new_views = []
+    for i in order:                                      # bounded: the file's views
+        v = views[i]
+        chunk = v.pop("_new") if "_new" in v else bytes(binb[v.get("byteOffset", 0):v.get("byteOffset", 0) + v["byteLength"]])
+        out += b"\0" * ((4 - len(out) % 4) % 4)
+        v = {k: x for k, x in v.items() if k != "byteStride" or x}
+        v["byteOffset"] = len(out)
+        out += chunk
+        remap[i] = len(new_views)
+        new_views.append(v)
+    out += b"\0" * ((4 - len(out) % 4) % 4)
+    for a in accs:
+        if "bufferView" in a:
+            a["bufferView"] = remap[a["bufferView"]]
+        if "sparse" in a:
+            a["sparse"]["indices"]["bufferView"] = remap[a["sparse"]["indices"]["bufferView"]]
+            a["sparse"]["values"]["bufferView"] = remap[a["sparse"]["values"]["bufferView"]]
+    for im in j.get("images", []):
+        if "bufferView" in im:
+            im["bufferView"] = remap[im["bufferView"]]
+    j["bufferViews"] = new_views
+    j["buffers"][0]["byteLength"] = len(out)
+    js = json.dumps(j, separators=(",", ":")).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    with open(path, "wb") as fh:
+        fh.write(struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(out)) + struct.pack("<II", len(js), 0x4E4F534A) + js +
+                 struct.pack("<II", len(out), 0x004E4942) + bytes(out))
+
+
+def island_ground(tab):
+    """(cleanup pass) The island's own ground as the kit has it, in island metres: its turf's points in the order it
+    made them (the centre, nine rings of SEG, the lip's three rows) and one colour a face; its crag's points (six rows of
+    22, then the point under it) and colours; its boulders and its hanging grass as pieces (each boulder, each blade),
+    each with its points, faces, colours and the bearing of its middle. Numpy reads, no walk over a dense mesh."""
+    import numpy as np
+    found = {}
+    for o in tab.scene.objects:
+        c = o.instance_collection
+        if o.instance_type != "COLLECTION" or c is None or not c.name.startswith("island"):
+            continue
+        for p in c.all_objects:
+            if p.type == "MESH" and p.name.split(".")[0] in ("turf", "crag", "boulder", "fringe"):
+                found.setdefault(p.name.split(".")[0], []).append((p, np.array(o.matrix_world @ p.matrix_world)))
+
+    def read(p, mw):
+        me = p.data
+        co = np.empty(len(me.vertices) * 3)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3) @ mw[:3, :3].T + mw[:3, 3]
+        starts = np.empty(len(me.polygons), dtype=np.int64)
+        totals = np.empty(len(me.polygons), dtype=np.int64)
+        me.polygons.foreach_get("loop_start", starts)
+        me.polygons.foreach_get("loop_total", totals)
+        lv = np.empty(len(me.loops), dtype=np.int64)
+        me.loops.foreach_get("vertex_index", lv)
+        cols = np.empty(len(me.loops) * 4, dtype=np.float32)
+        me.color_attributes["Col"].data.foreach_get("color", cols)
+        cols = cols.reshape(-1, 4)
+        faces = [lv[s:s + t].tolist() for s, t in zip(starts, totals)]
+        return co, faces, [tuple(float(x) for x in cols[s, :3]) for s in starts]
+    turf, tf, tc = read(*found["turf"][0])
+    crag, cf, cc = read(*found["crag"][0])
+    if len(turf) != 1 + 12 * SEG or len(tf) != SEG + 8 * 2 * SEG + 3 * SEG or len(crag) != 6 * 22 + 1 or len(cf) != 5 * 22 * 2 + 22:
+        raise RuntimeError(f"island_ground: the island's turf or crag is not as world_assets.island makes it ({len(turf)}, {len(tf)}, {len(crag)}, {len(cf)})")
+    pieces = []
+    for p, mw in found.get("boulder", []):
+        co, fs, cs = read(p, mw)
+        mid = co.mean(axis=0)
+        pieces.append(dict(verts=[tuple(v) for v in co.tolist()], faces=fs, cols=cs, bearing=math.atan2(mid[1], mid[0])))
+    for p, mw in found.get("fringe", []):                # its blades: the mesh's pieces that share no point
+        co, fs, cs = read(p, mw)
+        parent = list(range(len(co)))
+
+        def root(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for f_ in fs:
+            for a in f_[1:]:
+                ra, rb = root(f_[0]), root(a)
+                if ra != rb:
+                    parent[rb] = ra
+        groups = {}
+        for fi, f_ in enumerate(fs):
+            groups.setdefault(root(f_[0]), []).append(fi)
+        for fis in groups.values():
+            vids = sorted({v for fi in fis for v in fs[fi]})
+            local = {v: i for i, v in enumerate(vids)}
+            vv = co[vids]
+            mid = vv.mean(axis=0)
+            pieces.append(dict(verts=[tuple(v) for v in vv.tolist()], faces=[[local[v] for v in fs[fi]] for fi in fis], cols=[cs[fi] for fi in fis],
+                               bearing=math.atan2(mid[1], mid[0])))
+    print("ISLAND ground: turf", len(turf), "points,", len(tf), "faces; crag", len(crag), len(cf), "; pieces", len(pieces),
+          "(boulders", len(found.get("boulder", [])), ")")
+    return dict(turf=[tuple(v) for v in turf.tolist()], turf_cols=tc, crag=[tuple(v) for v in crag.tolist()], crag_cols=cc, pieces=pieces)
+
+
 def land_export(tab):
     """out/kit/land__grow.glb: the grown island's top (with its lip) and its rock side as one mesh of the island's own
     facet colours, at the outline's full scale (LAND_KEYS[-1]), with a morph target at each smaller scale in LAND_KEYS:
@@ -3139,9 +3422,27 @@ def land_export(tab):
     rjit = [[(1.0, 0.0, 0.0) if depth > -0.3 else (rng.uniform(0.84, 1.13), rng.uniform(-0.25, 0.25) * math.tau / m, rng.uniform(-0.16, 0.16)) for _ in bearings]
             for depth, _f in rows_rock]
 
+    # (cleanup pass) at s = 1 the file is the island's own ground, so the swap at u 8 cannot show: the centre and the
+    # island's nine rings are its turf's own points (they stay put as the land grows), its faces split the same way and
+    # take its colours; the lip as before (the same formula as the island's); the rock side is its crag, each point
+    # carried out with the rim (edge x (s - 1) along its own bearing), the point under it kept; its boulders and its
+    # hanging grass ride the rim the same way, each piece whole
+    isl = island_ground(tab)
+    own = 9                                              # the island's rings: TOP_RINGS[:9]
+    if tuple(rings[:own]) != (0.10, 0.22, 0.36, 0.50, 0.64, 0.76, 0.86, 0.94, 1.0):
+        raise RuntimeError("land_export: TOP_RINGS no longer starts with the island's own nine rings")
+
+    def carried(p, a, s):
+        """p carried out with the rim from s = 1 to s along bearing a."""
+        e = Land.edge(a) * (s - 1)
+        return (p[0] + math.cos(a) * e, p[1] + math.sin(a) * e, p[2])
+
     def points(s):
-        pts = [(0.0, 0.0, g(0, 0))]
+        pts = [tuple(isl["turf"][0])]
         for ri, fr in enumerate(rings):
+            if ri < own:
+                pts += [tuple(isl["turf"][1 + ri * SEG + k]) for k in range(SEG)]
+                continue
             fe = min(fr, s)
             j = smooth01((s - fr) / 0.15) if fr < s else 0.0
             for k, a in enumerate(angles):
@@ -3155,13 +3456,13 @@ def land_export(tab):
                 e = Land.edge(a) * s
                 r = e + dr + (0.05 if k % 2 and scallop else 0.0)
                 pts.append((math.cos(a) * r, math.sin(a) * r, g(math.cos(a) * e, math.sin(a) * e) + dz - scallop * (k % 2)))
-        for ri, (depth, fr) in enumerate(rows_rock):
+        for ri in range(len(rows_rock)):
             for k, a in enumerate(bearings):
-                jj, ja, jz = rjit[ri][k]
-                e = Land.edge(a)
-                r = e * s - e * (1 - fr * jj) - 0.05
-                aa = a + ja
-                pts.append((math.cos(aa) * r, math.sin(aa) * r, depth + jz))
+                p = isl["crag"][ri * m + k]
+                pts.append(carried(p, math.atan2(p[1], p[0]), s) if s != 1 else tuple(p))
+        pts.append(tuple(isl["crag"][len(rows_rock) * m]))   # the point under it
+        for piece in isl["pieces"]:                       # boulders, then the hanging grass, blade by blade
+            pts += [carried(p, piece["bearing"], s) for p in piece["verts"]]
         return pts
 
     base = points(full)
@@ -3171,12 +3472,13 @@ def land_export(tab):
     ring = lambda ri, k: vs[1 + ri * SEG + k % SEG]                  # noqa: E731
     lipv = lambda li, k: vs[1 + nr * SEG + li * SEG + k % SEG]       # noqa: E731
     rockv = lambda ri, k: vs[1 + nr * SEG + 3 * SEG + ri * m + k % m]   # noqa: E731
+    tipv = vs[1 + nr * SEG + 3 * SEG + len(rows_rock) * m]
     for k in range(SEG):
         bm.faces.new((vs[0], ring(0, k), ring(0, k + 1)))
     for i in range(nr - 1):
         for k in range(SEG):
             a, b, c, d = ring(i, k), ring(i + 1, k), ring(i + 1, k + 1), ring(i, k + 1)
-            for tri in (((a, b, c), (a, c, d)) if (k + i) % 2 else ((a, b, d), (d, b, c))):
+            for tri in (((a, b, c), (a, c, d)) if ((k % 2) if i < own - 1 else (k + i) % 2) else ((a, b, d), (d, b, c))):   # inside the rim split as the island's
                 bm.faces.new(tri)
     for li in range(3):
         for k in range(SEG):
@@ -3188,8 +3490,15 @@ def land_export(tab):
             a, b, c, d = rockv(ri, k), rockv(ri + 1, k), rockv(ri + 1, k + 1), rockv(ri, k + 1)
             for tri in (((a, b, c), (a, c, d)) if k % 2 else ((a, b, d), (d, b, c))):
                 bm.faces.new(tri)
-    bm.faces.new([rockv(len(rows_rock) - 1, k) for k in range(m)][::-1])
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    for k in range(m):                                   # down to the point, as the island's crag
+        bm.faces.new((rockv(len(rows_rock) - 1, k), tipv, rockv(len(rows_rock) - 1, k + 1)))
+    ours = list(bm.faces)
+    at = 1 + nr * SEG + 3 * SEG + len(rows_rock) * m + 1
+    for piece in isl["pieces"]:
+        for f_ in piece["faces"]:
+            bm.faces.new([vs[at + i] for i in f_])
+        at += len(piece["verts"])
+    bmesh.ops.recalc_face_normals(bm, faces=ours)     # the island's pieces keep their own winding
     o = camp.mesh_object("land_grow", bm, None)
     soil = land.soil(full)
 
@@ -3199,6 +3508,27 @@ def land_export(tab):
         return soil(c, n)
     wa.tint(o, colour)
     wa.facet([o], 5)
+    import numpy as np
+    me = o.data
+    cols = np.empty(len(me.loops) * 4, dtype=np.float32)
+    me.color_attributes["Col"].data.foreach_get("color", cols)
+    cols = cols.reshape(-1, 4)
+    starts = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_start", starts)
+    totals = np.empty(len(me.polygons), dtype=np.int64)
+    me.polygons.foreach_get("loop_total", totals)
+    lip0 = SEG + (nr - 1) * 2 * SEG
+    given = [(range(0, SEG + (own - 1) * 2 * SEG), isl["turf_cols"], 0),                 # the island's fan and the gaps between its rings
+             (range(lip0, lip0 + 3 * SEG), isl["turf_cols"], SEG + (own - 1) * 2 * SEG),   # its lip
+             (range(lip0 + 3 * SEG, lip0 + 3 * SEG + len(isl["crag_cols"])), isl["crag_cols"], 0)]   # its crag
+    pf = lip0 + 3 * SEG + len(isl["crag_cols"])
+    for piece in isl["pieces"]:
+        given.append((range(pf, pf + len(piece["faces"])), piece["cols"], 0))
+        pf += len(piece["faces"])
+    for span, src, off in given:
+        for fi in span:
+            cols[starts[fi]:starts[fi] + totals[fi], :3] = src[fi - span.start + off]
+    me.color_attributes["Col"].data.foreach_set("color", cols.ravel())
     o.shape_key_add(name="Basis")
     for s in LAND_KEYS[:-1]:                             # bounded: the shapes
         kb = o.shape_key_add(name=f"s{s:g}")
@@ -3210,10 +3540,11 @@ def land_export(tab):
     bpy.ops.object.select_all(action="DESELECT")
     o.select_set(True)
     bpy.context.view_layer.objects.active = o
-    want = dict(filepath=glb, export_format="GLB", use_selection=True, export_apply=False, export_morph=True, export_morph_normal=False, export_yup=True,
-                export_animations=False, export_cameras=False, export_lights=False, export_texcoords=False)
+    want = dict(filepath=glb, export_format="GLB", use_selection=True, export_apply=False, export_morph=True, export_morph_normal=True, export_yup=True,
+                export_animations=False, export_cameras=False, export_lights=False, export_texcoords=False)   # (cleanup pass) each shape's own facet normals
     known = bpy.ops.export_scene.gltf.get_rna_type().properties.keys()
     bpy.ops.export_scene.gltf(**{k: v for k, v in want.items() if k in known})
+    sparse_normals(glb)
     print("LAND file", glb, os.path.getsize(glb), "bytes;", len(o.data.polygons), "faces,", len(o.data.vertices), "vertices, shapes", [f"{s:g}" for s in LAND_KEYS])
     bpy.data.objects.remove(o, do_unlink=True)
     return dict(glb="land__grow.glb", bytes=os.path.getsize(glb), keys=list(LAND_KEYS), faces=len(base))
@@ -3292,7 +3623,7 @@ def write_keyed():
             for k in ("x", "y", "z", "yaw", "shown"):
                 o[k].append(round(p[k], 4))
             for c, tr in o["clips"].items():
-                w, t = p["clips"].get(c, (0.0, 0.0))
+                w, t = p["clips"].get(c, (0.0, p["idle_t"] if c == "idle" else 0.0))     # (cleanup pass) idle's clock written even at no weight
                 tr["w"].append(round(w, 4))
                 tr["t"].append(round(t, 4))
         for i, mo in enumerate(sc["monsters"]):
@@ -3305,7 +3636,7 @@ def write_keyed():
                 tr["t"].append(round(t, 4))
     all_u = [round(FIRST + i / 100, 4) for i in range(n0 + len(us))]
     scur = lambda u: KU["walk"][0] <= u <= KU["walk"][1] or KU["approach"][0] <= u <= KU["approach"][1] or KU["back"][0] <= u <= KU["back"][1] or not (KU["climb"][0] <= u < KU["duck"][1])   # noqa: E731
-    limit(sc["goblin"], all_u, n0 - 1, scur, z_of=lambda x, y, yaw: ground(x, y))
+    limit(sc["goblin"], all_u, n0 - 1, scur, max_yaw=lambda u: TURN_FAST if TURN_TO_DIE[0] <= u <= TURN_TO_DIE[1] + 0.005 else 7.5, z_of=lambda x, y, yaw: ground(x, y))
     fmove = lambda u: KU["steps"][0] <= u <= KU["steps"][1] or KU["lunge"][0] <= u <= KU["lunge"][1]   # noqa: E731
     limit(sc["party"]["fighter"], all_u, n0 - 1, fmove, z_of=lambda x, y, yaw: turf_under(Vector((x, y, 0)), yaw) + soles()["fighter"])
     sc["land"] = dict(s=[round(land.s(u), 4) for u in all_u])
@@ -3349,12 +3680,15 @@ def write_keyed():
                            "(top centre at the push camera) at a tenth of its size; the last is `rest`, the pose scroll.die holds from u 11.5 to the roll.")
     f["cues"] = dict(
         freeze=dict(grey_in=list(FREEZE_U[:2]), grey_out=list(FREEZE_U[2:]), colour=["goblin", "die"], fire_light="off while grey",
-                    note="grey ramps 0 to 1 over grey_in and 1 to 0 over grey_out; everything but the goblin and the die is drawn grey. The party is held "
-                         "in dismay by the file; the skeletons' idle clock and the fire's flicker are not: the page holds them from grey_in[0] to grey_out[1]"),
+                    note="grey ramps 0 to 1 over grey_in and 1 to 0 over grey_out; everything but the goblin and the die is drawn grey. The file holds "
+                         "the party in dismay and the party's and the skeletons' idle clocks still (they slow to a stop over grey_in and start again over "
+                         "grey_out): nothing but the goblin, the sack he climbs from and the die changes from grey_in[1] to grey_out[0]. The fire's "
+                         "flicker is the page's to hold"),
         pill=dict(appear=11.2, throw=11.5, shows_1="at the end of the throw", shows_20=KU["roll"][1], critical=KU["roll"][1], spent_after="the throw",
                   reset_below=11.2, note="the throw plays on click from 11.2, or by itself when u passes 11.5; scrolling back above 11.2 resets it"),
         damage=dict(show=[round(impact, 3), 12.9], text="20", anchor=[round(skel[0], 3), round(skel[1], 3), round(skel[2] + 1.9, 3)]),
-        captions=[dict(text="Critical hit!", show=[KU["roll"][1], KU["cam"][0]]), dict(text="You're welcome.", show=[KU["cam"][0], END])],
+        captions=[dict(text="Your players sit down. The table’s already set.", show=[DIVE_U, 10.1]),      # (cleanup pass) the run-in's caption
+                  dict(text="Critical hit!", show=[KU["roll"][1], KU["cam"][0]]), dict(text="You're welcome.", show=[KU["cam"][0], END])],
         goblin=dict(out=KU["climb"][0], look_us=list(KU["look_us"]), shove=list(KU["shove"]), roll=list(KU["roll"]), gone=KU["duck"][1]),
         strike=dict(impact=round(impact, 3), fold=list(KU["fold"])))
     f["table"]["land"] = dict(file=lf["glb"], keys=lf["keys"], track="scroll.land.s (the outline's scale; 1 at today's rim)",
@@ -3367,10 +3701,13 @@ def write_keyed():
         u = round(KU["roll"][0] + i * 0.002, 4)
         loc, q, _ = die_at(u)[0].decompose()
         dense.append(dict(u=u, at=[round(v, 4) for v in loc], q=[round(v, 5) for v in q]))
-    f["table"]["die"].update(variant="c", at=[round(v, 3) for v in plan["rest"].translation], yaw=ROLL["turn"], radius=DIE_R,
+    f["table"]["die"].update(variant="c", at=[round(v, 3) for v in plan["rest"].translation], yaw=REST_TURN, radius=DIE_R,
                              root="the middle of d20__c's bottom face as built (the 20's face); the 1 is on top as built",
                              rest=f["throw"]["rest"], numbers="manifest slots.d20.variants.c.numbers (opposite faces sum to 21)",
-                             roll=dict(span=list(KU["roll"]), starts=[round(b, 4) for b in bounds],
+                             roll=dict(span=list(KU["roll"]), starts=[round(b, 4) for b in bounds], turn=ROLL["turn"],
+                                       twist=dict(degrees=round(ROLL["turn"] - REST_TURN, 3), about=[round(v, 4) for v in plan["C0"]], over=[bounds[0], round(bounds[0] + TWIST * (bounds[1] - bounds[0]), 4)],
+                                                  note="while the shove rocks it, the die turns about the vertical through `about` from the rest's turn (yaw) to the "
+                                                       "roll's (turn), smoother-eased; the tips are about edges of the die at the roll's turn"),
                                        tips=[dict(pivot=[round(v, 4) for v in t["pivot"]], axis=[round(v, 5) for v in t["axis"]],
                                                   degrees=round(math.degrees(t["angle"]), 3)) for t in plan["tips"]],
                                        samples=dense,
@@ -3384,8 +3721,14 @@ def write_keyed():
                                                       note="degrees off upright on the story camera's frame (1600 x 760), + leaning right"))
     f["table"]["die"].pop("tip", None)
     f["table"]["die"].pop("faces_off_camera", None)
+    clocks = [sc["party"][w]["clips"]["idle"]["t"] for w in RUN_ORDER] + [mo["clips"]["idle"]["t"] for mo in sc["monsters"]]
+    fresh = [list(c) for c in clocks]
     keep_before(f, os.path.join(kit.OUT, "kit_before_die", "table.json"), 11.2)
-    f["takes"]["arrival"]["note"] = "unchanged: u 8 to 10"
+    for c, fr in zip(clocks, fresh):                     # (cleanup pass) the idle clocks from u 10 are the new ones, before 11.2 too
+        c[n0:] = fr[n0:]
+    for who, (u0, u1, way) in EVEN_TURNS.items():       # (cleanup pass) the monk's and the bard's turns as they pull up, made even and one way
+        print("EVEN turn", who, u0, u1, "largest step before, after (deg):", even_turn(sc["party"][who]["yaw"], u0, u1, way))
+    f["takes"]["arrival"]["note"] = "u 8 to 10 as before the cleanup pass (the scroll's monk and bard turns were made even after it; the page plays the scroll)"
     with open(path, "w") as fh:
         json.dump(f, fh, separators=(",", ":"))
     print("WROTE", path, os.path.getsize(path), "bytes; samples", len(all_u), "; land pieces", len(pieces), "cleared", len(cleared))
@@ -3398,8 +3741,9 @@ def limit(tr, us, lo, free=lambda u: False, max_d=0.045, max_yaw=7.5, z_of=None)
     xs, ys, yaws = tr["x"], tr["y"], tr["yaw"]
     for i in range(lo + 1, len(xs)):                     # bounded: the samples
         dy = (yaws[i] - yaws[i - 1] + 180) % 360 - 180
-        if abs(dy) > max_yaw:
-            yaws[i] = round(yaws[i - 1] + math.copysign(max_yaw, dy), 4)
+        most = max_yaw(us[i]) if callable(max_yaw) else max_yaw
+        if abs(dy) > most:
+            yaws[i] = round(yaws[i - 1] + math.copysign(most, dy), 4)
         if not free(us[i]):
             d = math.dist((xs[i], ys[i]), (xs[i - 1], ys[i - 1]))
             if d > max_d:
@@ -3407,6 +3751,39 @@ def limit(tr, us, lo, free=lambda u: False, max_d=0.045, max_yaw=7.5, z_of=None)
                 xs[i], ys[i] = round(xs[i - 1] + (xs[i] - xs[i - 1]) * k, 4), round(ys[i - 1] + (ys[i] - ys[i - 1]) * k, 4)
         if z_of:
             tr["z"][i] = round(z_of(xs[i], ys[i], yaws[i]), 4)
+
+
+EVEN_TURNS = dict(monk=(9.07, 9.60, -1), bard=(9.10, 9.75, 1))     # (cleanup pass) u span and way of each turn made even
+
+
+def even_turn(yaws, u0, u1, way, sigma=4.0):
+    """A yaw track's turn over u0 to u1 made one way and even (in place): its samples held from turning back (a
+    running max or min), the turn a sample then blurred (gaussian, sigma samples, the samples outside as they are),
+    kept to the one way, and scaled so the turn over the span is what it was. Returns the largest step before and after."""
+    i0, i1 = round((u0 - FIRST) * 100), round((u1 - FIRST) * 100)
+    y = list(yaws)
+    for i in range(1, len(y)):                           # unwrapped
+        y[i] = y[i - 1] + (y[i] - y[i - 1] + 180) % 360 - 180
+    m = list(y)
+    for i in range(i0 + 1, i1 + 1):
+        m[i] = max(m[i - 1], y[i]) if way > 0 else min(m[i - 1], y[i])
+    m[i1] = y[i1]
+    r = [0.0] + [m[i] - m[i - 1] for i in range(1, len(m))]
+    k = math.ceil(3 * sigma)
+    rr = list(r)
+    for i in range(i0 + 1, i1 + 1):
+        ws = [(math.exp(-j * j / (2 * sigma * sigma)), r[min(max(i + j, 1), len(r) - 1)]) for j in range(-k, k + 1)]
+        v = sum(w * x for w, x in ws) / sum(w for w, _ in ws)
+        rr[i] = max(v, 0.0) if way > 0 else min(v, 0.0)
+    total, now = sum(r[i0 + 1:i1 + 1]), sum(rr[i0 + 1:i1 + 1])
+    before = max(abs(r2) for r2 in [y[i] - y[i - 1] for i in range(i0 + 1, i1 + 1)])
+    out = list(y)
+    for i in range(i0 + 1, i1 + 1):
+        out[i] = out[i - 1] + rr[i] * (total / now if now else 1.0)
+    for i in range(i0 + 1, i1 + 1):
+        yaws[i] = round(out[i] + (yaws[i] - y[i]), 4)   # in the track's own unwrapping (it runs on past 180 where it turns)
+    after = max(abs(((yaws[i] - yaws[i - 1]) + 180) % 360 - 180) for i in range(i0 + 1, i1 + 2))
+    return round(before, 2), round(after, 2)
 
 
 def keep_before(f, prev_path, u_cut):
@@ -3813,7 +4190,77 @@ def die_dump():
           "; sack", len(out["sack"]), "; rope", len(out["rope"]), "; dressing", len(dressing), "; reach", len(reach))
 
 
+def clean_dump(us):
+    """Numbers for the cleanup pass, measured outside Blender: out/work/table/clean_<first u>.json. At each u asked for
+    (GG_STILLS, at most 12): every party figure's mesh points by piece (0.02 m cells) and its hips, chest and head
+    bones (world head and the bone's forward, -Y of its own frame in the figure's terms); the goblin's points when
+    shown. With GG_STILLS "goblin": his points in his root's own space (0.01 m cells) and his hands' bones through
+    `shove` (every frame) and one loop of `scurry`, each clip alone at full weight."""
+    import json
+    import numpy as np
+    bt = Beat()
+
+    def pts_of(objs, deps, step):
+        acc = {}
+        for o in objs:
+            if o.type != "MESH" or o.hide_viewport:
+                continue
+            ev = o.evaluated_get(deps)
+            me = ev.to_mesh()
+            n = len(me.vertices)
+            if n:
+                co = np.empty(n * 3, dtype=np.float64)
+                me.vertices.foreach_get("co", co)
+                m = np.array(o.matrix_world)
+                acc.setdefault(o.name.split(".")[0], []).append(co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])
+            ev.to_mesh_clear()
+        return {k: (np.unique(np.round(np.concatenate(v) / step).astype(np.int64), axis=0) * step).round(3).tolist() for k, v in acc.items()}
+    out = {}
+    if us == ["goblin"]:
+        bt.show_him(True)
+        bt.at.location, bt.at.rotation_euler = (0, 0, 0), (0, 0, 0)
+        bpy.context.view_layer.update()
+        import goblin_anim as gan
+        inv = np.array(bt.at.matrix_world.inverted())
+        for clip, frames in (("shove", range(0, gan.CLIPS["shove"][1] + 1)), ("scurry", range(0, gan.CLIPS["scurry"][1], 2))):   # bounded: 25 + 6 poses
+            for fr in frames:
+                bt.st.rig.pose({clip: (1.0, fr / FPS)})
+                bpy.context.view_layer.update()
+                deps = bpy.context.evaluated_depsgraph_get()
+                deps.update()
+                p = pts_of([o for o in bt.at.children_recursive], deps, 0.01)
+                hands = {b: list(bt.rig.matrix_world @ bt.rig.pose.bones[b].head) for b in ("hand.l", "hand.r", "wrist.l", "wrist.r", "head") if b in bt.rig.pose.bones}
+                out[f"{clip}:{fr}"] = dict(pts={k: (np.array(v) @ inv[:3, :3].T + inv[:3, 3]).round(3).tolist() for k, v in p.items()}, hands=hands)
+        name = "clean_goblin.json"
+    else:
+        for u in [float(x) for x in us[:12]]:            # bounded: twelve poses
+            bt.pose_u(u)
+            deps = bpy.context.evaluated_depsgraph_get()
+            deps.update()
+            at = {}
+            for who in RUN_ORDER:
+                top, rig, _ = bt.party[who]
+                bones = {}
+                for b in ("hips", "chest", "head", "hand.l", "hand.r"):
+                    pb = rig.pose.bones.get(b)
+                    if pb is not None:
+                        m = rig.matrix_world @ pb.matrix
+                        bones[b] = dict(at=[round(v, 4) for v in m.translation], y=[round(v, 4) for v in m.to_3x3().col[1].normalized()], z=[round(v, 4) for v in m.to_3x3().col[2].normalized()])
+                at[who] = dict(root=[round(v, 4) for v in top.location], yaw=round(math.degrees(top.rotation_euler.z), 3), bones=bones,
+                               pts=pts_of([o for o in rig.children_recursive], deps, 0.02) if who in ("monk", "warlock") else {})
+            if not bt.at.hide_render:
+                at["goblin"] = dict(pts=pts_of([o for o in bt.at.children_recursive], deps, 0.02))
+            out[f"{u:.3f}"] = at
+        name = f"clean_{us[0]}.json"
+    path = os.path.join(folders()[1], name)
+    with open(path, "w") as fh:
+        json.dump(out, fh, separators=(",", ":"))
+    print("CLEAN dump", path, os.path.getsize(path), "bytes;", len(out), "poses")
+
+
 def run():
+    if "cleandump" in STEPS:                             # the cleanup pass's numbers (GG_STILLS: u's, or "goblin")
+        clean_dump(STILLS)
     if "diedump" in STEPS:                               # numbers for routing the roll-over outside Blender
         die_dump()
     if "dieplan" in STEPS:                               # the plan alone, as figures (nothing built)

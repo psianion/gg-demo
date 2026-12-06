@@ -9,40 +9,16 @@ export type Chip = 'light' | 'weather' | 'encounters';
 export type Weather = 'clear' | 'rain' | 'snow';
 export type ActionKind = 'lightOn' | 'lightOff' | 'rain' | 'snow' | 'clear' | 'monsters' | 'swap';
 
-export const DUR: Record<ActionKind, number> = {
-  lightOn: 1.2,
-  lightOff: 0.8,
-  rain: 1.2,
-  snow: 1.15,
-  clear: 0.9,
-  monsters: 1.2,
-  swap: 1.0,
-};
-
 export const state = {
   light: { clicked: false, night: 0 },
   weather: { clicked: false, kind: 'clear' as Weather, cloud: 0, rain: 0, snow: 0, squash: 0, lastWet: 'clear' as Weather },
   encounters: { clicked: false, show: 0, set: 0, swap: 0 },
 };
 
-export interface Running {
-  kind: ActionKind;
-  tau: number;
-  // values captured at start, so the clip blends out of whatever was on screen
-  from: { night: number; cloud: number; rain: number; snow: number; show: number; swap: number };
-  ax: number; // goblin anchor at start (island coords)
-  az: number;
-}
-
 export const actions = {
   queue: [] as ActionKind[],
-  cur: null as Running | null,
   /** the action the kit island is on (its trot to the take's start included), till its end state is applied */
   running: null as ActionKind | null,
-  /** chip the cursor is over — the goblin glances at it */
-  hover: null as Chip | null,
-  /** the kit island plays the queue while it is on screen (island/chips.ts), the old film's director after it */
-  island: false,
   /** a visit to the story is under way (Overlay.tsx); outside it the island is the homepage's, at rest */
   story: false,
 };
@@ -69,7 +45,7 @@ export function click(chip: Chip, eff: Effective): void {
   // a chip holds at most one waiting action: a further click replaces it with the next state in its cycle. It
   // starts from where the chip's running action ends, if it has one, else from the screen
   const waiting = actions.queue.findIndex((k) => chipOf(k) === chip);
-  const run = actions.running ?? actions.cur?.kind ?? null;
+  const run = actions.running;
   const ran = run && chipOf(run) === chip ? run : null;
   let kind: ActionKind | null;
   if (chip === 'light') {
@@ -102,7 +78,7 @@ export function click(chip: Chip, eff: Effective): void {
 
 /** A chip with nothing running and nothing waiting shows the island again */
 export function settled(chip: Chip): void {
-  const run = actions.running ?? actions.cur?.kind ?? null;
+  const run = actions.running;
   if ((run && chipOf(run) === chip) || actions.queue.some((k) => chipOf(k) === chip)) return;
   if (chip === 'light') predicted.night = -1;
   else if (chip === 'weather') predicted.weather = '';
@@ -118,12 +94,6 @@ export function shownAs(eff: Effective): Effective & { busy: Record<Chip, boolea
     shown: predicted.shown >= 0 ? predicted.shown > 0 : eff.shown,
     busy: { light: predicted.night >= 0, weather: predicted.weather !== '', encounters: predicted.shown >= 0 },
   };
-}
-
-export function queueDrained(): void {
-  predicted.night = -1;
-  predicted.weather = '';
-  predicted.shown = -1;
 }
 
 /** A visit to the story starts or ends: what was clicked in it no longer holds the scroll */

@@ -5,6 +5,7 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
 import { strokesOf } from './blockout';
 import { lerp, seg, smoother } from '../stage/ease';
+import { room as bridge } from '../stage/bus';
 
 // THE ROOM (Beats 4 and 5, u 13 to 18). The island was on the DM's laptop all along: the camera comes back out of its
 // screen, the laptop, the table and then the people round it are drawn in pencil, the paint crosses the room, the
@@ -137,6 +138,14 @@ export function createRoom(): Room {
   backdrop.frustumCulled = false;
   backdrop.renderOrder = -1;
   scene.add(backdrop);
+  // the same paint at a point of the window, for the captions over the walls
+  bridge.painted = (x, y) => {
+    const w = wall.uWay.value, s = wall.uShare.value;
+    const reach = Math.abs(w.x) + Math.abs(w.y);
+    const t = (x * w.x + y * w.y + reach) / (2 * reach);
+    const k = Math.min(1, Math.max(0, (t - (s - 0.03)) / 0.06));
+    return 1 - k * k * (3 - 2 * k);
+  };
   const hemi = new THREE.HemisphereLight(0xfff0dc, 0x3a2a20, 0);
   const fill = new THREE.DirectionalLight(new THREE.Color(1, 0.88, 0.74), 0);
   scene.add(hemi, fill, fill.target);

@@ -57,25 +57,6 @@ const FALLBACK: Record<string, ReactElement> = {
       <path d="M10 6 l1 0.4 M14 6 l-1 0.4" />
     </svg>
   ),
-  'mini-island': (
-    <svg viewBox="0 0 48 48" {...P}>
-      <path d="M6 22 C10 16 38 16 42 22 C40 27 30 29 24 29 C17 29 8 27 6 22 Z" />
-      <path d="M10 25 C14 34 20 40 24 42 C28 40 34 34 38 25" />
-      <path d="M30 20 L32 9 L35 20" />
-      <path d="M17 20 v-6 M15 14 h5" />
-      <path d="M22 41 l2 -8 l2 8" strokeWidth={1.2} />
-    </svg>
-  ),
-  'goblin-peek': (
-    <svg viewBox="0 0 160 70" {...P} strokeWidth={3}>
-      <path d="M40 60 C34 40 10 26 2 22 C20 22 40 28 52 38" fill="var(--peek-skin, #84a058)" />
-      <path d="M120 60 C126 40 150 26 158 22 C140 22 120 28 108 38" fill="var(--peek-skin, #84a058)" />
-      <path d="M44 70 C44 42 60 30 80 30 C100 30 116 42 116 70" fill="var(--peek-skin, #84a058)" />
-      <ellipse cx="66" cy="52" rx="9" ry="10" fill="#f2c35e" />
-      <ellipse cx="94" cy="52" rx="9" ry="10" fill="#f2c35e" />
-      <path d="M66 46 v12 M94 46 v12" strokeWidth={3.4} />
-    </svg>
-  ),
 };
 
 export function Glyph({ name }: { name: string }) {
@@ -88,7 +69,6 @@ export function Glyph({ name }: { name: string }) {
       live = false;
     };
   }, [url]);
-  if (ok && name === 'goblin-peek') return <img className="glyph glyph-img" src={url} alt="" />;
   if (ok)
     return (
       <span

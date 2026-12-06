@@ -30,17 +30,12 @@ export const NAMES: Record<(typeof WHO)[number], string> = { fighter: 'Rook', wa
 const GROUND = /^(turf|crag|boulder|fringe)/;
 // the throw leaves the button and has joined its baked path by this many seconds in
 const JOIN = 0.45;
-// an idle's time may run at most this fast along u (seconds a unit): table.json's idles speed up past u 10 (see
-// below); an idle also keeps a clock of its own while the scroll rests, as the goblin's does in chips.ts
-const IDLE_RATE = 4;
 // the camera keeps the party, the die and the sack this far inside the frame's edge (a part of half the frame) on a
 // window narrower than Blender's (1600 by 760)
 const FIT = 0.86;
 // and from u 10 the frame's top edge meets the grown land no farther than this from the look point (island metres;
 // the land reaches about 33 m out behind the camp, less toward its corners)
 const REACH = 18;
-// the clip whose last frame is the pose a figure stands in, under the clips that key only some bones (see load)
-const BASE: Partial<Record<(typeof WHO)[number], string>> = { bard: 'ready' };
 
 type Track = number[];
 type Clips = Record<string, { w: Track; t: Track }>;
@@ -271,18 +266,6 @@ const lerpAt = (tr: Track, f: number) => {
   return tr[i] + (tr[i + 1] - tr[i]) * k;
 };
 
-/** An idle's time along u, kept to IDLE_RATE (table.json's run away past u 10, up to 9 s a sample) and held through
- *  the freeze, where only the goblin and the die move. */
-function tame(t: Track, perU: number, u0: number, hold: [number, number]): Track {
-  const out = t.slice();
-  for (let i = 1; i < t.length; i++) {
-    const u = u0 + i / perU;
-    const step = u > hold[0] && u <= hold[1] ? 0 : Math.min(Math.max(t[i] - t[i - 1], 0), IDLE_RATE / perU);
-    out[i] = out[i - 1] + step;
-  }
-  return out;
-}
-
 export function createTable(built: Built, chips: Chips, file: TableFile, plan: Plan, size: number, mixers: THREE.AnimationMixer[]): Table {
   const root = built.root;
   const loader = new GLTFLoader();
@@ -303,8 +286,6 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     return loop ? ((t % long) + long) % long : Math.min(Math.max(t, 0), long - 1e-4);
   };
   const S = file.scroll;
-  for (const m of S.monsters) if (m.clips.idle) m.clips.idle.t = tame(m.clips.idle.t, perU, U0, HOLD);
-  for (const p of Object.values(S.party)) if (p.clips.idle) p.clips.idle.t = tame(p.clips.idle.t, perU, U0, HOLD);
 
   // ---- what of the island the beat changes: its own ground (hidden from u 8, the land stands in for it) and the
   // pieces the land clears (shrinking into their feet), each merged apart by kit.ts
@@ -318,6 +299,69 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     }
   });
   let clearedK = 1;
+
+  // ---- on a portrait window the turned camera (see TURN) looks past a few plants standing between it and the
+  // party: while it is turned they shrink into their feet, as the cleared ones do. Which ones is found for the window
+  // (shape) from the pieces' places and heights in the files; their vertices in the merged meshes when first needed
+  const TUCK: [number, number] = [9.3, 9.6];
+  const spot = (x: number, z: number) => `${x.toFixed(3)}|${z.toFixed(3)}`;
+  const plants = (() => {
+    const out: { key: string; at: THREE.Vector3; top: number }[] = [];
+    const add = (slot: string, variant: string | undefined, pos: V3, scale = 1) => {
+      const s = plan.manifest.slots[slot], vr = s?.variants[variant ?? s.default];
+      if (!vr || !/^(pine|hero_tree|bush|grass|flowers)$/.test(slot)) return;
+      out.push({ key: spot(pos[0], -pos[1]), at: new THREE.Vector3(-pos[0] * size, pos[2] * size, pos[1] * size), top: (vr.bounds?.[5] ?? 1) * scale * size });
+    };
+    for (const i of plan.layout.instances) add(i.slot, i.variant, i.pos, i.scale);
+    for (const p of file.table.land.pieces) add(p.slot, p.variant, p.at, p.scale);
+    return out;
+  })();
+  const tucked = new Set<string>();
+  const lens = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+  type Tuck = { p: THREE.BufferAttribute; idx: number[]; was: Float32Array; a: THREE.Vector3 };
+  const tucks = new Map<string, Tuck[]>();
+  let tuckK = 0, tuckSeen = 0, tuckNew = false;
+  /** shrink the tucked plants k of the way into their feet (and every other one back to whole) */
+  const tuck = (k: number) => {
+    const meshes: THREE.Mesh[] = [];
+    root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh && m.geometry.getAttribute('anchor') && m.userData.apart !== 'cleared' && m.userData.apart !== 'ground') meshes.push(m);
+    });
+    if (meshes.length !== tuckSeen) {
+      // the land's dressing has come in since: put back what was moved, and look again
+      for (const list of tucks.values())
+        for (const { p, idx, was } of list) {
+          idx.forEach((i, j) => p.setXYZ(i, was[j * 3], was[j * 3 + 1], was[j * 3 + 2]));
+          p.needsUpdate = true;
+        }
+      tucks.clear();
+    }
+    tuckSeen = meshes.length;
+    for (const key of tucked)
+      if (!tucks.has(key)) {
+        const list: Tuck[] = [];
+        for (const m of meshes) {
+          const an = m.geometry.getAttribute('anchor') as THREE.BufferAttribute, p = m.geometry.getAttribute('position') as THREE.BufferAttribute;
+          const idx: number[] = [];
+          for (let i = 0; i < an.count; i++) if (spot(an.getX(i), an.getZ(i)) === key) idx.push(i);
+          if (!idx.length) continue;
+          const was = new Float32Array(idx.length * 3);
+          idx.forEach((i, j) => was.set([p.getX(i), p.getY(i), p.getZ(i)], j * 3));
+          list.push({ p, idx, was, a: new THREE.Vector3(an.getX(idx[0]), an.getY(idx[0]), an.getZ(idx[0])) });
+        }
+        tucks.set(key, list);
+      }
+    for (const [key, list] of tucks) {
+      const s = tucked.has(key) ? 1 - k : 1;
+      for (const { p, idx, was, a } of list) {
+        idx.forEach((i, j) => p.setXYZ(i, a.x + (was[j * 3] - a.x) * s, a.y + (was[j * 3 + 1] - a.y) * s, a.z + (was[j * 3 + 2] - a.z) * s));
+        p.needsUpdate = true;
+      }
+      if (!tucked.has(key)) tucks.delete(key);
+    }
+  };
+  let portrait = false;
 
   // ---- the goblin: every clip he has, as chips.ts set them up (stepped, never played); his idle keeps the time
   // chips.ts gives it (its own clock on top), so the hand-over at u 8 does not jump
@@ -346,10 +390,14 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) pencilOn(m);
     });
   pencil(root, [goblin]);
-  // what draws itself (the fire's embers and smoke) has no pencil: it is put away in the freeze
+  // what draws itself has no pencil: it is put away in the freeze. The fire's embers and smoke draw their own
+  // (fire.ts), from the same uniforms, so they hold still in it
   const drawsItself: THREE.Object3D[] = [];
   root.traverse((o) => {
-    if ((o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.ShaderMaterial).isShaderMaterial) drawsItself.push(o);
+    const material = (o as THREE.Mesh).material as THREE.ShaderMaterial;
+    if (!(o as THREE.Mesh).isMesh || !material.isShaderMaterial) return;
+    if (material.uniforms.uPencil) Object.assign(material.uniforms, PENCIL);
+    else drawsItself.push(o);
   });
 
   // ---- loaded later: the party, the land and its dressing, the die
@@ -395,10 +443,15 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     pts.push([T.sack.at[0], T.sack.at[1], 0.5]);
     return pts.map(([x, y, z]) => new THREE.Vector3(-x * size, z * size, y * size));
   })();
+  // on a portrait window the skeletons as well, where they stand as the freeze begins
+  const tallPoints: THREE.Vector3[] = (() => {
+    const f = fOf(FREEZE.grey_in[0]), R = (tr: Track) => lerpAt(tr, f);
+    return [...keyPoints, ...S.monsters.flatMap((m) => [0, 1.3].map((z) => new THREE.Vector3(-R(m.x) * size, z * size, R(m.y) * size)))];
+  })();
 
   /** the camera's track at u in the page's world (the kit turned half round and scaled: Stage.tsx), kept wide
    *  enough for the window and steep enough for the land */
-  const look = new THREE.Vector3(), atDock: Pose = { look: new THREE.Vector3(), az: 0, el: 0, d: 1 };
+  const look = new THREE.Vector3(), baked = new THREE.Vector3(), atDock: Pose = { look: new THREE.Vector3(), az: 0, el: 0, d: 1 };
   const fit = (el: number, az: number, d: number, aspect: number) => {
     // on a window narrower than Blender's: back along the view until the key points are inside
     back.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
@@ -406,18 +459,51 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     v2.crossVectors(back, right); // the camera's up
     const tanV = Math.tan((32 * DEG) / 2) * FIT, tanH = tanV * aspect;
     let need = d;
-    for (const p of keyPoints) {
+    for (const p of aspect < 1 ? tallPoints : keyPoints) {
       const rx = p.x - look.x, ry = p.y - look.y, rz = p.z - look.z;
       const along = rx * back.x + ry * back.y + rz * back.z;
       need = Math.max(need, Math.abs(rx * right.x + ry * right.y + rz * right.z) / tanH + along, Math.abs(rx * v2.x + ry * v2.y + rz * v2.z) / tanV + along);
     }
     return need;
   };
+  // on a portrait window the fit binds across: the camera turns this far round the camp (its long side then runs
+  // more into the frame's depth, which a tall frame has room for), and the look moves to the key points' middle,
+  // so it comes in closer; it looks down a little more, over the trees that side. It turns as the camera rises (u 9.4
+  // to 10.4), after the run-in, and back by the laptop framing at u 13
+  const TURN = 40 * DEG, TILT = 12 * DEG;
+  const centre = (el: number, az: number, d: number, aspect: number) => {
+    const tanV = Math.tan((32 * DEG) / 2), tanH = tanV * aspect;
+    for (let i = 0; i < 4; i++) {
+      d = fit(el, az, d, aspect); // sets back, right and v2 for this view
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const p of tallPoints) {
+        const rx = p.x - look.x, ry = p.y - look.y, rz = p.z - look.z;
+        const z = d - (rx * back.x + ry * back.y + rz * back.z);
+        const x = (rx * right.x + ry * right.y + rz * right.z) / (z * tanH), y = (rx * v2.x + ry * v2.y + rz * v2.z) / (z * tanV);
+        [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
+      }
+      look.addScaledVector(right, ((x0 + x1) / 2) * tanH * d).addScaledVector(v2, ((y0 + y1) / 2) * tanV * d);
+    }
+  };
+  // where the baked distance starts out again, to the laptop framing
+  const outFrom = (() => {
+    const D = file.camera.d;
+    let i = D.length - 1;
+    while (i > 0 && D[i - 1] < D[i] - 1e-6) i--;
+    return U0 + i / perU;
+  })();
   const track = (u: number, aspect: number, out: Pose) => {
     const f = fOf(u), R = (tr: Track) => lerpAt(tr, f), K = file.camera;
     look.set(-R(K.look.x) * size, R(K.look.z) * size, R(K.look.y) * size);
-    const az = R(K.az) * DEG, d0 = R(K.d) * size;
-    let el = R(K.el) * DEG, d = fit(el, az, d0, aspect);
+    const turn = aspect < 1 ? TURN * smoother(seg(u, 9.4, 10.4)) * (1 - smoother(seg(u, outFrom, U1))) : 0;
+    const az = R(K.az) * DEG + turn, d0 = R(K.d) * size;
+    let el = R(K.el) * DEG + (TILT * turn) / TURN;
+    if (turn > 0) {
+      baked.copy(look);
+      centre(el, az, d0, aspect);
+      look.lerp(baked, 1 - turn / TURN);
+    }
+    let d = fit(el, az, d0, aspect);
     // once the land has grown, the frame's top edge must meet it well inside its far rim, however far back the
     // window put the camera: the least tilt up (within 40 degrees) at which the top ray lands within REACH of the look
     // point, found by halving, so that it moves on smoothly with u (a degree at a time, it jumped a degree at once)
@@ -500,6 +586,39 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     for (let i = end - 1; i >= 0; i--) d[i] = Math.max(d[i], d[i + 1]);
     shaped.el = averaged(el, 0, n - 1);
     shaped.d = averaged(d, 0, end);
+    // on a portrait window, the plants that stand between the turned camera and the party, over its knees
+    tucked.clear();
+    tuckNew = true;
+    if (aspect >= 1) return;
+    lens.aspect = aspect;
+    lens.updateProjectionMatrix();
+    const rect = (a: THREE.Vector3, b: THREE.Vector3, half: number) => {
+      // a's and b's places on the screen, widened by `half` (world) either side; and how far a is along the view
+      const pa = a.clone().project(lens), pb = b.clone().project(lens), side = right.copy(upV).cross(back).normalize();
+      const w = Math.abs(v2.copy(a).addScaledVector(side, half).project(lens).x - pa.x);
+      return { x0: Math.min(pa.x, pb.x) - w, x1: Math.max(pa.x, pb.x) + w, y0: Math.min(pa.y, pb.y), y1: Math.max(pa.y, pb.y), z: -a.clone().applyMatrix4(lens.matrixWorldInverse).z };
+    };
+    for (let u = TUCK[0]; u <= outFrom; u += 0.05) {
+      rawCamera(u, at, aspect, scratch);
+      const f = (u - U0) / STEP;
+      scratch.el = lerpAt(shaped.el, f);
+      scratch.d = lerpAt(shaped.d, f);
+      back.set(Math.cos(scratch.el) * Math.sin(scratch.az), Math.sin(scratch.el), -Math.cos(scratch.el) * Math.cos(scratch.az));
+      lens.position.copy(scratch.look).addScaledVector(back, scratch.d);
+      lens.lookAt(scratch.look);
+      lens.updateMatrixWorld();
+      const members = WHO.map((_, i) => {
+        const [feet, head] = [keyPoints[i * 2], keyPoints[i * 2 + 1]];
+        const r = rect(feet, head, 0.3 * size);
+        r.y0 += (r.y1 - r.y0) * 0.3; // over the knees
+        return r;
+      });
+      for (const p of plants) {
+        if (tucked.has(p.key)) continue;
+        const r = rect(p.at, v.copy(p.at).setY(p.at.y + p.top), 0.4 * p.top);
+        if (members.some((m) => r.z < m.z && r.x0 < m.x1 && r.x1 > m.x0 && r.y0 < m.y1 && r.y1 > m.y0)) tucked.add(p.key);
+      }
+    }
   };
 
   const grey = (u: number) => smooth(seg(u, FREEZE.grey_in[0], FREEZE.grey_in[1])) * (1 - smooth(seg(u, FREEZE.grey_out[0], FREEZE.grey_out[1])));
@@ -657,9 +776,6 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         const who = WHO[i];
         const holder = new THREE.Group();
         const body = gltf.scene;
-        // the files keep each figure where it stood in the party's line-up in Blender (x 0 to 3.6 m): its feet go
-        // where the tracks say instead
-        for (const c of body.children) c.position.set(0, 0, 0);
         holder.add(body);
         body.traverse((o) => {
           const mesh = o as THREE.Mesh;
@@ -667,23 +783,6 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
           mesh.castShadow = mesh.receiveShadow = true;
           mesh.frustumCulled = false; // skinned: its bounds are the bind pose's
         });
-        // most clips key only some bones (look_up and dismay the chest and head); in Blender the rest hold the pose
-        // the figure stands in, which is not the file's rest (a T-pose). So the mixer's resting state is taken from
-        // the pose they pull up into, the end of pull_up, before any clip is bound
-        const base = gltf.animations.find((c) => c.name === (BASE[who] ?? 'pull_up'));
-        if (base) {
-          const tmp = new THREE.AnimationMixer(body);
-          tmp.clipAction(base).play();
-          tmp.setTime(base.duration - 1e-4);
-          const held: [THREE.Object3D, THREE.Vector3, THREE.Quaternion][] = [];
-          body.traverse((o) => held.push([o, o.position.clone(), o.quaternion.clone()]));
-          tmp.stopAllAction();
-          tmp.uncacheRoot(body);
-          for (const [o, p, r] of held) {
-            o.position.copy(p);
-            o.quaternion.copy(r);
-          }
-        }
         const mx = new THREE.AnimationMixer(body);
         const loops = loopsOf(`party_${who}`);
         const acts = gltf.animations.map((clip) => {
@@ -775,6 +874,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         if (wasOn || !t.loaded) off8();
         wasOn = false;
         idleClock = 0;
+        if (tuckK !== 0) tuck((tuckK = 0));
         if (u <= U0) shownAt8 = chips.effective(u).shown;
         return;
       }
@@ -811,6 +911,12 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
           p.needsUpdate = true;
           c.mesh.visible = ck > 0;
         }
+      }
+      const tk = portrait ? smoother(seg(u, TUCK[0], TUCK[1])) * (1 - smoother(seg(u, outFrom, U1))) : 0;
+      if (tk !== tuckK || tuckNew) {
+        tuckK = tk;
+        tuckNew = false;
+        tuck(tk);
       }
 
       // ---- the goblin: from where chips.ts left him at u 8, into the sack and out again
@@ -871,12 +977,16 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       const key = `${aspect}|${from.look.toArray().join()}|${from.az}|${from.el}|${from.d}`;
       if (key !== shaped.key) {
         shaped.key = key;
+        portrait = aspect < 1;
         shape(from, aspect);
       }
       rawCamera(u, from, aspect, out);
       const f = (Math.min(Math.max(u, U0), U1) - U0) / STEP;
-      out.el = lerpAt(shaped.el, f);
-      out.d = lerpAt(shaped.d, f);
+      // on a portrait window the held distance is more than the dock framing's at u 8 (the fit binds across), so it
+      // is let in over the first half unit rather than taken at once
+      const k = portrait ? smoother(seg(u, U0, U0 + 0.5)) : 1;
+      out.el += (lerpAt(shaped.el, f) - out.el) * k;
+      out.d += (lerpAt(shaped.d, f) - out.d) * k;
     },
 
     still: (u) => t.loaded && still(u),

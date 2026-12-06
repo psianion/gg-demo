@@ -1477,19 +1477,20 @@ def tip(t):
 
 
 def shove(t):
-    """Shoves the die over: sets his feet, leans his shoulder in with both palms flat on it at chest height, a heave
-    that drives him a step forward (contact at SHOVE_PUSH), then straightens and steps back."""
+    """Shoves the die over: sets his feet, both arms straight out with the palms flat on it at shoulder height, his
+    body upright and his chin up to watch it (his big head stays behind his hands), a heave from the legs that drives
+    him a step forward (contact at SHOVE_PUSH), then straightens and steps back."""
     c = stand()
     fr = t * FPS
     set_ = smooth(K(fr, [(0, 0), (6, 1)]))
     heave = K(fr, [(6, 0), (SHOVE_PUSH, 1), (16, 1), (22, 0.2)])
-    c["hip"] = Vector((0, -0.10 * set_ - 0.16 * heave, -0.05 * set_ - 0.04 * heave))
-    c["hip_rot"] = (14 * set_ + 10 * heave, 0, 0)
-    c["chest"] = (10 * set_ + 8 * heave, 0, 0)
-    c["head"] = (-16 * set_ - 6 * heave, 0, 0)
+    c["hip"] = Vector((0, -0.04 * set_ - 0.12 * heave, -0.06 * set_ - 0.02 * heave))
+    c["hip_rot"] = (3 * set_ + 3 * heave, 0, 0)
+    c["chest"] = (1 * set_, 0, 0)
+    c["head"] = (-6 - 12 * set_ - 4 * heave, 0, 0)
     for s, side in (("l", 1), ("r", -1)):
-        hang, palm, far = Vector((side * 0.34, -0.10, 0.84)), Vector((side * 0.20, -0.45, 1.05)), Vector((side * 0.18, -0.70, 1.10))
-        c[f"arm_{s}"] = {"off": hang.lerp(palm, set_).lerp(far, heave), "pole": Vector((side * 0.8, 0.6, -0.2)), "space": "world", "twist": 0, "hand": (-60 * set_, 0, 0)}
+        hang, palm, far = Vector((side * 0.34, -0.10, 0.84)), Vector((side * 0.17, -0.66, 1.30)), Vector((side * 0.15, -0.86, 1.32))
+        c[f"arm_{s}"] = {"off": hang.lerp(palm, set_).lerp(far, heave), "pole": Vector((side * 0.8, 0.4, -0.6)), "space": "world", "twist": 0, "hand": (-75 * set_, 0, 0)}
     c["foot_l"] = {"off": Vector((0.04, -0.18 * set_, 0)), "pitch": 0.0, "yaw": 10.0}
     c["foot_r"] = {"off": Vector((-0.04, 0.22 * set_ - 0.10 * heave, 0.02 * heave)), "pitch": 25 * set_, "yaw": 6.0, "toe": 25 * set_}
     c["ears"] = 0.5 * heave
@@ -1550,7 +1551,7 @@ CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose 
     "shrug": (shrug, 16, False, "Shoulders up, palms up and out, head tilted. Beat 3, the freeze.", {}),
     "tip": (tip, 20, False, "Both hands up on the die's top edge, a pull, a hop back with arms up as it goes over. Beat 3, the freeze.",
             {15: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
-    "shove": (shove, 24, False, "Shoulder down, both palms on the die, a heave that takes him a step on (contact at SHOVE_PUSH), straightens. Beat 3, the freeze.",
+    "shove": (shove, 24, False, "Arms straight out, both palms flat on the die ahead of his head, a heave from the legs that takes him a step on (contact at SHOVE_PUSH), straightens. Beat 3, the freeze.",
               {SHOVE_PUSH: {"ear.l.1": Vector((0, 0.6, -1.6)), "ear.r.1": Vector((0, 0.6, -1.6))}}),
 }
 

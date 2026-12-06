@@ -9,12 +9,9 @@ import '@fontsource/vollkorn/500.css';
 import '@fontsource/vollkorn/600.css';
 import './styles.css';
 
-// The scroll film (App: the pinned story, its beats, the sections, the load gate and the return
-// visit) is paused, and the homepage is the hero in Home. Set FILM to true to put the film back on /.
-// Only the page chosen here is loaded, so neither one's styles or settings reach the other. Every
-// other route is the site's (site/Site.tsx).
-const FILM = false;
-const HomePage = lazy(FILM ? () => import('./App') : () => import('./Home'));
+// The homepage is the hero in Home (the story plays in place from its "See for yourself"). Every other
+// route is the site's (site/Site.tsx).
+const HomePage = lazy(() => import('./Home'));
 const Site = lazy(() => import('./site/Site'));
 
 // ?art=1 — the artist's prop gallery (each prop with a reveal slider)
