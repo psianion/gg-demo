@@ -801,20 +801,6 @@ def build_camp(trees=True):
     place("Banner_1", tx + 0.75, ty + 1.55, math.radians(200), 0.8, z=height(tx + 0.75, ty + 1.55) + 1.55 * 0.8)
 
 
-def add_goblin(x, y, yaw):
-    """A goblin candidate built by goblin_game.py, if it has been built."""
-    path = os.path.join(kit.OUT, "lib", os.environ.get("GG_GOBLIN_FILE", "goblin_game_A.blend"))
-    if not os.path.exists(path):
-        return
-    with bpy.data.libraries.load(path) as (src, dst):
-        dst.collections = [c for c in src.collections if c == "goblin"] or list(src.collections)[:1]
-    col = dst.collections[0]
-    bpy.context.scene.collection.children.link(col)
-    e = kit.group("goblin_at", [o for o in col.all_objects if o.parent is None])
-    e.location = (x, y, height(x, y))
-    e.rotation_euler = (0, 0, yaw)
-
-
 # ---------------------------------------------------------------- the two distances
 def d20(x, y, z, size, yaw, seed):
     """A resin twenty-sider resting on one face, numbers painted in."""
@@ -1075,8 +1061,6 @@ def main():
     build_rock()
     lite = os.environ.get("GG_LITE") == "1"       # skip the trees and the planting when only testing light or layout
     build_camp(trees=not lite)
-    if os.environ.get("GG_GOBLIN", "1") == "1":
-        add_goblin(-0.9, 0.0, math.radians(48))
     print("PLANTED", 0 if lite else scatter())
     daylight(scene)
     if mode == "map":

@@ -9,7 +9,7 @@ import { room as bridge } from '../stage/bus';
 
 // THE ROOM (Beats 4 and 5, u 13 to 18). The island was on the DM's laptop all along: the camera comes back out of its
 // screen, the laptop, the table and then the people round it are drawn in pencil, the paint crosses the room, the
-// lamp comes up, and the camera goes back into the screen, where the waitlist card waits (Overlay.tsx). All of it is
+// lamp comes up, and the camera goes back into the screen, where the end card waits (Overlay.tsx). All of it is
 // keyed in Blender (blender/room.py) and written to room.json, sampled along u; at(u) reads it. The island on the
 // screen is drawn live into a picture (Stage.tsx draws it, with `lens`, the island's camera as Beat 3 leaves it).
 //
@@ -230,7 +230,7 @@ export function createRoom(): Room {
 
       // the pencil's lines: each mesh's creases, wobbling as the hand draws them, gathered by what moves them and by
       // group, and ordered along the paint's way so that one count draws them on and the paint takes them off
-      const pencil = (sketch(new THREE.BoxGeometry(1, 1, 1)).children[1] as LineSegments2).material;
+      const pencil = sketch(new THREE.BoxGeometry(1, 1, 1)).material;
       const gathered = new Map<string, { owner: THREE.Object3D; group: Group; strokes: { key: number; at: Float32Array; i: number }[] }>();
       const local = new THREE.Matrix4(), mid = new THREE.Vector3(), dir = shared.uRmDir.value;
       root.traverse((o) => {

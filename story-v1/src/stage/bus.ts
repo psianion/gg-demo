@@ -8,12 +8,11 @@ const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const prm = { reduced: mq.matches };
 mq.addEventListener('change', () => (prm.reduced = mq.matches));
 
-/** page navigation, shared by the stage and the DOM (Story wires `go` to Lenis) */
+/** where the page is, shared by the stage and the DOM */
 export const nav = {
   raw: 0,
   stageVisible: true,
   jumping: false,
-  go: (_y: number | string, _opts?: { duration?: number }) => {},
 };
 
 /** the kit island's view of the toggles, for the rail (set by the stage; null till its chips are in) */

@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactElement } from 'react';
+import './overlay.css'; // the glyphs' own styles: the homepage draws them without the story
 
 // Hand-drawn UI glyphs. The artist's SVGs (public/art/ui/*.svg, currentColor strokes)
 // are used as a CSS mask so they take the text colour, day or night; until a file

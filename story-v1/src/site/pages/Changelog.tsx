@@ -4,7 +4,6 @@ import Sample from '../Sample';
 import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
 import { releases, type Release } from '../content/changelog';
-import { BETA_STARTS } from '../content/home';
 
 // /changelog: every release, newest first, each a row on the grid; /changelog/:version: one release's
 // notes under the same header.
@@ -21,11 +20,11 @@ function List() {
         <h1>Changelog</h1>
         {releases.length === 0 && (
           <p className="lede">
-            Good Goblin is on the{' '}
+            There is no numbered release yet. What has shipped so far is on the{' '}
             <Link to="/roadmap" className="ul">
               road to 1.0
             </Link>
-            . The first release, 0.1, ships with the closed beta in {BETA_STARTS}.
+            .
           </p>
         )}
       </header>

@@ -1,5 +1,5 @@
 /* THE SITE: the system (tokens, type, the pill controls, the mounted frames, states, motion), the shell
-   (the floating nav, the phone menu, the footer, the waitlist dialog) and the inner pages.
+   (the floating nav, the phone menu, the footer) and the inner pages.
 
    Shape rule: every interactive control is a pill (buttons, tabs, inputs, nav items); every picture,
    demo slot and panel sits in a mounted frame (an outer tray holding an inner core of a concentric,
@@ -8,9 +8,9 @@
 
 :root {
   /* type: each family behind one token, so a font change is one edit */
-  --font-display: 'Metamorphous', Georgia, serif;
-  --font-text: 'Vollkorn', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Vollkorn', Georgia, 'Times New Roman', serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-text: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-ui: 'Schibsted Grotesk Variable', system-ui, sans-serif;
 
   --gutter: clamp(16px, 4vw, 48px);
   --container: 1240px;
@@ -484,6 +484,7 @@ a:hover .mount img,
   display: block;
   padding: 0 14px 0 13px;
   font-family: var(--font-display);
+  font-weight: 600;
   font-size: 1.3125rem;
   line-height: 42px;
   white-space: nowrap;
@@ -618,6 +619,7 @@ a:hover .mount img,
   display: block;
   padding: 6px 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(2.375rem, 11vw, 3.25rem);
   line-height: 1.2;
   text-decoration: none;
@@ -640,12 +642,6 @@ a:hover .mount img,
 .menu-foot {
   display: grid;
   gap: 14px;
-}
-.menu-foot p {
-  margin: 0;
-  text-align: center;
-  color: var(--quiet);
-  font-style: italic;
 }
 
 @media (max-width: 860px) {
@@ -700,6 +696,7 @@ a:hover .mount img,
 .foot-brand p {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.5rem, 2.2vw, 1.875rem);
   line-height: 1.2;
 }
@@ -741,6 +738,7 @@ a:hover .mount img,
 .foot-mark span {
   display: block;
   font-family: var(--font-display);
+  font-weight: 600;
   font-size: 15.2cqi;
   line-height: 0.86;
   letter-spacing: -0.02em;
@@ -753,135 +751,6 @@ a:hover .mount img,
   .foot-nav {
     grid-column: 1 / -1;
   }
-}
-
-/* ---- the waitlist dialog: the card (overlay.css .card.static) as the core of a mounted frame ---- */
-.waitlist {
-  padding: var(--bezel);
-  border: 0;
-  border-radius: var(--r-tray);
-  background: color-mix(in srgb, var(--paper-2) 88%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ring), var(--shadow-float);
-  overflow: visible;
-  max-width: none;
-  color: var(--ink);
-}
-.waitlist::backdrop {
-  background: color-mix(in srgb, var(--paper) 66%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .waitlist[open] {
-    animation: pop var(--mid) var(--ease);
-  }
-  .waitlist[open]::backdrop {
-    animation: fade var(--mid) var(--ease);
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-.waitlist .card {
-  width: min(100vw - 2 * var(--gutter) - 2 * var(--bezel), 460px);
-  padding: 40px 32px 30px;
-  border-radius: var(--r-core);
-  box-shadow: var(--highlight), var(--shadow-soft);
-}
-.waitlist .card-line {
-  font-family: var(--font-display);
-}
-.waitlist .card-form {
-  position: relative;
-  flex-wrap: wrap;
-  text-align: left;
-}
-.waitlist .card-form label {
-  position: static;
-  width: 100%;
-  height: auto;
-  margin: 0 0 2px 20px;
-  clip: auto;
-  overflow: visible;
-  white-space: normal;
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 0.9375rem;
-}
-.waitlist .card-form input {
-  min-height: 56px;
-  padding: 0 112px 0 20px;
-  border-radius: var(--r-pill);
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--ring-strong);
-  font-family: var(--font-text);
-}
-.waitlist .card-form input:focus-visible {
-  outline: 2px solid var(--pine);
-  outline-offset: 2px;
-}
-.waitlist .card-form button {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  min-height: 44px;
-  padding: 0 22px;
-  border-radius: var(--r-pill);
-  background: var(--pine);
-  font-family: var(--font-ui) !important;
-  font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0;
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease);
-}
-.waitlist .card-form button:hover {
-  background: var(--pine-deep);
-}
-.waitlist .card-form button:active {
-  transform: scale(0.98);
-}
-.waitlist .card-form button:hover,
-.waitlist .card-form button:focus-visible,
-.waitlist .card-links button:hover,
-.waitlist .card-links button:focus-visible {
-  outline-color: var(--pine);
-}
-.waitlist .card-links button {
-  color: var(--ink);
-  cursor: pointer;
-}
-.waitlist .card-links button:hover {
-  color: var(--pine);
-  text-decoration-color: var(--pine);
-}
-.waitlist-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), transform var(--mid) var(--ease);
-}
-.waitlist-close:hover {
-  background: var(--tray);
-  transform: rotate(90deg);
 }
 
 /* ---- the route crossfade (view transitions, Site.tsx); the nav holds still across it ------- */
@@ -906,10 +775,16 @@ main.page {
 .page-inner h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   font-size: clamp(2.75rem, 6vw, 5rem);
   line-height: 1.02;
   letter-spacing: -0.015em;
+}
+/* /legal: the date under the title */
+.legal-updated {
+  margin: 16px 0 0;
+  font-size: 0.9375rem;
+  color: var(--quiet);
 }
 .lede {
   margin: 20px 0 0;
@@ -1399,6 +1274,7 @@ main.page {
   max-width: 24em;
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.625rem, 3vw, 2.5rem);
   line-height: 1.3;
   letter-spacing: -0.005em;
@@ -1455,30 +1331,6 @@ main.page {
   .about-row > h2 {
     position: static;
     margin-bottom: 14px;
-  }
-}
-
-/* not found: the goblin in his frame and the way home */
-.lost {
-  align-items: center;
-  row-gap: 48px;
-}
-.lost-frame {
-  grid-column: 2 / 6;
-  aspect-ratio: 3 / 4;
-}
-.lost-text {
-  grid-column: 7 / 12;
-}
-.lost-text .btn {
-  margin-top: 36px;
-}
-@media (max-width: 760px) {
-  .lost-frame {
-    grid-column: 3 / 11;
-  }
-  .lost-text {
-    grid-column: 1 / -1;
   }
 }
 

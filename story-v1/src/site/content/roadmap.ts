@@ -1,4 +1,5 @@
-// The road to 1.0: placeholder items, no dates. `plan` is the planned order.
+// The road to 1.0, no dates. `plan` is the planned order. Now and Shipped follow the product repo's open and
+// merged pull requests; a stage with no items yet has no tab.
 
 import { links } from './links';
 
@@ -14,27 +15,26 @@ export interface RoadItem {
 }
 
 export const roadmapIntro = {
-  text: 'Placeholder items, to show how the road to 1.0 will be laid out. None of them is a promise.',
-  sample: true,
+  text: 'What we are building now, and what has already shipped on the way to 1.0.',
+  sample: false,
 };
 
 // how feature requests come in
 export const requests = {
-  text: 'Feature requests go through Discord.',
+  text: 'Missing something? Ask for it on',
   link: links.discord,
 };
 
 const item = (id: string, title: string, line: string, stage: Stage, plan: number): RoadItem => ({
-  id, title, line, stage, plan, sample: true,
+  id, title, line, stage, plan, sample: false,
 });
 
 export const roadItems: RoadItem[] = [
-  item('a', 'Sample item A', 'Placeholder line about an item being worked on.', 'now', 1),
-  item('b', 'Sample item B', 'Placeholder line about an item being worked on.', 'now', 2),
-  item('c', 'Sample item C', 'Placeholder line about an item coming next.', 'next', 3),
-  item('d', 'Sample item D', 'Placeholder line about an item coming next.', 'next', 4),
-  item('e', 'Sample item E', 'Placeholder line about an item coming next.', 'next', 5),
-  item('f', 'Sample item F', 'Placeholder line about a later item.', 'later', 6),
-  item('g', 'Sample item G', 'Placeholder line about a later item.', 'later', 7),
-  item('h', 'Sample item H', 'Placeholder line about a shipped item.', 'shipped', 0),
+  item('handouts', 'Handouts', 'A card editor for letters, items, monsters and notices, to print or save as pictures.', 'now', 1),
+  item('water', 'Water', 'Clear water that fills the low ground of a map and shows how deep it is.', 'now', 2),
+  item('stairs', 'Stairs between levels', 'Straight, curved and spiral stairs join the floors of one map.', 'shipped', 1),
+  item('sound', 'Sound at the table', 'Music for the lobby, the table and combat, and placed sounds that dull through walls.', 'shipped', 2),
+  item('sheets', 'Discord and D&D Beyond', 'Sign in with Discord, and link D&D Beyond sheets through Beyond20.', 'shipped', 3),
+  item('recordings', 'Session recordings', 'Each session is recorded, so the DM can play it back on the table.', 'shipped', 4),
+  item('fog', 'Live fog of war', 'The map clears as the party explores, or by hand with a brush.', 'shipped', 5),
 ];

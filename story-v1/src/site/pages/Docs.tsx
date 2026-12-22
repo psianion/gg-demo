@@ -6,7 +6,8 @@ import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow, Mount, useMarker } from '../ui';
 import { docGroups, docPages, docsIntro, placeholderBody } from '../content/docs';
-import { BETA_STARTS } from '../content/home';
+import { guides } from '../content/guides';
+import { links } from '../content/links';
 
 // /docs: the guide groups; /docs/:slug: one article. Both sit beside the tree, which is a sidebar on
 // a wide window and a collapsible list on a phone.
@@ -48,7 +49,13 @@ function Landing() {
             {docsIntro.text} <Sample on={docsIntro.sample} />
           </p>
         ) : (
-          <p className="lede">The first guides arrive with the closed beta in {BETA_STARTS}.</p>
+          <p className="lede">
+            There are no guides yet. Until they are written, ask us on{' '}
+            <a href={links.discord.href} className="ul">
+              Discord
+            </a>
+            .
+          </p>
         )}
       </header>
       <ul className="docs-groups" data-reveal>
@@ -92,12 +99,35 @@ function Article({ slug }: { slug: string }) {
         <p className="lede">{page.summary}</p>
       </header>
       <div className="prose">
-        {placeholderBody.paragraphs.map((t, n) => (
-          <p key={t}>
-            {t}
-            {n === placeholderBody.paragraphs.length - 1 && <Sample on={page.sample || placeholderBody.sample} />}
-          </p>
-        ))}
+        {guides[slug]
+          ? guides[slug].map((s, n) => (
+              <section key={n}>
+                {s.heading && <h2>{s.heading}</h2>}
+                {s.body.map((b, k) =>
+                  typeof b === 'string' ? (
+                    <p key={k}>{b}</p>
+                  ) : 'steps' in b ? (
+                    <ol key={k}>
+                      {b.steps.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul key={k}>
+                      {b.points.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ul>
+                  ),
+                )}
+              </section>
+            ))
+          : placeholderBody.paragraphs.map((t, n) => (
+              <p key={t}>
+                {t}
+                {n === placeholderBody.paragraphs.length - 1 && <Sample on={page.sample || placeholderBody.sample} />}
+              </p>
+            ))}
       </div>
       <nav className="docs-pager" aria-label="Previous and next guide">
         {prev && (

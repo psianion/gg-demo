@@ -1,23 +1,41 @@
-# Good Goblin — story site
+# Good Goblin site
 
-The brand story site for Good Goblin: a scroll-driven animated short that introduces the product before the closed beta, ending on the game board itself with no cut.
+The website for Good Goblin, a free, open-source virtual tabletop: a homepage whose island hero plays a scroll-driven story, plus guides, changelog, roadmap and about pages.
 
-- `story/` — the site (Vite + React + Three.js/react-three-fiber + GSAP ScrollTrigger + Lenis)
-- `docs/story.md` — the film script
-- `docs/art-direction.md` — the visual grammar (normal world vs. behind the curtain)
-- `docs/plan.md` — stack decision, architecture, build order, current status
-- `docs/skeleton-spec.md` — the implementation contract for the current pencil-skeleton milestone
+- `story-v1/`: the site (Vite, React, three.js with react-three-fiber, GSAP ScrollTrigger, Lenis). This is the only app in the repo.
+- `blender/`: the scripts that build the island, the characters and their animation. They need Blender.
 
 ## Run
 
 ```
-cd story
+cd story-v1
 npm install
-npm run dev     # http://localhost:5180
+npm run dev     # http://127.0.0.1:5181
 ```
 
-`npm run build` type-checks and bundles.
+`npm run build` type-checks and bundles. There are no other tests.
 
-## Current state
+## Where things are
 
-Milestone 1+2 (pencil skeleton) is complete: the entire film — every chapter, camera move, freeze, and transition — plays as black line-work on paper, scrubbed by scroll. No color, no textures yet; that is deliberate. Next step is pacing/camera review, then the art pass. See `docs/plan.md`.
+In `story-v1/src/`:
+
+- `Home.tsx`: the homepage hero. `Story.tsx`: the scroll story, loaded when the visitor clicks "See for yourself".
+- `island/`: the 3D island and each part of the story on it (docking, chips, table, room).
+- `stage/`: the canvas, the camera and the visitor's choices. The story runs on one scroll value, `u`, from 0 to 18.
+- `hero/film/`: the pencil lines the island is drawn with, and the hero's camera framing.
+- `ui/`: the text and controls over the canvas, and the end card.
+- `site/`: every other page. All page copy is in `site/content/`; anything marked `sample: true` is a placeholder.
+
+Open `/?island=1` to see the island kit on its own.
+
+## 3D assets
+
+The scripts write to `blender/out/kit/` (not in git). The site loads the copies in `story-v1/public/models/kit/`. `node blender/fetch_kits.mjs` downloads the model packs the scripts need. Each script says how to run it in its first lines.
+
+## 404 art
+
+The 404 page has no 3D on it. The pictures in `story-v1/public/art/404/` are made ahead of time: `story-v1/mockups/404/bake/` photographs the goblin and writes the die's motion, and `story-v1/mockups/404/paint/` paints the camp. Each says how to run it in its first lines. The signpost's boards are a list in `story-v1/src/site/content/notfound.ts`.
+
+## Older references
+
+`docs/` is not in git, so code comments that cite a file in `docs/` or a "plan step" point to notes you may not have. The first version of the site (`story/`) and the old pencil film have been removed; they are in the git history up to `6af3b65`.

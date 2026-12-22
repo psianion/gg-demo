@@ -2,6 +2,8 @@
 // major pull requests. The ones below are placeholders: their versions carry "-sample" so none can be
 // mistaken for a real release, and a production build leaves them out.
 
+import { listed } from './listed';
+
 export interface Release {
   version: string;
   kind: 'Update' | 'Hotfix';
@@ -44,4 +46,4 @@ const allReleases: Release[] = [
 ];
 
 // shown while the site runs in development; a production build lists only real releases
-export const releases = allReleases.filter((r) => !r.sample || import.meta.env.DEV);
+export const releases = allReleases.filter(listed);

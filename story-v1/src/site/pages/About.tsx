@@ -2,13 +2,14 @@ import Sample from '../Sample';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow } from '../ui';
 import { aboutSections, signOff } from '../content/about';
-import { licence, links } from '../content/links';
+import { contact, licence } from '../content/links';
+import { listed } from '../content/listed';
 
 // /about: a large lead (the hero's own true lines), then each section with its heading on the left and
 // its text on the right, the sign-off, how to get in touch and the licence. Words from content/about.ts.
 
 export default function About() {
-  usePageMeta('About', 'Why Good Goblin is a free, open-source virtual tabletop that keeps your table on your own machine: where it started, how it is designed and what it commits to.');
+  usePageMeta('About', 'Why Good Goblin makes free, open-source VTT tools that keep your table on your own machine: where it started, how it is designed and what it commits to.');
   useReveal();
   return (
     <div className="wrap page-inner">
@@ -16,7 +17,7 @@ export default function About() {
         <h1>About</h1>
       </header>
       <p className="about-lead">
-        A free, open-source virtual tabletop, built for D&amp;D and ready for any tabletop RPG. Dynamic lighting, live
+        Free, open-source VTT tools, built for D&amp;D and ready for any tabletop RPG. Dynamic lighting, live
         fog of war, multi-level maps and full control of your table. Hosted on your own machine. Players join in the
         browser, with nothing to install.
       </p>
@@ -34,19 +35,21 @@ export default function About() {
             </div>
           </section>
         ))}
-        <section className="grid about-row" aria-label="Sign-off" data-reveal>
-          <div>
-            <p className="sign-off">
-              {signOff.text}
-              <Sample on={signOff.sample} />
-            </p>
-          </div>
-        </section>
+        {listed(signOff) && (
+          <section className="grid about-row" aria-label="Sign-off" data-reveal>
+            <div>
+              <p className="sign-off">
+                {signOff.text}
+                <Sample on={signOff.sample} />
+              </p>
+            </div>
+          </section>
+        )}
         <section className="grid about-row" aria-labelledby="ab-contact" data-reveal>
           <h2 id="ab-contact">Get in touch</h2>
           <div>
             <ul className="contact">
-              {[links.github, links.discord, links.email].map((l) => (
+              {contact.map((l) => (
                 <li key={l.label}>
                   <a className="btn quiet" href={l.href}>
                     {l.label} <Arrow />
@@ -54,11 +57,11 @@ export default function About() {
                 </li>
               ))}
             </ul>
-            <Sample on={links.github.sample || links.discord.sample || links.email.sample} />
+            <Sample on={contact.some((l) => l.sample)} />
           </div>
         </section>
         <section className="grid about-row" aria-labelledby="ab-licence" data-reveal>
-          <h2 id="ab-licence">Licence</h2>
+          <h2 id="ab-licence">License</h2>
           <div>
             <p>
               {licence.text}

@@ -23,8 +23,6 @@ function remap(x: number, from: 0 | 1): number {
 }
 /** u for a scroll position in viewports */
 export const uOf = (s: number) => remap(s, 1);
-/** scroll position in viewports for a u */
-export const sOf = (u: number) => remap(u, 0);
 
 export const clock = {
   target: 0,

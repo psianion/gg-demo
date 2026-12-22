@@ -1,5 +1,5 @@
-/* The DOM over the stage. Ink on paper, the same hand as the hero: Metamorphous for the
-   voice, Vollkorn for anything longer, brass for the one active accent. Every value
+/* The DOM over the stage. Ink on paper, the same hand as the hero: Bricolage Grotesque for the
+   voice, Schibsted Grotesk for anything longer, brass for the one active accent. Every value
    that moves is written by the frame hook; CSS only holds the resting layout. */
 
 #overlay {
@@ -9,7 +9,8 @@
   pointer-events: none;
   color: var(--line);
 }
-#overlay button {
+#overlay button,
+#overlay a {
   pointer-events: auto;
   font: inherit;
   color: inherit;
@@ -24,7 +25,8 @@
   margin: 0;
   max-width: min(86vw, 760px);
   text-align: center;
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.25rem, 2.1vw, 1.9rem);
   line-height: 1.25;
   opacity: 0;
@@ -108,7 +110,8 @@
   }
 }
 .chip-label {
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.82rem;
   letter-spacing: 0.02em;
   opacity: 0.72;
@@ -174,7 +177,8 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.95rem;
   text-align: center;
   opacity: 0;
@@ -211,8 +215,8 @@
 .d20 text {
   fill: currentColor;
   stroke: none;
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
+  font-family: var(--font-ui);
+  font-weight: 600;
   font-size: 8.5px;
 }
 .turn-pill > span:nth-child(2) .d20,
@@ -231,7 +235,8 @@
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
   color: var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.92rem;
   max-width: 0;
   overflow: hidden;
@@ -267,7 +272,8 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.2px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.78rem;
   color: #9a4a12;
   white-space: nowrap;
@@ -277,8 +283,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
+  font-family: var(--font-ui);
+  font-weight: 600;
   font-size: clamp(2rem, 3.4vw, 3.2rem);
   color: #9a4a12;
   text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper), 0 0 1px var(--paper);
@@ -291,8 +297,8 @@
   }
 }
 
-/* ---- the waitlist chip, top right for the whole pinned stage ---------------------- */
-.wait-chip {
+/* ---- the Discord chip, top right for the whole pinned stage ---------------------- */
+.join-chip {
   position: absolute;
   top: 18px;
   right: clamp(16px, 2.4vw, 34px);
@@ -301,14 +307,16 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.88rem;
+  text-decoration: none;
   opacity: 0;
   visibility: hidden;
   transition: box-shadow 0.2s;
 }
-.wait-chip:hover,
-.wait-chip:focus-visible {
+.join-chip:hover,
+.join-chip:focus-visible {
   outline: none;
   box-shadow: 0 0 0 1.5px var(--line), 0 0 0 4px #b0913f;
 }
@@ -339,7 +347,7 @@
   padding: 0 16px;
 }
 .pc-top b {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-ui);
   letter-spacing: 0.06em;
 }
 .pc-tabs {
@@ -392,8 +400,8 @@
 }
 .pc-right h4 {
   margin: 0 0 6px;
-  font-family: 'Metamorphous', serif;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: 500;
 }
 .pc-right p {
   margin: 0;
@@ -418,7 +426,7 @@
   z-index: -1;
 }
 
-/* ---- the card: where you join --------------------------------------------------- */
+/* ---- the end card: where you join --------------------------------------------------- */
 /* in the story the card and the goblin behind it move as one (Overlay.tsx writes the stack's transform) */
 .card-stack {
   position: absolute;
@@ -471,56 +479,26 @@
 }
 .card-line {
   margin: 0 0 18px;
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 1.05rem;
   line-height: 1.35;
 }
-.card-form {
-  display: flex;
-  gap: 8px;
-}
-.card-form input {
-  flex: 1;
-  min-width: 0;
-  padding: 11px 12px;
-  border: 0;
-  border-radius: 3px;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--line);
-  font: inherit;
-  font-family: var(--font-quiet);
-  font-size: 1rem;
-  color: inherit;
-}
-.card-form input::placeholder {
-  color: var(--quiet, #4a4844);
-  opacity: 0.8;
-}
-.card-form input:focus-visible {
-  outline: 2px solid #b0913f;
-  outline-offset: 2px;
-}
-.card-form button {
-  padding: 0 20px;
-  border: 0;
+.card-join {
+  display: block;
+  padding: 12px 20px;
   border-radius: 3px;
   background: var(--line);
   color: var(--paper) !important;
-  font-family: 'Cinzel', serif !important;
-  font-weight: 700;
+  font-family: var(--font-ui) !important;
+  font-weight: 600 !important;
   letter-spacing: 0.08em;
+  text-decoration: none;
 }
-.card-form button:hover,
-.card-form button:focus-visible {
+.card-join:hover,
+.card-join:focus-visible {
   outline: 2px solid #b0913f;
   outline-offset: 2px;
-}
-.card-done {
-  margin: 0;
-  padding: 11px 0;
-  font-family: var(--font-quiet);
-  font-style: italic;
-  font-size: 1.05rem;
 }
 .card-links {
   display: flex;
@@ -574,7 +552,7 @@
     min-width: 170px;
     font-size: 0.88rem;
   }
-  .wait-chip {
+  .join-chip {
     top: 12px;
     right: 12px;
     font-size: 0.8rem;
@@ -590,14 +568,4 @@
   .pc-session {
     display: none;
   }
-}
-
-/* the same card in the site's "Get early access" dialog */
-.card.static {
-  position: relative;
-  left: auto;
-  top: auto;
-  margin: 0 auto;
-  visibility: visible;
-  opacity: 1;
 }

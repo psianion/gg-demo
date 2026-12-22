@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { frameHooks, live, nav, room, sceneOut, table } from '../stage/bus';
+import { frameHooks, live, room, sceneOut, table } from '../stage/bus';
 import { NAMES } from '../island/table';
 import { themeTo } from '../site/theme';
 import { clock } from '../stage/clock';
 import { lerp, seg, settle, smooth, window01 } from '../stage/ease';
 import { click, shownAs, storyVisit, type Chip } from '../stage/state';
 import { Glyph } from './Glyph';
-import WaitlistCard from './WaitlistCard';
+import { links } from '../site/content/links';
+import EndCard from './EndCard';
 import './overlay.css';
 
 // The DOM over the canvas. Everything here is shown, hidden and moved by u in ONE
@@ -21,7 +22,7 @@ const CAPTIONS: Cap[] = [
   // pill's)
   { a: 8.4, b: 10.1, text: 'Your players sit down. The table’s already set.', cue: 0 },
   { a: 12.6, b: 12.98, text: 'You’re welcome.', small: true, cue: 2 },
-  { a: 13.5, b: 15.05, text: 'Runs on the DM’s machine. Nothing for players to install.' },
+  { a: 13.5, b: 15.05, text: 'Runs on the GM’s machine. Nothing for players to install.' },
   { a: 15.1, b: 16.15, text: 'They never see me. That’s the job.' },
 ];
 const ROOM_U = 13; // captions from here are over the room (island/room.ts)
@@ -57,7 +58,7 @@ export default function Overlay() {
     };
     const at = (p: { x: number; y: number }, e: HTMLElement, dy: number) =>
       (e.style.transform = `translate(${((p.x + 1) / 2) * el.clientWidth}px, ${((1 - p.y) / 2) * el.clientHeight + dy}px) translate(-50%, 0)`);
-    const wait = q('.wait-chip');
+    const join = q('.join-chip');
     const chrome = q('.product');
     const chromeParts = [...chrome.querySelectorAll<HTMLElement>('[data-from]')];
     const dim = q('.product-dim');
@@ -150,8 +151,8 @@ export default function Overlay() {
       pill.style.visibility = po > 0.001 ? 'visible' : 'hidden';
 
       const wo = window01(u, 0.35, 16.95, 0.25);
-      wait.style.opacity = String(wo);
-      wait.style.visibility = wo > 0.001 ? 'visible' : 'hidden';
+      join.style.opacity = String(wo);
+      join.style.visibility = wo > 0.001 ? 'visible' : 'hidden';
 
       // Beat 5: the island becomes the product canvas — chrome draws in, then dims
       const ci = seg(u, 16.85, 17.25);
@@ -239,9 +240,9 @@ export default function Overlay() {
         20
       </b>
 
-      <button type="button" className="wait-chip" onClick={() => nav.go(17.9, { duration: 2.6 })}>
-        Join the waitlist
-      </button>
+      <a className="join-chip" href={links.discord.href}>
+        Join the Discord
+      </a>
 
       <div className="product" aria-hidden="true">
         <div className="pc-top" data-from="top">
@@ -277,7 +278,7 @@ export default function Overlay() {
           alt=""
           aria-hidden="true"
         />
-        <WaitlistCard peek />
+        <EndCard />
       </div>
     </div>
   );

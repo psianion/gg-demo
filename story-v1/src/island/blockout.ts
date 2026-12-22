@@ -222,7 +222,7 @@ function coast(slab: THREE.BufferGeometry, b: number[], r: () => number) {
 export function strokesOf(geometry: THREE.BufferGeometry, threshold: number, size: number): Float32Array {
   // the hand's wobble is sized for what the lens sees, so the solid is drawn at display size and put back
   const shown = geometry.clone().scale(size, size, size);
-  const line = sketch(shown, threshold).children[1] as LineSegments2;
+  const line = sketch(shown, threshold);
   const data = (line.geometry.getAttribute('instanceStart') as THREE.InterleavedBufferAttribute).data.array;
   const out = Float32Array.from(data, (v) => v / size);
   line.geometry.dispose();
@@ -260,7 +260,7 @@ export function createBlockout(plan: Plan, size: number): Blockout {
   const U: Uniforms = { uFront: { value: REACH }, uDrawn: { value: -REACH - LINGER } };
 
   // any stroke from the old hand carries the shared pencil material, kept at the right weight on resize
-  const pencil = (sketch(new THREE.BoxGeometry(1, 1, 1)).children[1] as LineSegments2).material;
+  const pencil = sketch(new THREE.BoxGeometry(1, 1, 1)).material;
   const tone = new THREE.ShaderMaterial({
     uniforms: U,
     vertexShader: /* glsl */ `
