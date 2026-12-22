@@ -13,11 +13,9 @@ import { IconContext } from '@phosphor-icons/react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { WaitlistProvider, useWaitlist } from './Waitlist';
 import Sample from './Sample';
-import { Arrow, reducedMotion, scroller, useMarker } from './ui';
+import { JoinDiscord, reducedMotion, scroller, useMarker } from './ui';
 import { licence, links } from './content/links';
-import { BETA_STARTS } from './content/home';
 import './site.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -45,7 +43,6 @@ const ICONS = { weight: 'light' as const, size: 20 };
 // small pine bar slides under the current page. On a phone the pill holds the name and the menu button,
 // whose two lines turn into an X; the menu opens over the whole screen.
 function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => void }) {
-  const join = useWaitlist();
   const { pathname } = useLocation();
   const list = useRef<HTMLElement>(null);
   useMarker(list, 'a[aria-current="page"]', pathname);
@@ -71,9 +68,7 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
             </ul>
             <span className="nav-bar" aria-hidden="true" />
           </nav>
-          <button type="button" className="btn btn-sm nav-join" onClick={join}>
-            Get early access <Arrow />
-          </button>
+          <JoinDiscord className="btn btn-sm nav-join" />
           <button
             type="button"
             className={`menu-btn${menu ? ' open' : ''}`}
@@ -93,7 +88,6 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
 
 // the phone menu: paper glass over the whole screen, the links rising in one after another
 function Menu({ open, close }: { open: boolean; close: () => void }) {
-  const join = useWaitlist();
   const first = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -116,33 +110,20 @@ function Menu({ open, close }: { open: boolean; close: () => void }) {
         </ul>
       </nav>
       <div className="menu-foot" style={{ '--i': NAV.length + 1 } as CSSProperties}>
-        <button
-          type="button"
-          className="btn btn-lg"
-          onClick={() => {
-            close();
-            join();
-          }}
-        >
-          Get early access <Arrow />
-        </button>
-        <p>Closed beta starts {BETA_STARTS}</p>
+        <JoinDiscord className="btn btn-lg" />
       </div>
     </div>
   );
 }
 
 function Footer() {
-  const join = useWaitlist();
   return (
     <footer className="site-footer">
       <div className="wrap">
         <div className="foot-top">
           <div className="foot-brand">
             <p>A free, open-source virtual tabletop for D&amp;D and any tabletop RPG.</p>
-            <button type="button" className="btn quiet" onClick={join}>
-              Get early access <Arrow />
-            </button>
+            <JoinDiscord className="btn quiet" />
           </div>
           <nav className="foot-nav" aria-label="Footer">
             <div>
@@ -275,7 +256,7 @@ function Layout() {
 
   return (
     <IconContext.Provider value={ICONS}>
-      <WaitlistProvider>
+      <>
         <a className="skip" href="#main">
           Skip to content
         </a>
@@ -289,8 +270,9 @@ function Layout() {
         <div inert={menu}>
           <Footer />
         </div>
-        <ScrollRestoration />
-      </WaitlistProvider>
+        {/* every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll */}
+        <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
+      </>
     </IconContext.Provider>
   );
 }

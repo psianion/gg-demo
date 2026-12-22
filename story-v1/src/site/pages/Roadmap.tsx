@@ -8,14 +8,15 @@ import { requests, roadItems, roadmapIntro, type Stage } from '../content/roadma
 // thumb slides to the chosen tab, and on every filter the rows glide from where they were to where they
 // now are (FLIP); new rows fade in.
 
-const TABS: { id: 'all' | Stage; label: string }[] = [
+const ALL_TABS: { id: 'all' | Stage; label: string }[] = [
   { id: 'all', label: 'All' },
   { id: 'now', label: 'Now' },
   { id: 'next', label: 'Next' },
   { id: 'later', label: 'Later' },
   { id: 'shipped', label: 'Shipped' },
 ];
-const STAGE_LABEL = Object.fromEntries(TABS.map((t) => [t.id, t.label])) as Record<Stage, string>;
+const TABS = ALL_TABS.filter((t) => t.id === 'all' || roadItems.some((r) => r.stage === t.id));
+const STAGE_LABEL = Object.fromEntries(ALL_TABS.map((t) => [t.id, t.label])) as Record<Stage, string>;
 const STAGE_ORDER: Stage[] = ['now', 'next', 'later', 'shipped'];
 const EASE = 'cubic-bezier(0.32, 0.72, 0, 1)'; // site.css --ease
 
@@ -52,10 +53,10 @@ function useFlip(list: RefObject<HTMLUListElement | null>, key: string) {
 }
 
 export default function Roadmap() {
-  const [tab, setTab] = useState<(typeof TABS)[number]['id']>('all');
+  const [tab, setTab] = useState<'all' | Stage>('all');
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
-  usePageMeta('Road to 1.0', 'The Good Goblin roadmap to 1.0: what is being built now, next and later. Request features on Discord.');
+  usePageMeta('Road to 1.0', 'The Good Goblin roadmap to 1.0: what is being built now and what has shipped. Request features on Discord.');
   useReveal();
   useFlip(list, tab);
 

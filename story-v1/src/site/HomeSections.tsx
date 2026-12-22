@@ -16,11 +16,9 @@ import {
   type Icon,
 } from '@phosphor-icons/react';
 import Sample from './Sample';
-import JoinInline from './JoinInline';
-import { Arrow, Mount } from './ui';
+import { Arrow, JoinDiscord, Mount } from './ui';
 import { useReveal } from './meta';
 import {
-  BETA_STARTS,
   closingPicture,
   features,
   products,
@@ -35,7 +33,7 @@ import { groupHref, guideHref, hasGuide } from './content/docs';
 // The homepage below the hero, each section its own layout: why (an editorial statement over a short
 // staggered run), the products (a bento of mounted frames), at the table (demo slots in a 2:1 then 1:2
 // rhythm), the smaller things (the page's one marquee), start here (numbered pills on a switchback
-// route) and the close (the date set large, the campfire, the waitlist field). Words: content/home.ts.
+// route) and the close (the invitation set large, the campfire, the way in to the Discord). Words: content/home.ts.
 
 const SMALL_ICON: Record<SmallFeature['icon'], Icon> = {
   dice: DiceFive,
@@ -175,7 +173,7 @@ export default function HomeSections() {
       <section className="hs hs-small" aria-labelledby="hs-small">
         <div className="wrap" data-reveal>
           <h2 id="hs-small" className="hs-title">
-            And everything else a DM reaches for <Sample on={smallFeatures.some((s) => s.sample)} />
+            And everything else a DM reaches for
           </h2>
         </div>
         <div className="marquee" data-reveal>
@@ -223,17 +221,17 @@ export default function HomeSections() {
         </div>
       </section>
 
-      {/* the close: the date set large, the goblin at his fire, the waitlist field */}
+      {/* the close: the invitation set large, the goblin at his fire, the way in to the Discord */}
       <section className="wrap hs hs-close" aria-labelledby="hs-close">
         <div data-reveal>
           <h2 id="hs-close" className="close-title">
-            <span>Closed beta starts</span> <span>{BETA_STARTS}</span>
+            <span>Pull up a chair</span> <span>on our Discord</span>
           </h2>
         </div>
         <div className="close-row" data-reveal>
           <div className="close-join">
-            <p>The Dungeon Master&rsquo;s backstage. We&rsquo;re opening to a few tables first, so save yours.</p>
-            <JoinInline />
+            <p>Ask a question, request a feature or get help hosting your first table. It all happens there.</p>
+            <JoinDiscord className="btn btn-lg" />
           </div>
           <Mount className="close-frame">
             <Img p={closingPicture} />

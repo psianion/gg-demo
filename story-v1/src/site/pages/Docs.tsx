@@ -6,7 +6,7 @@ import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow, Mount, useMarker } from '../ui';
 import { docGroups, docPages, docsIntro, placeholderBody } from '../content/docs';
-import { BETA_STARTS } from '../content/home';
+import { links } from '../content/links';
 
 // /docs: the guide groups; /docs/:slug: one article. Both sit beside the tree, which is a sidebar on
 // a wide window and a collapsible list on a phone.
@@ -48,7 +48,13 @@ function Landing() {
             {docsIntro.text} <Sample on={docsIntro.sample} />
           </p>
         ) : (
-          <p className="lede">The first guides arrive with the closed beta in {BETA_STARTS}.</p>
+          <p className="lede">
+            There are no guides yet. Until they are written, ask us on{' '}
+            <a href={links.discord.href} className="ul">
+              Discord
+            </a>
+            .
+          </p>
         )}
       </header>
       <ul className="docs-groups" data-reveal>

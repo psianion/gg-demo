@@ -1,6 +1,8 @@
 // The guides: the planned tree (docs/2026-11-24-guides-to-write.md). Every page is a Sample stand-in until
 // its guide is written; then its flag comes off. Slugs are the URL: /docs/<slug>.
 
+import { listed } from './listed';
+
 export interface DocPage {
   slug: string;
   title: string;
@@ -108,9 +110,7 @@ export const placeholderBody = {
   sample: true,
 };
 
-// Sample guides are listed while the site runs in development, so the layout can be reviewed. A
-// production build lists only written guides (sample: false), and leaves out a group with none.
-const listed = (p: DocPage) => !p.sample || import.meta.env.DEV;
+// a production build lists only written guides (listed.ts), and leaves out a group with none
 export const docGroups: DocGroup[] = allGroups
   .map((g) => ({ ...g, pages: g.pages.filter(listed) }))
   .filter((g) => g.pages.length > 0);

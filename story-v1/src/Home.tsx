@@ -11,11 +11,9 @@ import { seg, smooth } from './stage/ease';
 import { click, shownAs, type Weather } from './stage/state';
 import { themeSettle, themeTo } from './site/theme';
 import { Glyph } from './ui/Glyph';
-import { useWaitlist } from './site/Waitlist';
 import { usePageMeta } from './site/meta';
-import { BETA_STARTS } from './site/content/home';
 import HomeSections from './site/HomeSections';
-import { Arrow, scroller } from './site/ui';
+import { Arrow, JoinDiscord, scroller } from './site/ui';
 import './home.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -128,7 +126,6 @@ export default function Home() {
   const curtain = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
-  const join = useWaitlist();
   usePageMeta();
 
   // the story: 'rest' is the ordinary page, 'moving' the way in or out, 'story' while it is mounted
@@ -487,7 +484,6 @@ export default function Home() {
         <div className="wrap grid home-grid">
           <div className="home-text" ref={text}>
             <div className="home-lift" ref={lift}>
-              <p className="home-beta">Closed beta, {BETA_STARTS}</p>
               <h1 id="home-title" ref={title}>
                 Good Goblin
               </h1>
@@ -497,9 +493,7 @@ export default function Home() {
                 <span>Hosted on your own machine. Players join in the browser, with nothing to install.</span>
               </p>
               <div className="home-actions">
-                <button type="button" className="btn btn-lg" onClick={join}>
-                  Get early access <Arrow />
-                </button>
+                <JoinDiscord className="btn btn-lg" />
                 <Link to="/docs" className="btn btn-lg quiet">
                   Read the guides <Arrow />
                 </Link>
@@ -514,7 +508,7 @@ export default function Home() {
       </section>
       {story && (
         <Suspense fallback={null}>
-          <Story home={hero} island={island} ready={ready.current} onBack={back} />
+          <Story home={hero} island={island} ready={ready} onBack={back} />
         </Suspense>
       )}
       <HomeSections />

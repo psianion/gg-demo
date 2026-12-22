@@ -1,8 +1,5 @@
 // The homepage sections below the hero. "Why" holds only what is true today (confirmed by Nayan,
-// 2026-11-24); everything else is a Sample stand-in.
-
-// when the closed beta starts, as the hero, the closing band and the footer read it
-export const BETA_STARTS = 'December 2026';
+// 2026-11-24); every other line was checked against the product's code on 2026-12-22.
 
 export interface Item {
   title: string;
@@ -37,7 +34,7 @@ export const products: Product[] = [
     title: 'Map editor',
     line: 'Build battle maps with walls, dynamic lighting and multiple levels, ready before the session.',
     docs: 'map-editor',
-    sample: true,
+    sample: false,
     picture: {
       src: '/images/map-editor.jpg',
       width: 1400,
@@ -50,7 +47,7 @@ export const products: Product[] = [
     title: 'Live table',
     line: 'Run the night with live fog of war and full control over what every player sees.',
     docs: 'live-table',
-    sample: true,
+    sample: false,
     picture: {
       src: '/images/live-table.jpg',
       width: 1100,
@@ -63,7 +60,7 @@ export const products: Product[] = [
     title: 'Discord bot',
     line: 'Bring the party in online and keep them together between sessions, in your own server.',
     docs: 'discord-bot',
-    sample: true,
+    sample: false,
     picture: {
       src: '/images/discord-bot.jpg',
       width: 1400,
@@ -79,25 +76,26 @@ export interface Feature extends Item {
   guide: string;
 }
 export const features: Feature[] = [
-  { title: 'Dynamic lighting', product: 'Map editor and live table', line: 'Torches, lanterns and spells light the scene, and walls throw real shadows.', guide: 'dynamic-lighting', sample: true },
-  { title: 'Live fog of war', product: 'Live table', line: 'The map reveals itself as the party explores, live, for every player at once.', guide: 'fog-of-war', sample: true },
-  { title: 'Multi-level maps', product: 'Map editor', line: 'Towers, dungeons and cellars as floors of one map, with the party moving between them.', guide: 'multi-level-maps', sample: true },
-  { title: 'Full DM control', product: 'Live table', line: 'Set the table up your way, and decide what each player sees and can touch.', guide: 'dm-controls', sample: true },
+  { title: 'Dynamic lighting', product: 'Map editor and live table', line: 'Walls throw real shadows, and a torch lights the way for whoever carries it.', guide: 'dynamic-lighting', sample: false },
+  { title: 'Live fog of war', product: 'Live table', line: 'The map clears as the party explores, or by hand with a brush.', guide: 'fog-of-war', sample: false },
+  { title: 'Multi-level maps', product: 'Map editor', line: 'Towers, dungeons and cellars as floors of one map, joined by stairs the party can walk.', guide: 'multi-level-maps', sample: false },
+  { title: 'Full DM control', product: 'Live table', line: 'Decide what the party sees, hand a letter to one player, and undo a slip mid-session.', guide: 'dm-controls', sample: false },
 ];
 
 // the smaller table features; `icon` names the glyph the page draws beside each
-export interface SmallFeature extends Item {
+export interface SmallFeature {
+  title: string;
   icon: 'dice' | 'initiative' | 'ruler' | 'handout' | 'condition' | 'pin' | 'notes' | 'sound';
 }
 export const smallFeatures: SmallFeature[] = [
-  { title: 'Dice roller', line: 'Placeholder line.', icon: 'dice', sample: true },
-  { title: 'Initiative tracker', line: 'Placeholder line.', icon: 'initiative', sample: true },
-  { title: 'Grid and measuring', line: 'Placeholder line.', icon: 'ruler', sample: true },
-  { title: 'Handouts', line: 'Placeholder line.', icon: 'handout', sample: true },
-  { title: 'Token conditions', line: 'Placeholder line.', icon: 'condition', sample: true },
-  { title: 'Map pins', line: 'Placeholder line.', icon: 'pin', sample: true },
-  { title: 'Session notes', line: 'Placeholder line.', icon: 'notes', sample: true },
-  { title: 'Ambient sound', line: 'Placeholder line.', icon: 'sound', sample: true },
+  { title: 'Dice roller', icon: 'dice' },
+  { title: 'Initiative tracker', icon: 'initiative' },
+  { title: 'Grid and measuring', icon: 'ruler' },
+  { title: 'Handouts', icon: 'handout' },
+  { title: 'Token conditions', icon: 'condition' },
+  { title: 'Map pins', icon: 'pin' },
+  { title: 'Session notes', icon: 'notes' },
+  { title: 'Ambient sound', icon: 'sound' },
 ];
 
 // start here: six steps, each into the guides; `guide` is a docs page slug
@@ -105,12 +103,12 @@ export interface Step extends Item {
   guide: string;
 }
 export const steps: Step[] = [
-  { title: 'Install', line: 'Placeholder step.', guide: 'install', sample: true },
-  { title: 'Host your first table', line: 'Placeholder step.', guide: 'host-your-first-table', sample: true },
-  { title: 'Invite your players', line: 'Placeholder step.', guide: 'invite-your-players', sample: true },
-  { title: 'Make your first map', line: 'Placeholder step.', guide: 'your-first-map', sample: true },
-  { title: 'Run a session', line: 'Placeholder step.', guide: 'running-a-session', sample: true },
-  { title: 'Add the bot', line: 'Placeholder step.', guide: 'add-the-bot', sample: true },
+  { title: 'Install', line: 'Start it on your computer with Docker.', guide: 'install', sample: false },
+  { title: 'Host your first table', line: 'Make a campaign and get its invite link.', guide: 'host-your-first-table', sample: false },
+  { title: 'Invite your players', line: 'Send the link. It opens in the browser.', guide: 'invite-your-players', sample: false },
+  { title: 'Make your first map', line: 'Draw it, then publish it to your campaign.', guide: 'your-first-map', sample: false },
+  { title: 'Run a session', line: 'Start when everyone has a seat.', guide: 'running-a-session', sample: false },
+  { title: 'Add the bot', line: 'Schedule, roll and take notes in Discord.', guide: 'add-the-bot', sample: false },
 ];
 
 // the closing band

@@ -23,7 +23,7 @@ In `story-v1/src/`:
 - `island/`: the 3D island and each part of the story on it (docking, chips, table, room).
 - `stage/`: the canvas, the camera and the visitor's choices. The story runs on one scroll value, `u`, from 0 to 18.
 - `hero/film/`: the pencil lines the island is drawn with, and the hero's camera framing.
-- `ui/`: the text and controls over the canvas, and the waitlist card.
+- `ui/`: the text and controls over the canvas, and the end card.
 - `site/`: every other page. All page copy is in `site/content/`; anything marked `sample: true` is a placeholder.
 
 Open `/?island=1` to see the island kit on its own.

@@ -4,7 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import HeroDom from './hero/HeroDom';
 import Overlay from './ui/Overlay';
 import Hud from './ui/Hud';
-import { clock, SHOW_HUD, snapClock, sOf, S_MAX, uOf } from './stage/clock';
+import { clock, SHOW_HUD, snapClock, S_MAX, uOf } from './stage/clock';
 import { frameHooks, nav } from './stage/bus';
 import { seg, smooth } from './stage/ease';
 import { scroller } from './site/ui';
@@ -44,8 +44,9 @@ export default function Story({
   home: RefObject<HTMLElement | null>;
   /** the island's box, carried off by the unpin with the story's DOM */
   island: RefObject<HTMLElement | null>;
-  /** the stage has already said it is resident (gg-ready), so the scroll need not wait for it */
-  ready: boolean;
+  /** true once the stage has said it is resident (gg-ready), so the scroll need not wait for it. The ref, not its
+   *  value: a value that changed mid-story would run the effect below again and send the island back to its start */
+  ready: RefObject<boolean>;
   onBack: () => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
@@ -93,20 +94,18 @@ export default function Story({
     };
     window.addEventListener('gg-die', onDie);
 
-    // programmatic moves: the waitlist chip and Skip to the site. Numbers given to nav.go are u
-    const glide = (y: number | string, duration: number) => {
+    // Skip to the site
+    skip.current = () => {
+      const y = AFTER * vh();
       nav.jumping = true;
       if (lenis) {
         lenis.start();
-        lenis.scrollTo(y, { duration, easing: easeInOut, force: true, onComplete: () => (nav.jumping = false) });
+        lenis.scrollTo(y, { duration: 1.5, easing: easeInOut, force: true, onComplete: () => (nav.jumping = false) });
         return;
       }
-      const el = typeof y === 'string' ? document.querySelector<HTMLElement>(y) : null;
-      window.scrollTo(0, el ? el.getBoundingClientRect().top + window.scrollY : Number(y));
+      window.scrollTo(0, y);
       nav.jumping = false;
     };
-    nav.go = (y, opts) => glide(typeof y === 'number' ? sOf(y) * vh() : y, opts?.duration ?? 2.2);
-    skip.current = () => glide(AFTER * vh(), 1.5);
 
     // the story's track to u
     const proxy = { s: 0 };
@@ -135,7 +134,7 @@ export default function Story({
       lenis?.start();
       ScrollTrigger.refresh();
     };
-    if (!ready) {
+    if (!ready.current) {
       root.classList.add('gg-loading');
       lenis?.stop();
       window.addEventListener('gg-ready', open, { once: true });
@@ -173,7 +172,6 @@ export default function Story({
       tween.scrollTrigger?.kill();
       tween.kill();
       frameHooks.splice(frameHooks.indexOf(hook), 1);
-      nav.go = () => {};
       nav.jumping = false;
       nav.raw = 0;
       nav.stageVisible = true;
