@@ -2,8 +2,8 @@ import { useNavigate } from 'react-router';
 import HeroWordmark from '../hero/HeroWordmark';
 import { links } from '../site/content/links';
 
-// The card that floats over the stage at the end of the story, the goblin looking over its top edge
-// (Overlay.tsx). Its links go to the three products on the homepage.
+// The card that floats over the stage at the end of the story (Overlay.tsx), the goblin looking over its top
+// edge: the way into the Discord, and links to the three products on the homepage.
 
 export default function EndCard() {
   const go = useNavigate();
@@ -12,7 +12,7 @@ export default function EndCard() {
       <div className="card-mark">
         <HeroWordmark />
       </div>
-      <p className="card-line">The Dungeon Master&rsquo;s backstage. Free, open source and on your own machine.</p>
+      <p className="card-line">The Game Master&rsquo;s backstage. Free, open source and on your own machine.</p>
       <a className="card-join" href={links.discord.href}>
         Join the Discord
       </a>

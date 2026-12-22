@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 're
 import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { Play } from '@phosphor-icons/react';
+import { ArrowUpRight, Play } from '@phosphor-icons/react';
 import Stage from './stage/Stage';
 import { HERO_REST, compFor } from './hero/film/stages/hero';
 import { frameHooks, live, nav, prm, sceneOut } from './stage/bus';
@@ -41,6 +41,14 @@ const Story = lazy(() => import('./Story'));
 // drift); the body stands 0.39 above the centre (the tree tops) and 0.31 below it (the keel), the high
 // clouds 0.57 above it and the falling rubble 0.36 below it.
 const ISLE = { body: 0.36, cloud: 0.55, up: 0.39, down: 0.31, sky: 0.57, rubble: 0.36 };
+// where the "See for yourself" seal sits: on the island's near rim, left of and below its centre
+const SEAL = { left: 0.33, down: 0.19 };
+// the three tools, each a link to its own page
+const TOOLS = [
+  { to: '/canvas', name: 'Canvas', use: 'for Maps' },
+  { to: '/table', name: 'Table', use: 'for Sessions' },
+  { to: '/familiar', name: 'Familiar', use: 'for Discord' },
+];
 const WIDE = window.matchMedia('(min-width: 1024px)');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -122,10 +130,12 @@ export default function Home() {
   const island = useRef<HTMLDivElement>(null);
   const slot = useRef<HTMLDivElement>(null);
   const text = useRef<HTMLDivElement>(null);
-  const title = useRef<HTMLHeadingElement>(null);
+  const title = useRef<HTMLParagraphElement>(null);
   const curtain = useRef<HTMLDivElement>(null);
   const lift = useRef<HTMLDivElement>(null);
   const chipRow = useRef<HTMLDivElement>(null);
+  const over = useRef<HTMLDivElement>(null);
+  const seal = useRef<HTMLButtonElement>(null);
   usePageMeta();
 
   // the story: 'rest' is the ordinary page, 'moving' the way in or out, 'story' while it is mounted
@@ -180,6 +190,12 @@ export default function Home() {
       const size = R / (frac * W);
       const x0 = W / 2 + (cx * W - W / 2) * size;
       Object.assign(HERO_REST, { right: (x - x0) / W, size, down: 0 });
+      // the seal rides the island's rim, wherever the fitting has put the island
+      const o = over.current;
+      if (o) {
+        o.style.setProperty('--seal-x', `${box.offsetLeft - o.offsetLeft + x - SEAL.left * R}px`);
+        o.style.setProperty('--seal-y', `${box.offsetTop - o.offsetTop + H / 2 + (drop + SEAL.down) * R}px`);
+      }
       if (wide) {
         const y = box.offsetTop + H / 2 + drop * R + ((ISLE.down - ISLE.up) / 2) * R;
         const header = document.querySelector<HTMLElement>('.site-header')?.offsetHeight ?? 72;
@@ -244,9 +260,10 @@ export default function Home() {
       last = k;
       text.current.style.opacity = String(k);
       text.current.style.transform = k < 1 ? `translateY(${(1 - k) * 14}px)` : '';
-      if (chipRow.current) {
-        chipRow.current.style.opacity = String(k);
-        chipRow.current.style.visibility = k > 0.001 ? 'visible' : 'hidden';
+      for (const el of [chipRow.current, seal.current]) {
+        if (!el) continue;
+        el.style.opacity = String(k);
+        el.style.visibility = k > 0.001 ? 'visible' : 'hidden';
       }
     };
     frameHooks.push(hook);
@@ -300,7 +317,7 @@ export default function Home() {
     mm.add('(min-width: 1024px) and (prefers-reduced-motion: no-preference)', () => {
       const scrub = { trigger: hero.current, start: 'top top', scrub: 0.5 };
       scrubs.current = [
-        gsap.to(curtain.current, { scale: 0.86, yPercent: -9, opacity: 0.55, ease: 'none', scrollTrigger: { ...scrub, end: 'bottom top' } }),
+        gsap.to([curtain.current, over.current], { scale: 0.86, yPercent: -9, opacity: 0.55, ease: 'none', scrollTrigger: { ...scrub, end: 'bottom top' } }),
         gsap.to(lift.current, { y: -90, opacity: 0, ease: 'none', scrollTrigger: { ...scrub, end: '60% top' } }),
       ];
       return () => (scrubs.current = []);
@@ -484,26 +501,62 @@ export default function Home() {
         <div className="wrap grid home-grid">
           <div className="home-text" ref={text}>
             <div className="home-lift" ref={lift}>
-              <h1 id="home-title" ref={title}>
+              <p className="home-mark" id="home-title" ref={title}>
                 Good Goblin
-              </h1>
+              </p>
+              <h1>Free VTT tools you can host yourself.</h1>
+              <ul className="home-tools">
+                {TOOLS.map((t) => (
+                  <li key={t.to}>
+                    <Link to={t.to} className="home-tool">
+                      <span className="home-tool-name">
+                        {t.name}
+                        <ArrowUpRight weight="regular" aria-hidden="true" />
+                      </span>{' '}
+                      <span className="home-tool-use">{t.use}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
               <p className="home-copy">
-                <span>A free, open-source virtual tabletop, built for D&amp;D and ready for any tabletop RPG.</span>{' '}
-                <span>Dynamic lighting, live fog of war, multi-level maps and full control of your table.</span>{' '}
-                <span>Hosted on your own machine. Players join in the browser, with nothing to install.</span>
+                <span>I built them for my own game nights and open-sourced them for yours.</span>{' '}
+                <span>Want a closer look? It all gets built on Discord.</span>
               </p>
               <div className="home-actions">
                 <JoinDiscord className="btn btn-lg" />
                 <Link to="/docs" className="btn btn-lg quiet">
                   Read the guides <Arrow />
                 </Link>
-                <button type="button" className="btn btn-lg quiet" onClick={start}>
-                  See for yourself <Arrow icon={<Play weight="regular" />} />
-                </button>
               </div>
             </div>
           </div>
           <div className="home-slot" ref={slot} aria-hidden="true" />
+        </div>
+        {/* over the island, and drawn back with it by the curtain: the way into the story */}
+        <div className="home-over" ref={over}>
+          <button type="button" className="home-seal" ref={seal} onClick={start} aria-label="See for yourself">
+            <span className="home-seal-ring" aria-hidden="true">
+              <svg viewBox="0 0 120 120">
+                <path id="home-seal-top" d="M16 60a44 44 0 0 1 88 0" fill="none" />
+                <path id="home-seal-bottom" d="M104 60a44 44 0 0 1 -88 0" fill="none" />
+                <text textAnchor="middle">
+                  <textPath href="#home-seal-top" startOffset="50%">
+                    See for yourself
+                  </textPath>
+                </text>
+                <text textAnchor="middle">
+                  <textPath href="#home-seal-bottom" startOffset="50%">
+                    See for yourself
+                  </textPath>
+                </text>
+                <circle cx="12.5" cy="60" r="1.5" />
+                <circle cx="107.5" cy="60" r="1.5" />
+              </svg>
+            </span>
+            <span className="home-seal-core" aria-hidden="true">
+              <Play weight="fill" />
+            </span>
+          </button>
         </div>
       </section>
       {story && (

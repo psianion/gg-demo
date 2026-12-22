@@ -16,6 +16,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Sample from './Sample';
 import { JoinDiscord, reducedMotion, scroller, useMarker } from './ui';
 import { licence, links } from './content/links';
+import { groupHref, guideHref } from './content/docs';
+import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -28,11 +30,19 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 const Docs = page(() => import('./pages/Docs'));
 const Changelog = page(() => import('./pages/Changelog'));
 
+// the changelog's link joins these at the first real release; its route is there already
 const NAV = [
   { to: '/docs', label: 'Guides' },
   { to: '/roadmap', label: 'Roadmap' },
-  { to: '/changelog', label: 'Changelog' },
   { to: '/about', label: 'About' },
+];
+
+// the footer's Product column: each tool's guides, the install guide and the roadmap
+const PRODUCT_LINKS = [
+  { to: groupHref('map-editor'), label: 'Canvas guide' },
+  { to: groupHref('live-table'), label: 'Table guide' },
+  { to: guideHref('install'), label: 'Install' },
+  { to: '/roadmap', label: 'Roadmap' },
 ];
 
 // every icon on the site is drawn in the one weight
@@ -68,8 +78,7 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
             </ul>
             <span className="nav-bar" aria-hidden="true" />
           </nav>
-          <JoinDiscord className="btn btn-sm nav-join" />
-          <button
+          <JoinDiscord className="btn btn-sm nav-join" />          <button
             type="button"
             className={`menu-btn${menu ? ' open' : ''}`}
             aria-expanded={menu}
@@ -122,14 +131,14 @@ function Footer() {
       <div className="wrap">
         <div className="foot-top">
           <div className="foot-brand">
-            <p>A free, open-source virtual tabletop for D&amp;D and any tabletop RPG.</p>
+            <p>Free, open-source VTT tools for Game Masters, for D&amp;D and any tabletop RPG.</p>
             <JoinDiscord className="btn quiet" />
           </div>
           <nav className="foot-nav" aria-label="Footer">
             <div>
               <p className="foot-h">Product</p>
               <ul>
-                {NAV.slice(0, 3).map((n) => (
+                {PRODUCT_LINKS.map((n) => (
                   <li key={n.to}>
                     <Link to={n.to} className="ul">
                       {n.label}
@@ -153,6 +162,11 @@ function Footer() {
                     </a>
                   </li>
                 ))}
+                <li>
+                  <Link to="/legal" className="ul">
+                    Legal
+                  </Link>
+                </li>
               </ul>
               <Sample on={links.github.sample || links.discord.sample} />
             </div>
@@ -293,6 +307,7 @@ export default function Site({ Home }: { Home: ComponentType }) {
           { path: '/changelog/:version', lazy: Changelog },
           { path: '/roadmap', lazy: page(() => import('./pages/Roadmap')) },
           { path: '/about', lazy: page(() => import('./pages/About')) },
+          { path: '/legal', lazy: page(() => import('./pages/Legal')) },
           { path: '*', lazy: page(() => import('./pages/NotFound')) },
         ],
       },

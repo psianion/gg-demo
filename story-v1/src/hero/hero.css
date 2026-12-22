@@ -93,7 +93,8 @@
   gap: 1px;
   z-index: 10;
   pointer-events: none;
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.82rem;
   color: #4a4844;
 }

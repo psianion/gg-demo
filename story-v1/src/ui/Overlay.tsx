@@ -22,7 +22,7 @@ const CAPTIONS: Cap[] = [
   // pill's)
   { a: 8.4, b: 10.1, text: 'Your players sit down. The table’s already set.', cue: 0 },
   { a: 12.6, b: 12.98, text: 'You’re welcome.', small: true, cue: 2 },
-  { a: 13.5, b: 15.05, text: 'Runs on the DM’s machine. Nothing for players to install.' },
+  { a: 13.5, b: 15.05, text: 'Runs on the GM’s machine. Nothing for players to install.' },
   { a: 15.1, b: 16.15, text: 'They never see me. That’s the job.' },
 ];
 const ROOM_U = 13; // captions from here are over the room (island/room.ts)

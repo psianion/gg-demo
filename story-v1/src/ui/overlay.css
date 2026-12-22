@@ -1,5 +1,5 @@
-/* The DOM over the stage. Ink on paper, the same hand as the hero: Metamorphous for the
-   voice, Vollkorn for anything longer, brass for the one active accent. Every value
+/* The DOM over the stage. Ink on paper, the same hand as the hero: Bricolage Grotesque for the
+   voice, Schibsted Grotesk for anything longer, brass for the one active accent. Every value
    that moves is written by the frame hook; CSS only holds the resting layout. */
 
 #overlay {
@@ -25,7 +25,8 @@
   margin: 0;
   max-width: min(86vw, 760px);
   text-align: center;
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.25rem, 2.1vw, 1.9rem);
   line-height: 1.25;
   opacity: 0;
@@ -109,7 +110,8 @@
   }
 }
 .chip-label {
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.82rem;
   letter-spacing: 0.02em;
   opacity: 0.72;
@@ -175,7 +177,8 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.95rem;
   text-align: center;
   opacity: 0;
@@ -212,8 +215,8 @@
 .d20 text {
   fill: currentColor;
   stroke: none;
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
+  font-family: var(--font-ui);
+  font-weight: 600;
   font-size: 8.5px;
 }
 .turn-pill > span:nth-child(2) .d20,
@@ -232,7 +235,8 @@
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
   color: var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.92rem;
   max-width: 0;
   overflow: hidden;
@@ -268,7 +272,8 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.2px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.78rem;
   color: #9a4a12;
   white-space: nowrap;
@@ -278,8 +283,8 @@
   position: absolute;
   left: 0;
   top: 0;
-  font-family: 'Cinzel', serif;
-  font-weight: 700;
+  font-family: var(--font-ui);
+  font-weight: 600;
   font-size: clamp(2rem, 3.4vw, 3.2rem);
   color: #9a4a12;
   text-shadow: 0 0 8px var(--paper), 0 0 3px var(--paper), 0 0 1px var(--paper);
@@ -302,7 +307,8 @@
   border-radius: 999px;
   background: var(--paper);
   box-shadow: 0 0 0 1.5px var(--line);
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 0.88rem;
   text-decoration: none;
   opacity: 0;
@@ -341,7 +347,7 @@
   padding: 0 16px;
 }
 .pc-top b {
-  font-family: 'Cinzel', serif;
+  font-family: var(--font-ui);
   letter-spacing: 0.06em;
 }
 .pc-tabs {
@@ -394,8 +400,8 @@
 }
 .pc-right h4 {
   margin: 0 0 6px;
-  font-family: 'Metamorphous', serif;
-  font-weight: 400;
+  font-family: var(--font-display);
+  font-weight: 500;
 }
 .pc-right p {
   margin: 0;
@@ -473,7 +479,8 @@
 }
 .card-line {
   margin: 0 0 18px;
-  font-family: 'Metamorphous', var(--font-quiet);
+  font-family: var(--font-display);
+  font-weight: 500;
   font-size: 1.05rem;
   line-height: 1.35;
 }
@@ -483,8 +490,8 @@
   border-radius: 3px;
   background: var(--line);
   color: var(--paper) !important;
-  font-family: 'Cinzel', serif !important;
-  font-weight: 700 !important;
+  font-family: var(--font-ui) !important;
+  font-weight: 600 !important;
   letter-spacing: 0.08em;
   text-decoration: none;
 }
