@@ -6,12 +6,12 @@ import { useLocation } from 'react-router';
 const SITE = 'Good Goblin';
 const ORIGIN = 'https://goodgobl.in';
 const DESCRIPTION =
-  'A free, open-source virtual tabletop for D&D and any TTRPG. Dynamic lighting, live fog of war and multi-level maps, hosted on your own machine.';
+  'Free, open-source VTT tools for Game Masters: draw maps with dynamic lighting, run them live with fog of war, and host it all on your own machine.';
 
 export function usePageMeta(title?: string, description = DESCRIPTION) {
   const { pathname } = useLocation();
   useEffect(() => {
-    document.title = title ? `${title} | ${SITE}` : `${SITE} | Free, open-source virtual tabletop for D&D`;
+    document.title = title ? `${title} | ${SITE}` : `${SITE} | Free, open-source VTT tools for D&D`;
     document.querySelector('meta[name="description"]')?.setAttribute('content', description);
     // each route names its own address; index.html carries none, so the raw and rendered pages never disagree
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');

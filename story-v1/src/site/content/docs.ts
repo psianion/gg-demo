@@ -59,7 +59,7 @@ const allGroups: DocGroup[] = [
     sample: true,
     pages: [
       page('running-a-session', 'Running a session', 'Everything you do on the night, from opening the table to wrapping up.'),
-      page('dm-controls', 'DM controls', 'Decide what each player sees and can touch, and set the table up your way.'),
+      page('gm-controls', 'GM controls', 'Decide what each player sees and can touch, and set the table up your way.'),
       page('dice-and-initiative', 'Dice and initiative', 'Roll in the open or in secret, and keep turn order in combat.'),
       page('showing-handouts', 'Showing handouts', 'Share images, letters and maps with the whole party or one player.'),
     ],
@@ -94,7 +94,7 @@ const allGroups: DocGroup[] = [
     sample: true,
     pages: [
       page('faq', 'Frequently asked questions', 'Is it free, do players need accounts, which systems it supports, and more.'),
-      page('troubleshooting', 'Troubleshooting', 'Fixes for the problems DMs run into most.'),
+      page('troubleshooting', 'Troubleshooting', 'Fixes for the problems GMs run into most.'),
     ],
   },
 ];
