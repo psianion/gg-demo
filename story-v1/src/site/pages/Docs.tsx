@@ -6,6 +6,7 @@ import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow, Mount, useMarker } from '../ui';
 import { docGroups, docPages, docsIntro, placeholderBody } from '../content/docs';
+import { guides } from '../content/guides';
 import { links } from '../content/links';
 
 // /docs: the guide groups; /docs/:slug: one article. Both sit beside the tree, which is a sidebar on
@@ -98,12 +99,35 @@ function Article({ slug }: { slug: string }) {
         <p className="lede">{page.summary}</p>
       </header>
       <div className="prose">
-        {placeholderBody.paragraphs.map((t, n) => (
-          <p key={t}>
-            {t}
-            {n === placeholderBody.paragraphs.length - 1 && <Sample on={page.sample || placeholderBody.sample} />}
-          </p>
-        ))}
+        {guides[slug]
+          ? guides[slug].map((s, n) => (
+              <section key={n}>
+                {s.heading && <h2>{s.heading}</h2>}
+                {s.body.map((b, k) =>
+                  typeof b === 'string' ? (
+                    <p key={k}>{b}</p>
+                  ) : 'steps' in b ? (
+                    <ol key={k}>
+                      {b.steps.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul key={k}>
+                      {b.points.map((t) => (
+                        <li key={t}>{t}</li>
+                      ))}
+                    </ul>
+                  ),
+                )}
+              </section>
+            ))
+          : placeholderBody.paragraphs.map((t, n) => (
+              <p key={t}>
+                {t}
+                {n === placeholderBody.paragraphs.length - 1 && <Sample on={page.sample || placeholderBody.sample} />}
+              </p>
+            ))}
       </div>
       <nav className="docs-pager" aria-label="Previous and next guide">
         {prev && (

@@ -1,6 +1,7 @@
 // The guides: the planned tree (docs/2026-11-24-guides-to-write.md). Every page is a Sample stand-in until
 // its guide is written; then its flag comes off. Slugs are the URL: /docs/<slug>.
 
+import { guides } from './guides';
 import { listed } from './listed';
 
 export interface DocPage {
@@ -19,11 +20,12 @@ export interface DocGroup {
 }
 
 export const docsIntro = {
-  text: 'Placeholder guides, grouped the way the real ones will be: getting going, each of the three products, hosting, and questions.',
-  sample: true,
+  text: 'The first guides, for players and DMs. More are being written.',
+  sample: false,
 };
 
-const page = (slug: string, title: string, summary: string): DocPage => ({ slug, title, summary, sample: true });
+// a page is real once its body is in guides.ts
+const page = (slug: string, title: string, summary: string): DocPage => ({ slug, title, summary, sample: !(slug in guides) });
 
 const allGroups: DocGroup[] = [
   {
@@ -34,8 +36,9 @@ const allGroups: DocGroup[] = [
     pages: [
       page('what-is-good-goblin', 'What is Good Goblin?', 'The map editor, the live table and the Discord bot, and how they fit together.'),
       page('install', 'Install Good Goblin', 'Get Good Goblin running on your own machine.'),
-      page('host-your-first-table', 'Host your first table', 'Open a table, load a map and get ready for players.'),
-      page('invite-your-players', 'Invite your players', 'Bring players in online through Discord, or around a real table with no login.'),
+      page('host-your-first-table', 'Host your first table', 'Make a campaign, add a map, open the table and start the session.'),
+      page('invite-your-players', 'Invite your players', 'Send the link, the code or a QR code, and check it works before game night.'),
+      page('join-a-game', 'Join a game', "Open your DM's invite, take a seat and pick a character."),
       page('playing-in-person', 'Playing in person', 'Run Good Goblin on a screen at the table, with no internet and no accounts.'),
       page('any-ttrpg', 'Using Good Goblin with any TTRPG', 'Built with D&D in mind, ready for Pathfinder, Call of Cthulhu or your own system.'),
     ],
@@ -46,7 +49,7 @@ const allGroups: DocGroup[] = [
     line: 'Build battle maps before the session.',
     sample: true,
     pages: [
-      page('your-first-map', 'Your first map', 'Build a small battle map from start to finish.'),
+      page('your-first-map', 'Your first map', 'Build one lit room with a door, and send it to your table.'),
       page('walls-and-doors', 'Walls and doors', 'Draw walls that block movement and sight, and doors your players can open.'),
       page('dynamic-lighting', 'Dynamic lighting', 'Light the scene with torches, lanterns and spells, and let walls cast the shadows.'),
       page('fog-of-war', 'Fog of war', 'Hide the map and reveal it live as the party explores.'),
@@ -64,6 +67,7 @@ const allGroups: DocGroup[] = [
       page('dm-controls', 'DM controls', 'Decide what each player sees and can touch, and set the table up your way.'),
       page('dice-and-initiative', 'Dice and initiative', 'Roll in the open or in secret, and keep turn order in combat.'),
       page('showing-handouts', 'Showing handouts', 'Share images, letters and maps with the whole party or one player.'),
+      page('dnd-beyond-sheets', 'Play from your D&D Beyond sheet', 'Link your sheet with the Beyond20 extension, so its rolls, hit points and conditions reach the table.'),
     ],
   },
   {
@@ -112,7 +116,7 @@ export const placeholderBody = {
 
 // a production build lists only written guides (listed.ts), and leaves out a group with none
 export const docGroups: DocGroup[] = allGroups
-  .map((g) => ({ ...g, pages: g.pages.filter(listed) }))
+  .map((g) => ({ ...g, pages: g.pages.filter(listed), sample: g.pages.every((p) => p.sample) }))
   .filter((g) => g.pages.length > 0);
 
 /** every page in tree order, for previous and next */
