@@ -3,7 +3,7 @@
   --line: #222222;
   --quiet: #4a4844;
   --sky: var(--paper);
-  --font-quiet: 'Vollkorn', Georgia, 'Times New Roman', serif;
+  --font-quiet: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   color-scheme: light;
 }
 /* The site's theme is the island's look (site/theme.ts, which holds the same numbers and blends between them while

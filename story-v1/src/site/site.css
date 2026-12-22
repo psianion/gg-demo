@@ -8,9 +8,9 @@
 
 :root {
   /* type: each family behind one token, so a font change is one edit */
-  --font-display: 'Metamorphous', Georgia, serif;
-  --font-text: 'Vollkorn', Georgia, 'Times New Roman', serif;
-  --font-ui: 'Vollkorn', Georgia, 'Times New Roman', serif;
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-text: 'Schibsted Grotesk Variable', system-ui, sans-serif;
+  --font-ui: 'Schibsted Grotesk Variable', system-ui, sans-serif;
 
   --gutter: clamp(16px, 4vw, 48px);
   --container: 1240px;
@@ -484,6 +484,7 @@ a:hover .mount img,
   display: block;
   padding: 0 14px 0 13px;
   font-family: var(--font-display);
+  font-weight: 600;
   font-size: 1.3125rem;
   line-height: 42px;
   white-space: nowrap;
@@ -618,6 +619,7 @@ a:hover .mount img,
   display: block;
   padding: 6px 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(2.375rem, 11vw, 3.25rem);
   line-height: 1.2;
   text-decoration: none;
@@ -700,6 +702,7 @@ a:hover .mount img,
 .foot-brand p {
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.5rem, 2.2vw, 1.875rem);
   line-height: 1.2;
 }
@@ -741,6 +744,7 @@ a:hover .mount img,
 .foot-mark span {
   display: block;
   font-family: var(--font-display);
+  font-weight: 600;
   font-size: 15.2cqi;
   line-height: 0.86;
   letter-spacing: -0.02em;
@@ -906,7 +910,7 @@ main.page {
 .page-inner h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-weight: 400;
+  font-weight: 500;
   font-size: clamp(2.75rem, 6vw, 5rem);
   line-height: 1.02;
   letter-spacing: -0.015em;
@@ -1276,6 +1280,7 @@ main.page {
     gap: 8px 12px;
   }
 }
+  font-weight: 500;
 
 /* roadmap: a pill segmented control with a sliding thumb, a pill sort, rows that glide to their places */
 .road-note {

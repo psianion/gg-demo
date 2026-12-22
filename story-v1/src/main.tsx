@@ -1,12 +1,9 @@
 import { StrictMode, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource/metamorphous/400.css';
-import '@fontsource/cinzel/400.css';
-import '@fontsource/cinzel/700.css';
-import '@fontsource/vollkorn/400.css';
-import '@fontsource/vollkorn/400-italic.css';
-import '@fontsource/vollkorn/500.css';
-import '@fontsource/vollkorn/600.css';
+// display: Bricolage Grotesque, with its optical-size axis; text: Schibsted Grotesk (both SIL OFL, self-hosted)
+import '@fontsource-variable/bricolage-grotesque/opsz.css';
+import '@fontsource-variable/schibsted-grotesk/index.css';
+import '@fontsource-variable/schibsted-grotesk/wght-italic.css';
 import './styles.css';
 
 // The homepage is the hero in Home (the story plays in place from its "See for yourself"). Every other
