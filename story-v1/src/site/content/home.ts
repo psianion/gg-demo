@@ -1,14 +1,6 @@
 // The homepage sections below the hero. The words are the reviewed copy of 2026-12-17
 // (docs/2026-12-17-home-copy.md), true of what ships today, so nothing here carries a Sample mark.
 
-// a Blender render from blender/out/look, copied into public/images
-export interface Picture {
-  src: string;
-  width: number;
-  height: number;
-  alt: string;
-}
-
 // one claim: a short lead, then one plain sentence
 export interface Claim {
   title: string;
@@ -68,11 +60,3 @@ export const promise: Claim[] = [
   { title: 'Yours to keep.', line: 'It runs on your computer, so your maps and campaigns stay with you, not on someone else’s server. No subscription can take them away.' },
   { title: 'Shaped by GMs.', line: 'Every tool started at a real game night, and what gets built next is decided with the GMs on Discord.' },
 ];
-
-// the not-found page
-export const lostPicture: Picture = {
-  src: '/images/goblin.jpg',
-  width: 600,
-  height: 804,
-  alt: 'The goblin in his brown hood, looking straight out with a toothy grin.',
-};

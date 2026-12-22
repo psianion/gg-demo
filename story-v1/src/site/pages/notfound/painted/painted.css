@@ -1,0 +1,512 @@
+/* THE PAINTED 404. Everything in the scene is placed from the die's spot (--ox, --oy) in scene units (--u).
+   .n1p-it is one thing cut from the kit sheet: --x --y its corner on the sheet, --w --h its size, --ax --ay the point
+   of it that stands at --px --py in the scene. */
+
+.n1p {
+  --kit: url('/art/404/painted/kit-day.webp');
+  --sign: url('/art/404/painted/sign-day.webp');
+  --camp: url('/art/404/painted/wide-day.webp');
+  --shade: url('/art/404/painted/shade-day.webp');
+  --die: url('/art/404/painted/die.webp');
+  --coat: url('/art/404/painted/coat.webp');
+  height: calc(100dvh - var(--header-h));
+  min-height: 420px;
+  overflow-x: clip;
+}
+:root.night .n1p {
+  --kit: url('/art/404/painted/kit-night.webp');
+  --sign: url('/art/404/painted/sign-night.webp');
+  --camp: url('/art/404/painted/wide-night.webp');
+  --shade: url('/art/404/painted/shade-night.webp');
+}
+.n1p-defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+.n1p-scene {
+  position: relative;
+  height: 100%;
+}
+.n1p-stage {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity var(--slow) var(--ease);
+}
+.n1p[data-ready] .n1p-stage {
+  opacity: 1;
+}
+.n1p[data-still] .n1p-stage {
+  transition: none;
+}
+
+.n1p-camp {
+  --w: 7.5;
+  --h: 3.65;
+  position: absolute;
+  left: calc(var(--ox) - 3.75 * var(--u));
+  top: calc(var(--oy) - 2.6 * var(--u));
+  width: calc(var(--w) * var(--u));
+  height: calc(var(--h) * var(--u));
+  background: var(--camp) 0 0 / 100% 100% no-repeat;
+}
+.n1p-it,
+.n1p-puff {
+  --s: var(--u);
+  position: absolute;
+  left: calc(var(--ox) + var(--px) * var(--u) - var(--ax) * var(--s));
+  top: calc(var(--oy) + var(--py) * var(--u) - var(--ay) * var(--s));
+  width: calc(var(--w) * var(--s));
+  height: calc(var(--h) * var(--s));
+  background: var(--kit) calc(var(--x) * var(--s) * -1) calc(var(--y) * var(--s) * -1) / calc(6.5 * var(--s)) calc(4.35 * var(--s)) no-repeat;
+  pointer-events: none;
+}
+
+/* back to front: camp, shadows, the goblin, the lantern on its post (nearer than his way in) and its light, the 4s,
+   the dust, the die, the blades at its foot. The signpost stands behind his mark */
+.n1p-stage > .n1-goblin { z-index: 2; }
+.n1p-post,
+.n1p-lantern,
+.n1p-pool,
+.n1p-four { z-index: 3; }
+.n1p-puffs { z-index: 4; }
+.n1p-die,
+.n1p-blades { z-index: 5; }
+/* the player's own die and shadows are only read, never shown: gouache.ts paints them */
+.n1p-stage > .n1-die,
+.n1p-stage > .n1-ground { visibility: hidden; }
+.n1p-flies { z-index: 6; }
+.n1p-grain { z-index: 7; }
+
+.n1p-four {
+  --x: 0; --y: 0; --w: 1.7; --h: 1.95; --ax: 0.85; --ay: 1.75; --px: -1.31; --py: 0.43;
+}
+.n1p-four.right { --x: 1.75; --px: 1.33; }
+.n1p-post {
+  --x: 3.5; --y: 0; --w: 1.35; --h: 2.35; --ax: 0.75; --ay: 2.2; --px: -2.6; --py: 0.16;
+}
+.n1p-lantern {
+  --x: 4.85; --y: 0; --w: 0.6; --h: 0.75; --ax: 0.3; --ay: 0.05; --px: -2.15; --py: -1.68;
+  transform-origin: 50% 7%;
+}
+.n1p-rays {
+  --x: 4.3; --y: 2.95; --w: 1.9; --h: 1.15; --ax: 0.95; --ay: 1.1; --px: 0; --py: -0.34;
+  z-index: 1;
+  opacity: 0;
+}
+
+.n1p-blades {
+  --x: 0; --y: 2.95; --w: 1.4; --h: 0.4; --ax: 0.7; --ay: 0.3; --px: 0; --py: 0.2;
+  opacity: 0;
+  transition: opacity var(--fast) var(--ease);
+}
+.n1p[data-rest] .n1p-blades {
+  opacity: 1;
+}
+
+/* the die and the two shadows follow the player: --gx --gy, in scene units, are written by gouache.ts */
+.n1p-die {
+  position: absolute;
+  left: calc(var(--ox) - 0.8 * var(--u));
+  top: calc(var(--oy) - 0.8 * var(--u));
+  width: calc(1.6 * var(--u));
+  height: calc(1.6 * var(--u));
+  transform: translate(calc(var(--gx, -9) * var(--u)), calc(var(--gy, 0) * var(--u)));
+  pointer-events: none;
+}
+.n1p-shadow {
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--ox) - 0.55 * var(--u));
+  top: calc(var(--oy) - 0.6 * var(--u));
+  width: calc(1.9 * var(--u));
+  height: calc(0.9 * var(--u));
+  background: var(--shade) 0 0 / 100% 200% no-repeat;
+  transform: translate(calc(var(--gx, -9) * var(--u)), calc(var(--gy, 0) * var(--u)));
+  pointer-events: none;
+}
+.n1p-shadow.goblin {
+  background-position-y: 100%;
+}
+
+/* paper tooth over the whole picture, the goblin with it, and nowhere else */
+.n1p-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.32;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.55' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 1.6 0 0 0 -.3'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23t)'/%3E%3C/svg%3E");
+  mask: var(--camp) calc(var(--ox) - 3.75 * var(--u)) calc(var(--oy) - 2.6 * var(--u)) / calc(7.5 * var(--u)) calc(3.65 * var(--u)) no-repeat;
+}
+
+/* ---- the lantern's light, at night ---- */
+.n1p-pool {
+  --lx: -2.15;
+  --ly: -1.3;
+  position: absolute;
+  left: calc(var(--ox) + (var(--lx) - 1.5) * var(--u));
+  top: calc(var(--oy) + (var(--ly) - 1.5) * var(--u));
+  width: calc(3 * var(--u));
+  height: calc(3 * var(--u));
+  opacity: 0;
+  pointer-events: none;
+  mix-blend-mode: plus-lighter;
+  background: radial-gradient(closest-side, rgb(255 200 100 / 0.36), rgb(255 176 74 / 0.22) 22%, rgb(240 170 80 / 0.06) 50%, transparent);
+}
+:root.night .n1p-pool {
+  opacity: 0.85;
+}
+.n1p-flies,
+.n1p-puffs {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.n1p-flies {
+  display: none;
+}
+:root.night .n1p-flies {
+  display: block;
+}
+.n1p-flies i {
+  position: absolute;
+  left: calc(var(--ox) + var(--px) * var(--u));
+  top: calc(var(--oy) + var(--py) * var(--u));
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff3b8 0 14%, rgb(240 222 110 / 0.45) 22%, transparent 68%);
+}
+.n1p-flies i:nth-child(1) { --px: 1.72; --py: -1.32; }
+.n1p-flies i:nth-child(2) { --px: -0.42; --py: -1.5; animation-delay: -4s; }
+.n1p-flies i:nth-child(3) { --px: 2.35; --py: 0.36; animation-delay: -7s; }
+.n1p-flies i:nth-child(4) { --px: 1.15; --py: -1.9; animation-delay: -10s; }
+
+.n1p-puff {
+  --y: 2.95; --w: 0.5; --h: 0.4; --x: 2.6;
+}
+.n1p-puff[data-n='1'] { --x: 3.15; }
+.n1p-puff[data-n='2'] { --x: 3.7; }
+
+/* ---- the signpost: a link to a board, from site/content/notfound.ts ----
+   Everything is cut from the sign sheet (4 by 3.5 units). A plank is as long as its label asks: a long painted board
+   cropped to length, with a pointed end laid over the cut. The stack stands on --foot and grows upward; the post is
+   cropped to reach just past the top board. */
+.n1p-scene {
+  --b: max(var(--u), 141px); /* a board is 0.32 of this high: never under 45px to touch */
+  --px: 2.48; /* the post */
+  --py: 0.18;
+  --foot: -0.6; /* the bottom board's lower edge */
+  --edge: 3.6; /* how far out a board may reach */
+  --lettering: calc(0.136 * var(--b));
+  --stack: calc((var(--boards) * 0.365 - 0.045) * var(--b));
+}
+.n1p-pole,
+.n1p-pole::before {
+  position: absolute;
+  background: var(--sign) no-repeat;
+  background-size: calc(4 * var(--u)) calc(3.5 * var(--u));
+}
+.n1p-pole {
+  left: calc(var(--ox) + (var(--px) - 0.3) * var(--u));
+  bottom: calc(100% - var(--oy) - (var(--py) + 0.15) * var(--u));
+  width: calc(0.95 * var(--u));
+  height: calc((var(--py) + 0.15 - var(--foot)) * var(--u) + var(--stack) + 0.08 * var(--b));
+  background-position: left calc(-3.02 * var(--u)) bottom calc(-0.05 * var(--u));
+}
+.n1p-pole::before {
+  content: '';
+  left: calc(0.15 * var(--u));
+  top: calc(-0.1 * var(--u));
+  width: calc(0.3 * var(--u));
+  height: calc(0.24 * var(--u));
+  background-position: calc(-0.62 * var(--u)) calc(-2.25 * var(--u));
+}
+.n1p-sign {
+  --room: calc(min(var(--ox) - 8px, var(--edge) * var(--u)) - var(--px) * var(--u));
+  position: absolute;
+  z-index: 1;
+  left: calc(var(--ox) + var(--px) * var(--u));
+  top: calc(var(--oy) + var(--foot) * var(--u));
+  translate: 0 -100%;
+}
+.n1p-sign ul {
+  display: grid;
+  gap: calc(0.045 * var(--b));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.n1p-sign li {
+  position: relative;
+  width: 0;
+  height: calc(0.32 * var(--b));
+}
+.n1p-sign a {
+  /* where the post crosses the plank, from its left end: near the square end, or nearer it still to stay in the window */
+  --hold: 42%;
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  align-items: center;
+  width: max-content;
+  min-width: calc(0.95 * var(--b));
+  padding: 0 calc(0.37 * var(--b)) 0 calc(0.19 * var(--b));
+  translate: min(-1 * var(--hold), calc(var(--room) - 100%)) 0;
+  transform-origin: max(var(--hold), calc(100% - var(--room))) 50%;
+  rotate: -1.8deg;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: var(--lettering);
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  color: #143034;
+  text-decoration: none;
+  border-radius: 6px;
+  transition: transform var(--mid) var(--ease);
+}
+.n1p-sign a.left {
+  --hold: 58%;
+  padding: 0 calc(0.19 * var(--b)) 0 calc(0.37 * var(--b));
+}
+.n1p-sign li:nth-child(even) a { rotate: 1.3deg; }
+.n1p-sign li:nth-child(3n) a { rotate: -0.7deg; }
+.n1p-sign a span {
+  position: relative;
+  filter: url(#n1p-brush);
+}
+/* the plank, its pointed end, the shadow of the board above, the nails, the shadow on the post */
+.n1p-sign a::before,
+.n1p-sign a::after,
+.n1p-cast,
+.n1p-sign li::before,
+.n1p-sign li::after {
+  content: '';
+  position: absolute;
+  background: var(--sign) no-repeat;
+  background-size: calc(4 * var(--b)) calc(3.5 * var(--b));
+  pointer-events: none;
+}
+.n1p-sign a::before,
+.n1p-sign a::after {
+  z-index: -1;
+  top: calc(-0.07 * var(--b));
+  height: calc(0.46 * var(--b));
+}
+.n1p-sign a::before {
+  left: calc(-0.04 * var(--b));
+  right: calc(0.28 * var(--b));
+  background-position: 0 calc(var(--row) * -0.5 * var(--b));
+}
+.n1p-sign a::after {
+  right: calc(-0.06 * var(--b));
+  width: calc(0.54 * var(--b));
+  background-position: calc(-2.4 * var(--b)) calc(var(--row) * -0.5 * var(--b));
+}
+.n1p-sign a.left::before {
+  left: calc(0.28 * var(--b));
+  right: calc(-0.04 * var(--b));
+  background-position: right calc(-1.64 * var(--b)) top calc(var(--row) * -0.5 * var(--b));
+}
+.n1p-sign a.left::after {
+  right: auto;
+  left: calc(-0.06 * var(--b));
+}
+.n1p-cast {
+  left: calc(0.12 * var(--b));
+  right: calc(0.2 * var(--b));
+  top: calc(0.012 * var(--b));
+  height: calc(0.13 * var(--b));
+  background-position: 0 calc(-2.05 * var(--b));
+  opacity: 0.62;
+  mask: linear-gradient(90deg, transparent, #000 12% 80%, transparent);
+}
+.n1p-sign li::before {
+  z-index: 1;
+  left: calc(-0.08 * var(--b));
+  top: calc(-0.01 * var(--b));
+  width: calc(0.16 * var(--b));
+  height: calc(0.34 * var(--b));
+  background-position: calc(-0.4 * var(--b)) calc(-2.25 * var(--b));
+}
+.n1p-sign li::after {
+  z-index: -2;
+  left: calc(-0.15 * var(--b));
+  top: calc(100% - 0.02 * var(--b));
+  width: calc(0.3 * var(--b));
+  height: calc(0.19 * var(--b));
+  background-position: 0 calc(-2.25 * var(--b));
+}
+.n1p-sign a:is(:hover, :focus-visible) {
+  color: #143034;
+  transform: rotate(-2.6deg) scale(1.03);
+}
+.n1p-sign a.left:is(:hover, :focus-visible) {
+  transform: rotate(2.6deg) scale(1.03);
+}
+.n1p-sign a:active {
+  transform: scale(0.98);
+}
+.n1p-sign a:focus-visible {
+  box-shadow: 0 0 0 3px var(--paper); /* the ring needs paper under it to show against the paint */
+}
+:root.night .n1p-sign a,
+:root.night .n1p-sign a:is(:hover, :focus-visible) {
+  color: #f1ecd6;
+}
+
+/* ---- the die is the button: it rises to the pointer and gives under a press ---- */
+.n1p-roll {
+  position: absolute;
+  left: calc(var(--ox) - 0.55 * var(--u));
+  top: calc(var(--oy) - 0.89 * var(--u));
+  width: max(1.1 * var(--u), 44px);
+  height: max(1.1 * var(--u), 44px);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.n1p-roll[aria-disabled='true'] {
+  cursor: default;
+}
+.n1p-roll:focus-visible {
+  box-shadow: 0 0 0 3px var(--paper);
+}
+
+/* ---- the line, painted on the paper over the picture ---- */
+.n1p-line {
+  position: absolute;
+  inset-inline: var(--gutter);
+  top: var(--line-y);
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  translate: 0 -100%;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.375rem, 2vw, 1.75rem);
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+  text-align: center;
+  text-wrap: balance;
+  color: #143034; /* the 4s' own green, and at night their cream */
+}
+:root.night .n1p-line {
+  color: #dfe2d0;
+}
+.n1p-line h1,
+.n1p-line .was {
+  grid-area: 1 / 1;
+  margin: 0;
+  font: inherit;
+  filter: url(#n1p-brush);
+}
+.n1p-line h1 span {
+  display: block;
+}
+.n1p-line .was {
+  opacity: 0;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* ---- motion of the page's own ---- */
+@media (prefers-reduced-motion: no-preference) {
+  .n1p:not([data-still]) .n1p-line .fresh {
+    animation: n1p-word var(--mid) var(--ease) 120ms both;
+  }
+  .n1p:not([data-still]) .n1p-line .was {
+    animation: n1p-gone var(--fast) var(--ease);
+  }
+  .n1p:not([data-still]) .n1p-die {
+    transition: scale var(--fast) var(--ease), rotate var(--fast) var(--ease);
+  }
+  .n1p:not([data-still]):has(.n1p-roll[aria-disabled='false']:hover) .n1p-die {
+    scale: 1.045;
+    rotate: -2.5deg;
+  }
+  .n1p:not([data-still]):has(.n1p-roll[aria-disabled='false']:active) .n1p-die {
+    scale: 0.95;
+    rotate: 0deg;
+  }
+  .n1p:not([data-still]) .n1p-lantern {
+    animation: n1p-sway 7s ease-in-out infinite alternate;
+  }
+  :root.night .n1p:not([data-still]) .n1p-pool {
+    animation: n1p-breath 5.5s ease-in-out infinite alternate;
+  }
+  .n1p:not([data-still]) .n1p-flies i {
+    animation: n1p-fly 13s ease-in-out infinite;
+  }
+  .n1p:not([data-still]) .n1p-rays {
+    transition: opacity var(--mid) var(--ease), scale var(--slow) var(--ease);
+  }
+}
+.n1p-rays {
+  scale: 0.8;
+  transform-origin: 50% 96%;
+}
+.n1p[data-value='20'] .n1p-rays {
+  opacity: 1;
+  scale: 1;
+}
+@keyframes n1p-word {
+  from { opacity: 0; transform: translateX(-14px); }
+}
+@keyframes n1p-gone {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateX(10px); }
+}
+@keyframes n1p-sway {
+  from { rotate: -2.2deg; }
+  to { rotate: 2.2deg; }
+}
+@keyframes n1p-breath {
+  from { opacity: 0.72; }
+  to { opacity: 0.95; }
+}
+@keyframes n1p-fly {
+  0%, 100% { opacity: 0; transform: translate(0, 0); }
+  20% { opacity: 0.9; }
+  45% { opacity: 0.35; transform: translate(22px, -16px); }
+  65% { opacity: 0.95; }
+  85% { opacity: 0; transform: translate(-10px, -34px); }
+}
+
+/* ---- a window taller than wide: the camp stacks up behind the numerals ---- */
+@media (max-aspect-ratio: 1/1) {
+  .n1p { --camp: url('/art/404/painted/tall-day.webp'); }
+  :root.night .n1p { --camp: url('/art/404/painted/tall-night.webp'); }
+  .n1p-camp {
+    --w: 4.7;
+    --h: 6.6;
+    left: calc(var(--ox) - 2.35 * var(--u));
+    top: calc(var(--oy) - 4.85 * var(--u));
+  }
+  .n1p-grain {
+    mask-position: calc(var(--ox) - 2.35 * var(--u)) calc(var(--oy) - 4.85 * var(--u));
+    mask-size: calc(4.7 * var(--u)) calc(6.6 * var(--u));
+  }
+  .n1p-four { --px: -1.24; }
+  .n1p-four.right { --px: 1.24; }
+  .n1p-post { --px: -1.6; --py: -0.5; }
+  .n1p-lantern { --px: -1.15; --py: -2.34; }
+  .n1p-pool { --lx: -1.15; --ly: -1.96; }
+  .n1p-scene {
+    --b: max(1.36 * var(--u), 141px);
+    --px: 1.15;
+    --py: -1.1;
+    --foot: -2.04;
+    --edge: 2.1;
+    --lettering: calc(0.118 * var(--b));
+  }
+  .n1p-flies i:nth-child(1) { --px: 0.2; --py: -2.35; }
+  .n1p-flies i:nth-child(3) { --px: 0.7; --py: 0.5; }
+  .n1p-flies i:nth-child(4) { --px: -0.75; --py: -1.7; }
+}

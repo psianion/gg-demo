@@ -1,22 +1,15 @@
-import { Link } from 'react-router';
+import { lazy, Suspense } from 'react';
 import { usePageMeta } from '../meta';
-import { Arrow, Mount } from '../ui';
-import { lostPicture } from '../content/home';
+
+// The page for an address with nothing at it: the painted camp where the goblin rolled a 1 for directions.
+// It comes as its own file, so the guides and the changelog, which show it for an unknown page, do not carry it.
+const Camp = lazy(() => import('./notfound/painted/Painted'));
 
 export default function NotFound() {
   usePageMeta('Page not found');
   return (
-    <div className="wrap grid page-inner lost">
-      <Mount className="lost-frame">
-        <img src={lostPicture.src} width={lostPicture.width} height={lostPicture.height} alt={lostPicture.alt} />
-      </Mount>
-      <div className="lost-text">
-        <h1>Page not found</h1>
-        <p className="lede">There is nothing at this address.</p>
-        <Link to="/" className="btn btn-lg">
-          Back to the homepage <Arrow />
-        </Link>
-      </div>
-    </div>
+    <Suspense fallback={null}>
+      <Camp />
+    </Suspense>
   );
 }

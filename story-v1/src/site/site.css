@@ -1334,30 +1334,6 @@ main.page {
   }
 }
 
-/* not found: the goblin in his frame and the way home */
-.lost {
-  align-items: center;
-  row-gap: 48px;
-}
-.lost-frame {
-  grid-column: 2 / 6;
-  aspect-ratio: 3 / 4;
-}
-.lost-text {
-  grid-column: 7 / 12;
-}
-.lost-text .btn {
-  margin-top: 36px;
-}
-@media (max-width: 760px) {
-  .lost-frame {
-    grid-column: 3 / 11;
-  }
-  .lost-text {
-    grid-column: 1 / -1;
-  }
-}
-
 /* ---- reduced motion: everything in place, nothing moves -------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   *,
