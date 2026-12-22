@@ -13,11 +13,12 @@ import { IconContext } from '@phosphor-icons/react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { WaitlistProvider, useWaitlist } from './Waitlist';
 import Sample from './Sample';
 import { Arrow, reducedMotion, scroller, useMarker } from './ui';
 import { licence, links } from './content/links';
 import { BETA_STARTS } from './content/home';
+import { groupHref, guideHref } from './content/docs';
+import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -30,11 +31,19 @@ const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({
 const Docs = page(() => import('./pages/Docs'));
 const Changelog = page(() => import('./pages/Changelog'));
 
+// the changelog's link joins these at the first real release; its route is there already
 const NAV = [
   { to: '/docs', label: 'Guides' },
   { to: '/roadmap', label: 'Roadmap' },
-  { to: '/changelog', label: 'Changelog' },
   { to: '/about', label: 'About' },
+];
+
+// the footer's Product column: each tool's guides, the install guide and the roadmap
+const PRODUCT_LINKS = [
+  { to: groupHref('map-editor'), label: 'Canvas guide' },
+  { to: groupHref('live-table'), label: 'Table guide' },
+  { to: guideHref('install'), label: 'Install' },
+  { to: '/roadmap', label: 'Roadmap' },
 ];
 
 // every icon on the site is drawn in the one weight
@@ -45,7 +54,6 @@ const ICONS = { weight: 'light' as const, size: 20 };
 // small pine bar slides under the current page. On a phone the pill holds the name and the menu button,
 // whose two lines turn into an X; the menu opens over the whole screen.
 function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => void }) {
-  const join = useWaitlist();
   const { pathname } = useLocation();
   const list = useRef<HTMLElement>(null);
   useMarker(list, 'a[aria-current="page"]', pathname);
@@ -71,9 +79,9 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
             </ul>
             <span className="nav-bar" aria-hidden="true" />
           </nav>
-          <button type="button" className="btn btn-sm nav-join" onClick={join}>
-            Get early access <Arrow />
-          </button>
+          <a className="btn btn-sm nav-join" href={links.discord.href}>
+            Join the Discord <Arrow />
+          </a>
           <button
             type="button"
             className={`menu-btn${menu ? ' open' : ''}`}
@@ -93,7 +101,6 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
 
 // the phone menu: paper glass over the whole screen, the links rising in one after another
 function Menu({ open, close }: { open: boolean; close: () => void }) {
-  const join = useWaitlist();
   const first = useRef<HTMLAnchorElement>(null);
   useEffect(() => {
     if (!open) return;
@@ -116,16 +123,9 @@ function Menu({ open, close }: { open: boolean; close: () => void }) {
         </ul>
       </nav>
       <div className="menu-foot" style={{ '--i': NAV.length + 1 } as CSSProperties}>
-        <button
-          type="button"
-          className="btn btn-lg"
-          onClick={() => {
-            close();
-            join();
-          }}
-        >
-          Get early access <Arrow />
-        </button>
+        <a className="btn btn-lg" href={links.discord.href} onClick={close}>
+          Join the Discord <Arrow />
+        </a>
         <p>Closed beta starts {BETA_STARTS}</p>
       </div>
     </div>
@@ -133,22 +133,21 @@ function Menu({ open, close }: { open: boolean; close: () => void }) {
 }
 
 function Footer() {
-  const join = useWaitlist();
   return (
     <footer className="site-footer">
       <div className="wrap">
         <div className="foot-top">
           <div className="foot-brand">
-            <p>A free, open-source virtual tabletop for D&amp;D and any tabletop RPG.</p>
-            <button type="button" className="btn quiet" onClick={join}>
-              Get early access <Arrow />
-            </button>
+            <p>Free, open-source VTT tools for Game Masters, for D&amp;D and any tabletop RPG.</p>
+            <a className="btn quiet" href={links.discord.href}>
+              Join the Discord <Arrow />
+            </a>
           </div>
           <nav className="foot-nav" aria-label="Footer">
             <div>
               <p className="foot-h">Product</p>
               <ul>
-                {NAV.slice(0, 3).map((n) => (
+                {PRODUCT_LINKS.map((n) => (
                   <li key={n.to}>
                     <Link to={n.to} className="ul">
                       {n.label}
@@ -172,6 +171,11 @@ function Footer() {
                     </a>
                   </li>
                 ))}
+                <li>
+                  <Link to="/legal" className="ul">
+                    Legal
+                  </Link>
+                </li>
               </ul>
               <Sample on={links.github.sample || links.discord.sample} />
             </div>
@@ -275,22 +279,20 @@ function Layout() {
 
   return (
     <IconContext.Provider value={ICONS}>
-      <WaitlistProvider>
-        <a className="skip" href="#main">
-          Skip to content
-        </a>
-        <Header menu={menu} setMenu={setMenu} />
-        <Menu open={menu} close={() => setMenu(false)} />
-        <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
-          <Suspense fallback={null}>
-            <Outlet />
-          </Suspense>
-        </main>
-        <div inert={menu}>
-          <Footer />
-        </div>
-        <ScrollRestoration />
-      </WaitlistProvider>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <Header menu={menu} setMenu={setMenu} />
+      <Menu open={menu} close={() => setMenu(false)} />
+      <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <div inert={menu}>
+        <Footer />
+      </div>
+      <ScrollRestoration />
     </IconContext.Provider>
   );
 }
@@ -311,6 +313,7 @@ export default function Site({ Home }: { Home: ComponentType }) {
           { path: '/changelog/:version', lazy: Changelog },
           { path: '/roadmap', lazy: page(() => import('./pages/Roadmap')) },
           { path: '/about', lazy: page(() => import('./pages/About')) },
+          { path: '/legal', lazy: page(() => import('./pages/Legal')) },
           { path: '*', lazy: page(() => import('./pages/NotFound')) },
         ],
       },

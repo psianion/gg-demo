@@ -93,7 +93,7 @@ export default function Story({
     };
     window.addEventListener('gg-die', onDie);
 
-    // programmatic moves: the waitlist chip and Skip to the site. Numbers given to nav.go are u
+    // programmatic moves: the Discord chip and Skip to the site. Numbers given to nav.go are u
     const glide = (y: number | string, duration: number) => {
       nav.jumping = true;
       if (lenis) {

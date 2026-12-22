@@ -6,7 +6,7 @@ import { clock } from '../stage/clock';
 import { lerp, seg, settle, smooth, window01 } from '../stage/ease';
 import { click, shownAs, storyVisit, type Chip } from '../stage/state';
 import { Glyph } from './Glyph';
-import WaitlistCard from './WaitlistCard';
+import EndCard from './EndCard';
 import './overlay.css';
 
 // The DOM over the canvas. Everything here is shown, hidden and moved by u in ONE
@@ -21,7 +21,7 @@ const CAPTIONS: Cap[] = [
   // pill's)
   { a: 8.4, b: 10.1, text: 'Your players sit down. The table’s already set.', cue: 0 },
   { a: 12.6, b: 12.98, text: 'You’re welcome.', small: true, cue: 2 },
-  { a: 13.5, b: 15.05, text: 'Runs on the DM’s machine. Nothing for players to install.' },
+  { a: 13.5, b: 15.05, text: 'Runs on the GM’s machine. Nothing for players to install.' },
   { a: 15.1, b: 16.15, text: 'They never see me. That’s the job.' },
 ];
 const ROOM_U = 13; // captions from here are over the room (island/room.ts)
@@ -240,7 +240,7 @@ export default function Overlay() {
       </b>
 
       <button type="button" className="wait-chip" onClick={() => nav.go(17.9, { duration: 2.6 })}>
-        Join the waitlist
+        Join the Discord
       </button>
 
       <div className="product" aria-hidden="true">
@@ -277,7 +277,7 @@ export default function Overlay() {
           alt=""
           aria-hidden="true"
         />
-        <WaitlistCard peek />
+        <EndCard />
       </div>
     </div>
   );

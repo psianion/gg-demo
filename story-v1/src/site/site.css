@@ -1,5 +1,5 @@
 /* THE SITE: the system (tokens, type, the pill controls, the mounted frames, states, motion), the shell
-   (the floating nav, the phone menu, the footer, the waitlist dialog) and the inner pages.
+   (the floating nav, the phone menu, the footer) and the inner pages.
 
    Shape rule: every interactive control is a pill (buttons, tabs, inputs, nav items); every picture,
    demo slot and panel sits in a mounted frame (an outer tray holding an inner core of a concentric,
@@ -759,135 +759,6 @@ a:hover .mount img,
   }
 }
 
-/* ---- the waitlist dialog: the card (overlay.css .card.static) as the core of a mounted frame ---- */
-.waitlist {
-  padding: var(--bezel);
-  border: 0;
-  border-radius: var(--r-tray);
-  background: color-mix(in srgb, var(--paper-2) 88%, transparent);
-  box-shadow: inset 0 0 0 1px var(--ring), var(--shadow-float);
-  overflow: visible;
-  max-width: none;
-  color: var(--ink);
-}
-.waitlist::backdrop {
-  background: color-mix(in srgb, var(--paper) 66%, transparent);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .waitlist[open] {
-    animation: pop var(--mid) var(--ease);
-  }
-  .waitlist[open]::backdrop {
-    animation: fade var(--mid) var(--ease);
-  }
-}
-@keyframes pop {
-  from {
-    opacity: 0;
-    transform: translateY(16px) scale(0.97);
-  }
-}
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-.waitlist .card {
-  width: min(100vw - 2 * var(--gutter) - 2 * var(--bezel), 460px);
-  padding: 40px 32px 30px;
-  border-radius: var(--r-core);
-  box-shadow: var(--highlight), var(--shadow-soft);
-}
-.waitlist .card-line {
-  font-family: var(--font-display);
-}
-.waitlist .card-form {
-  position: relative;
-  flex-wrap: wrap;
-  text-align: left;
-}
-.waitlist .card-form label {
-  position: static;
-  width: 100%;
-  height: auto;
-  margin: 0 0 2px 20px;
-  clip: auto;
-  overflow: visible;
-  white-space: normal;
-  font-family: var(--font-ui);
-  font-weight: 600;
-  font-size: 0.9375rem;
-}
-.waitlist .card-form input {
-  min-height: 56px;
-  padding: 0 112px 0 20px;
-  border-radius: var(--r-pill);
-  background: var(--paper);
-  box-shadow: inset 0 0 0 1px var(--ring-strong);
-  font-family: var(--font-text);
-}
-.waitlist .card-form input:focus-visible {
-  outline: 2px solid var(--pine);
-  outline-offset: 2px;
-}
-.waitlist .card-form button {
-  position: absolute;
-  right: 6px;
-  bottom: 6px;
-  min-height: 44px;
-  padding: 0 22px;
-  border-radius: var(--r-pill);
-  background: var(--pine);
-  font-family: var(--font-ui) !important;
-  font-weight: 600;
-  font-size: 1rem;
-  letter-spacing: 0;
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), transform var(--fast) var(--ease);
-}
-.waitlist .card-form button:hover {
-  background: var(--pine-deep);
-}
-.waitlist .card-form button:active {
-  transform: scale(0.98);
-}
-.waitlist .card-form button:hover,
-.waitlist .card-form button:focus-visible,
-.waitlist .card-links button:hover,
-.waitlist .card-links button:focus-visible {
-  outline-color: var(--pine);
-}
-.waitlist .card-links button {
-  color: var(--ink);
-  cursor: pointer;
-}
-.waitlist .card-links button:hover {
-  color: var(--pine);
-  text-decoration-color: var(--pine);
-}
-.waitlist-close {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  display: grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-  transition: background-color var(--fast) var(--ease), transform var(--mid) var(--ease);
-}
-.waitlist-close:hover {
-  background: var(--tray);
-  transform: rotate(90deg);
-}
-
 /* ---- the route crossfade (view transitions, Site.tsx); the nav holds still across it ------- */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -914,6 +785,12 @@ main.page {
   font-size: clamp(2.75rem, 6vw, 5rem);
   line-height: 1.02;
   letter-spacing: -0.015em;
+}
+/* /legal: the date under the title */
+.legal-updated {
+  margin: 16px 0 0;
+  font-size: 0.9375rem;
+  color: var(--quiet);
 }
 .lede {
   margin: 20px 0 0;
@@ -1280,7 +1157,6 @@ main.page {
     gap: 8px 12px;
   }
 }
-  font-weight: 500;
 
 /* roadmap: a pill segmented control with a sliding thumb, a pill sort, rows that glide to their places */
 .road-note {
@@ -1404,6 +1280,7 @@ main.page {
   max-width: 24em;
   margin: 0;
   font-family: var(--font-display);
+  font-weight: 500;
   font-size: clamp(1.625rem, 3vw, 2.5rem);
   line-height: 1.3;
   letter-spacing: -0.005em;
