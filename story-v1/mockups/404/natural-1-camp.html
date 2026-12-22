@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex" />
+    <title>Page not found | Good Goblin</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <!-- linked, not imported, so the page is styled before the scene has loaded -->
+    <link rel="stylesheet" href="../../src/styles.css" />
+    <link rel="stylesheet" href="../../src/site/site.css" />
+    <script>
+      // the visitor's saved look, on the root before first paint; ?theme= overrides it
+      try {
+        var light = localStorage.getItem('gg.light'), weather = localStorage.getItem('gg.weather'), root = document.documentElement.classList;
+        var asked = new URLSearchParams(location.search).get('theme');
+        if ((asked || light) === 'night') root.add('night');
+        if (!asked && (weather === 'rain' || weather === 'snow')) root.add(weather);
+      } catch (e) {}
+    </script>
+    <style>
+      main {
+        position: relative;
+        min-height: 100svh;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        overflow: clip;
+      }
+      #scene {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+        opacity: 0;
+        transition: opacity 520ms var(--ease);
+      }
+      [data-ready] #scene {
+        opacity: 1;
+      }
+      .board {
+        position: absolute;
+        border-radius: var(--r-pill);
+      }
+      .copy {
+        position: relative;
+        padding: 0 var(--gutter) clamp(24px, 5svh, 52px);
+        text-align: center;
+      }
+      .copy h1 {
+        margin: 0;
+        font-family: var(--font-display);
+        font-weight: 500;
+        font-size: clamp(2.5rem, 4.4vw, 3.75rem);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      .copy p {
+        margin: 10px auto 22px;
+        max-width: 34em;
+        min-height: 1.6em;
+        font-size: 1.125rem;
+        color: var(--quiet);
+        text-wrap: balance;
+      }
+      .acts {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+      }
+      .acts .quiet {
+        padding: 0 28px;
+        transition: opacity var(--fast) var(--ease), background-color var(--fast) var(--ease), transform var(--fast) var(--ease);
+      }
+      /* the goblin is still busy with the last roll */
+      .acts [aria-disabled='true'] {
+        --btn-bg: transparent;
+        opacity: 0.45;
+        cursor: default;
+        transform: none;
+      }
+      @media (max-width: 480px) {
+        .copy p {
+          min-height: 3.2em;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #scene {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <canvas id="scene" role="img" aria-label="A large 404 inked on a map. The zero is a 20-sided die showing a 1. The goblin who rolled it stands behind, between a lantern post and a signpost."></canvas>
+      <nav aria-label="Signpost">
+        <a class="board" data-board="Home" href="/"><span class="sr-only">Home</span></a>
+        <a class="board" data-board="Docs" href="/docs"><span class="sr-only">Docs</span></a>
+        <a class="board" data-board="Discord" href="https://discord.gg/xVsU34sW2h"><span class="sr-only">Discord</span></a>
+      </nav>
+      <div class="copy">
+        <h1>Natural 1</h1>
+        <p id="line" aria-live="polite">Page not found. The goblin rolled for directions.</p>
+        <div class="acts">
+          <a class="btn btn-lg" href="/">Back to the homepage
+            <span class="btn-ic" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path d="M200 64v104a8 8 0 0 1-16 0V83.31L69.66 197.66a8 8 0 0 1-11.32-11.32L172.69 72H88a8 8 0 0 1 0-16h104a8 8 0 0 1 8 8Z" /></svg></span>
+          </a>
+          <button class="btn btn-lg quiet" id="again" type="button">Roll again</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="./natural-1-camp.ts"></script>
+  </body>
+</html>

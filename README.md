@@ -32,6 +32,10 @@ Open `/?island=1` to see the island kit on its own.
 
 The scripts write to `blender/out/kit/` (not in git). The site loads the copies in `story-v1/public/models/kit/`. `node blender/fetch_kits.mjs` downloads the model packs the scripts need. Each script says how to run it in its first lines.
 
+## 404 art
+
+The 404 page has no 3D on it. The pictures in `story-v1/public/art/404/` are made ahead of time: `story-v1/mockups/404/bake/` photographs the goblin and writes the die's motion, and `story-v1/mockups/404/paint/` paints the camp. Each says how to run it in its first lines. The signpost's boards are a list in `story-v1/src/site/content/notfound.ts`.
+
 ## Older references
 
 `docs/` is not in git, so code comments that cite a file in `docs/` or a "plan step" point to notes you may not have. The first version of the site (`story/`) and the old pencil film have been removed; they are in the git history up to `6af3b65`.
