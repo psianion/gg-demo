@@ -3,9 +3,7 @@ import { frameHooks } from '../stage/bus';
 import { seg, smooth } from '../stage/ease';
 import './hero.css';
 
-// The hero's page furniture (from story/'s Hero.tsx, minus the film): the drafting
-// sheet and the scroll hint (Story shows the hint); scroll then fades it. The wordmark block (wordmark, tagline, subline, and its shrink to the
-// top-left corner on scroll) is out for now.
+// The hero's page furniture: the drafting sheet and the scroll hint (Story shows the hint); scroll then fades it.
 
 export default function HeroDom() {
   const hint = useRef<HTMLDivElement>(null);

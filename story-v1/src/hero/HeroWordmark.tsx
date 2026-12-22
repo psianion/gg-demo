@@ -1,11 +1,9 @@
-import { wordmarkPip } from './film/palette';
-
-const PIP = `#${wordmarkPip.toString(16).padStart(6, '0')}`;
+const PIP = '#b6d648'; // the brand green
 
 /**
  * The hero wordmark (hero doc §6, ASSETS wordmark row): the drawn GOOD / GOBL·IN
  * lockup with the goblin's ears over the sign and the d20 interpunct — now carrying
- * its pip in brand green (palette.wordmarkPip: marketing-only, the one place that
+ * its pip in brand green (PIP: marketing-only, the one place that
  * hue exists). Letterforms are the committed carved-caps identity from the v1
  * lockup (docs/logo direction) — same paths, hero-owned ids so both routes can exist.
  *
@@ -107,7 +105,7 @@ export default function HeroWordmark() {
         <g stroke="var(--paper)" strokeWidth="13" paintOrder="stroke">
           <use href="#hw-word" />
         </g>
-        {/* the d20's pip, lit brand green (hero §6; palette.wordmarkPip — the one
+        {/* the d20's pip, lit brand green (hero §6; PIP — the one
             marketing-only hue, nowhere else on the page or in the world). Drawn on
             top of the halo pass so the word's paper stroke can't punch a ring around
             it; the transform composes the die's place in the second line. */}

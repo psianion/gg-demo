@@ -100,11 +100,7 @@ body::before {
   inset: 0;
   touch-action: pan-y; /* vertical drags scroll the page, horizontal ones turn the island */
 }
-body.past-stage #stage {
-  visibility: hidden;
-}
 
-.brand-wrap,
 .hint-wrap {
   position: absolute;
   inset: 0;

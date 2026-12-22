@@ -230,7 +230,7 @@ export function createRoom(): Room {
 
       // the pencil's lines: each mesh's creases, wobbling as the hand draws them, gathered by what moves them and by
       // group, and ordered along the paint's way so that one count draws them on and the paint takes them off
-      const pencil = (sketch(new THREE.BoxGeometry(1, 1, 1)).children[1] as LineSegments2).material;
+      const pencil = sketch(new THREE.BoxGeometry(1, 1, 1)).material;
       const gathered = new Map<string, { owner: THREE.Object3D; group: Group; strokes: { key: number; at: Float32Array; i: number }[] }>();
       const local = new THREE.Matrix4(), mid = new THREE.Vector3(), dir = shared.uRmDir.value;
       root.traverse((o) => {

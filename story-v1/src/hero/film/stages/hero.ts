@@ -23,8 +23,8 @@ export const HERO_FOV = 32; // FIXED — no FOV tweens ever (motion §10)
 // staging group moves every prop through the fixed world-x cut, un-deriving the seam
 // staging, the caster throw math and the third-lines. +18° delivers the doc's stated
 // OUTCOME (the diagonal is the thing §2 argues for) with the architecture as built.
-// The two shot angles live in ../heroView.ts — a leaf with no imports.
-import { HERO_AZ, HERO_ELEV } from '../heroView.ts';
+const HERO_AZ = 18 * DEG; // the camera's azimuth off -z
+const HERO_ELEV = 33 * DEG; // and its elevation above the ground
 // G6 — 24° → 18°, and it is the CAMERA that moves because the camera is what was wrong.
 //
 // The gate is the angle between his face plane and the him→camera ray, band 40–48°. The

@@ -11,13 +11,13 @@ import { createChips, type Chips, type ChipsLook } from '../island/chips';
 import { apartOf, createTable, readTable, type Table } from '../island/table';
 import { createRoom, type Room } from '../island/room';
 import { setPencilResolution, STROKE_LAYER } from '../hero/film/pencil.ts';
-import { HERO_DOLLY } from '../hero/film/motion.ts';
 import { clock, stepClock } from './clock';
 import { clamp, lerp, seg, smooth } from './ease';
 import { heroPose, frameDock, placeCamera, type Pose } from './camera';
 import { frameHooks, stats, prm, sceneOut, live as bus, nav } from './bus';
 
 const DEG = Math.PI / 180;
+const HERO_DOLLY = { amp: 0.012, periodS: 13 }; // the hero camera's slow breath, plus or minus 1.2%
 /** how far the island leans toward the mouse at the window's edge, in degrees */
 const FOLLOW = { yaw: 16, pitch: 6 };
 
