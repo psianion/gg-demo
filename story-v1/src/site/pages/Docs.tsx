@@ -1,16 +1,28 @@
-import { useRef } from 'react';
+import { useRef, type CSSProperties } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
 import { ArrowLeft, ArrowRight, CaretDown } from '@phosphor-icons/react';
 import Sample from '../Sample';
 import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow, Mount, useMarker } from '../ui';
-import { docGroups, docPages, docsIntro, placeholderBody } from '../content/docs';
+import { docGroups, docPages, docsIntro } from '../content/docs';
 import { guides } from '../content/guides';
 import { links } from '../content/links';
 
 // /docs: the guide groups; /docs/:slug: one article. Both sit beside the tree, which is a sidebar on
 // a wide window and a collapsible list on a phone.
+
+// a guide's commands: a tray that scrolls sideways on a phone and never widens the page. It is styled here
+// until site.css has a rule for .prose pre.
+const CODE: CSSProperties = {
+  margin: '1rem 0',
+  padding: '14px 18px',
+  overflowX: 'auto',
+  borderRadius: 12,
+  background: 'var(--tray)',
+  fontSize: '0.9375rem',
+  lineHeight: 1.6,
+};
 
 // the marker on the tree's left edge slides to the current guide
 function Tree() {
@@ -39,7 +51,7 @@ function Tree() {
 }
 
 function Landing() {
-  usePageMeta('Guides', 'Good Goblin guides: install, host your first table, build maps with dynamic lighting, fog of war and multiple levels, run sessions and set up the Discord bot.');
+  usePageMeta('Guides', 'Good Goblin guides: install it on your own computer, host your first table, invite your players, build your first map and play from a D&D Beyond sheet.');
   return (
     <>
       <header className="page-head">
@@ -99,35 +111,32 @@ function Article({ slug }: { slug: string }) {
         <p className="lede">{page.summary}</p>
       </header>
       <div className="prose">
-        {guides[slug]
-          ? guides[slug].map((s, n) => (
-              <section key={n}>
-                {s.heading && <h2>{s.heading}</h2>}
-                {s.body.map((b, k) =>
-                  typeof b === 'string' ? (
-                    <p key={k}>{b}</p>
-                  ) : 'steps' in b ? (
-                    <ol key={k}>
-                      {b.steps.map((t) => (
-                        <li key={t}>{t}</li>
-                      ))}
-                    </ol>
-                  ) : (
-                    <ul key={k}>
-                      {b.points.map((t) => (
-                        <li key={t}>{t}</li>
-                      ))}
-                    </ul>
-                  ),
-                )}
-              </section>
-            ))
-          : placeholderBody.paragraphs.map((t, n) => (
-              <p key={t}>
-                {t}
-                {n === placeholderBody.paragraphs.length - 1 && <Sample on={page.sample || placeholderBody.sample} />}
-              </p>
-            ))}
+        {guides[slug].map((s, n) => (
+          <section key={n}>
+            {s.heading && <h2>{s.heading}</h2>}
+            {s.body.map((b, k) =>
+              typeof b === 'string' ? (
+                <p key={k}>{b}</p>
+              ) : 'steps' in b ? (
+                <ol key={k}>
+                  {b.steps.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ol>
+              ) : 'points' in b ? (
+                <ul key={k}>
+                  {b.points.map((t) => (
+                    <li key={t}>{t}</li>
+                  ))}
+                </ul>
+              ) : (
+                <pre key={k} style={CODE}>
+                  <code>{b.code}</code>
+                </pre>
+              ),
+            )}
+          </section>
+        ))}
       </div>
       <nav className="docs-pager" aria-label="Previous and next guide">
         {prev && (

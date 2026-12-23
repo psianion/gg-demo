@@ -12,7 +12,7 @@ export interface ExternalLink {
 export const links = {
   github: { label: 'GitHub', href: 'https://github.com/psianion/map-goblin', sample: false } as ExternalLink,
   discord: { label: 'Discord', href: 'https://discord.gg/xVsU34sW2h', sample: false } as ExternalLink,
-  email: { label: 'Email', href: '#', sample: true } as ExternalLink,
+  email: { label: 'Email', href: 'mailto:psianion@gmail.com', sample: false } as ExternalLink,
 };
 
 /** the ways to get in touch, on About */

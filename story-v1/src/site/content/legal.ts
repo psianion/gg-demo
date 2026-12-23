@@ -1,5 +1,5 @@
-// /legal: the short page signed off on 2026-12-17 (docs/2026-12-17-legal-copy.md). The maker's name and contact
-// email aren't in yet, so the contact section carries the Sample mark until they arrive.
+// /legal: the short page signed off on 2026-12-17 (docs/2026-12-17-legal-copy.md), with the maker's name and
+// contact email as given on 2026-12-23.
 
 export interface LegalSection {
   id: string;
@@ -8,7 +8,7 @@ export interface LegalSection {
   sample: boolean;
 }
 
-export const LEGAL_UPDATED = 'December 17, 2026';
+export const LEGAL_UPDATED = 'December 23, 2026';
 
 export const legalLead =
   'Good Goblin is a set of tools I built for my own game nights and open-sourced for yours. It’s free, it isn’t for sale, and it runs on your own machine. This page says what that means.';
@@ -24,7 +24,7 @@ export const legalSections: LegalSection[] = [
   section(
     'licenses',
     'Licenses',
-    'The tools (Canvas, Table and Familiar) are open source under the GNU AGPL v3. Our own art is under CC-BY-4.0.',
+    'The tools (Canvas, Table, Handouts and Familiar) are open source under the GNU AGPL v3. Our own art is under CC-BY-4.0.',
     'The tools come without map art. Art you install is under its own license, and it’s up to you to have the right to use it.',
   ),
   section(
@@ -48,10 +48,9 @@ export const legalSections: LegalSection[] = [
     'Credits',
     'The island is built from CC0 models by KayKit (Kay Lousberg) and Quaternius. Fonts: Bricolage Grotesque and Schibsted Grotesk (SIL Open Font License). Icons: Phosphor (MIT).',
   ),
-  {
-    id: 'contact',
-    heading: 'Contact',
-    paragraphs: ['Good Goblin is made by [name]. Questions, or a security problem to report privately: [email].'],
-    sample: true,
-  },
+  section(
+    'contact',
+    'Contact',
+    'Good Goblin is made by Sainayan Mahto. Questions, or a security problem to report privately: psianion@gmail.com.',
+  ),
 ];
