@@ -9,14 +9,16 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import { IconContext } from '@phosphor-icons/react';
+import { DiscordLogo, GithubLogo, IconContext } from '@phosphor-icons/react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Sample from './Sample';
 import { JoinDiscord, reducedMotion, scroller, useMarker } from './ui';
 import { licence, links } from './content/links';
-import { groupHref, guideHref } from './content/docs';
+import * as foot from './content/footer';
+import { persistLight, persistWeather, saved, state, type Weather } from '../stage/state';
+import { Glyph } from '../ui/Glyph';
 import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
 
@@ -35,14 +37,6 @@ const NAV = [
   { to: '/docs', label: 'Guides' },
   { to: '/roadmap', label: 'Roadmap' },
   { to: '/about', label: 'About' },
-];
-
-// the footer's Product column: each tool's guides, the install guide and the roadmap
-const PRODUCT_LINKS = [
-  { to: groupHref('map-editor'), label: 'Canvas guide' },
-  { to: groupHref('live-table'), label: 'Table guide' },
-  { to: guideHref('install'), label: 'Install' },
-  { to: '/roadmap', label: 'Roadmap' },
 ];
 
 // every icon on the site is drawn in the one weight
@@ -125,59 +119,128 @@ function Menu({ open, close }: { open: boolean; close: () => void }) {
   );
 }
 
+// The look the site is in, read off the root's classes (index.html puts them there, the island's theme keeps
+// them: theme.ts), so the footer's switches also follow the homepage's chips and the story.
+interface Look {
+  night: boolean;
+  weather: Weather;
+}
+const lookNow = (): Look => {
+  const c = document.documentElement.classList;
+  return { night: c.contains('night'), weather: c.contains('rain') ? 'rain' : c.contains('snow') ? 'snow' : 'clear' };
+};
+function useLook() {
+  const [look, setLook] = useState(lookNow);
+  useEffect(() => {
+    const read = () =>
+      setLook((was) => {
+        const now = lookNow();
+        return now.night === was.night && now.weather === was.weather ? was : now;
+      });
+    const seen = new MutationObserver(read);
+    seen.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => seen.disconnect();
+  }, []);
+  return look;
+}
+
+// A choice in the footer is a click on the island's own toggle (stage/state.ts): it is the visitor's, it is saved,
+// and on the homepage the island turns to it at once, with no take played. The old look dissolves into the new one
+// where the browser has view transitions.
+function chooseLook(next: Partial<Look>) {
+  const root = document.documentElement.classList;
+  const turn = () => {
+    if (next.night !== undefined) {
+      const night = next.night ? 1 : 0;
+      Object.assign(state.light, { clicked: true, night });
+      saved.night = night;
+      persistLight(next.night);
+      root.toggle('night', next.night);
+    }
+    if (next.weather) {
+      const kind = next.weather;
+      const wet = kind === 'clear' ? 0 : 1;
+      Object.assign(state.weather, { clicked: true, kind, rain: kind === 'rain' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, cloud: wet });
+      if (wet) state.weather.lastWet = kind;
+      saved.weather = kind;
+      persistWeather(kind);
+      root.toggle('rain', kind === 'rain');
+      root.toggle('snow', kind === 'snow');
+    }
+  };
+  if ('startViewTransition' in document && !reducedMotion()) document.startViewTransition(turn);
+  else turn();
+}
+
+// The footer is one more row of the homepage's index: under a dark rule the name where a tool's name goes, over
+// the tagline and the license line; beside them the site's links set large, and under those a row of the island's
+// drawn rings: Light and Weather, the homepage's two chips again, then the ways off the site. Words:
+// content/footer.ts.
 function Footer() {
+  const look = useLook();
+  const { light, weather } = foot;
+  const wx = weather.options.findIndex((o) => o.id === look.weather);
+  const lightNow = `${light.title}: ${light.options[look.night ? 1 : 0].label}`;
+  const weatherNow = `${weather.title}: ${weather.options[wx].label}`;
   return (
     <footer className="site-footer">
-      <div className="wrap">
-        <div className="foot-top">
-          <div className="foot-brand">
-            <p>Free, open-source VTT tools for Game Masters, for D&amp;D and any tabletop RPG.</p>
-            <JoinDiscord className="btn quiet" />
-          </div>
-          <nav className="foot-nav" aria-label="Footer">
-            <div>
-              <p className="foot-h">Product</p>
-              <ul>
-                {PRODUCT_LINKS.map((n) => (
-                  <li key={n.to}>
-                    <Link to={n.to} className="ul">
-                      {n.label}
+      <div className="wrap foot">
+        <div className="foot-id">
+          <p className="foot-mark" aria-hidden="true">
+            Good Goblin
+          </p>
+          <p className="foot-line">{foot.line}</p>
+        </div>
+        <div className="foot-index">
+          <nav aria-label="Footer">
+            {foot.rows.map((row) => (
+              <ul className="foot-links" aria-label={row.title} key={row.title}>
+                {row.links.map((l) => (
+                  <li key={l.to}>
+                    <Link to={l.to} className="ul">
+                      {l.label}
                     </Link>
                   </li>
                 ))}
               </ul>
-            </div>
-            <div>
-              <p className="foot-h">Project</p>
-              <ul>
-                <li>
-                  <Link to="/about" className="ul">
-                    About
-                  </Link>
-                </li>
-                {[links.github, links.discord].map((l) => (
-                  <li key={l.label}>
-                    <a href={l.href} className="ul">
-                      {l.label}
-                    </a>
-                  </li>
-                ))}
-                <li>
-                  <Link to="/legal" className="ul">
-                    Legal
-                  </Link>
-                </li>
-              </ul>
-              <Sample on={links.github.sample || links.discord.sample} />
-            </div>
+            ))}
           </nav>
+          <div className="foot-chips">
+            {/* Light is day or night; each press of Weather goes on to the next of its kinds */}
+            <button
+              type="button"
+              className="foot-chip"
+              aria-pressed={look.night}
+              aria-label={lightNow}
+              title={lightNow}
+              onClick={() => chooseLook({ night: !look.night })}
+            >
+              <Glyph name="light" />
+            </button>
+            <button
+              type="button"
+              className="foot-chip"
+              aria-pressed={look.weather !== 'clear'}
+              aria-label={weatherNow}
+              title={weatherNow}
+              onClick={() => chooseLook({ weather: weather.options[(wx + 1) % weather.options.length].id })}
+            >
+              <Glyph name={`weather-${look.weather}`} />
+            </button>
+            <a className="foot-chip foot-away" href={links.github.href} aria-label={links.github.label} title={links.github.label}>
+              <GithubLogo />
+            </a>
+            <a className="foot-chip" href={links.discord.href} aria-label={links.discord.label} title={links.discord.label}>
+              <DiscordLogo />
+            </a>
+            <Sample on={links.github.sample || links.discord.sample} />
+          </div>
         </div>
         <p className="foot-licence">
-          {licence.text} <Sample on={licence.sample} />
+          {/* each sentence in a box of its own, so a line never breaks inside a license's name */}
+          {licence.text.split('. ').map((s, i, all) => [<span key={s}>{i < all.length - 1 ? `${s}.` : s}</span>, ' '])}
+          <Sample on={licence.sample} />
         </p>
-        <div className="foot-mark" aria-hidden="true">
-          <span>Good Goblin</span>
-        </div>
       </div>
     </footer>
   );
