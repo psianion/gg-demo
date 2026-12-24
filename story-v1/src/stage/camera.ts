@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { heroFraming, HERO_FOV } from '../hero/film/stages/hero.ts';
+import { lerp, seg, smoother } from './ease';
 
 // Camera framings, solved per viewport (on resize only — never per frame). A pose is spherical about a look point
 // so moves interpolate as arcs, not chords.
@@ -96,4 +97,84 @@ export function frameDock(aspect: number, rim: THREE.Vector3[]): Pose {
   return aspect < 1
     ? frameIsland(aspect, 0, DOCK_EL, { w: 1.04, h: 0.5, cx: 0.5, bottom: 0.9 }, rim)
     : frameIsland(aspect, 0, DOCK_EL, { w: 0.92, h: 0.64, cx: 0.5, bottom: 1.02 }, rim);
+}
+
+/** One act seen from closer. `at` is its middle in the island's metres, as the tracks have them (x to the right, y away,
+ *  z up); the frame is `tall` metres high there and never less than `wide` metres across, with `at` at `to` of the
+ *  window (across, down); `el` degrees are added to the tilt, to see over the grass at the rim. */
+interface View {
+  at: [number, number, number];
+  tall: number;
+  wide: number;
+  to: [number, number];
+  el: number;
+}
+interface Act {
+  /** u: starts in, is in, starts out, is out */
+  span: [number, number, number, number];
+  land: View;
+  port?: View; // on a portrait window, where the width binds; without one the beat's own framing is as close as all fit
+}
+
+// The camera eases in on each act and back out to the beat's own framing (the dock framing, then table.json's track),
+// which is all there is before, between and after them: the hero, the freeze's drawing (u 11.64 to 12.55) and the room
+// are not touched. Each view holds everything its act needs, since the performance may still be on it when the
+// scroll has gone on (island/act.ts), and leaves the captions, the pill and the chips their places.
+export const ACTS: Act[] = [
+  { // the haul on the rope
+    span: [0.3, 1.2, 1.35, 1.95],
+    land: { at: [0.3, -2.9, 0.7], tall: 3.2, wide: 4.6, to: [0.5, 0.62], el: 3 },
+    port: { at: [0.1, -2.6, 0.8], tall: 4, wide: 3.6, to: [0.5, 0.56], el: 3 },
+  },
+  { // the lantern: from the fire, where he lights the taper, to the top of the post
+    span: [2.2, 2.65, 3.3, 3.95],
+    land: { at: [1.9, 0.4, 1.4], tall: 3.7, wide: 5.6, to: [0.67, 0.58], el: 3 },
+    port: { at: [0.9, 0.2, 1.4], tall: 4, wide: 4.1, to: [0.5, 0.55], el: 3 },
+  },
+  { // the weather: him, and the cloud on its line
+    span: [4.1, 4.55, 5.45, 5.95],
+    land: { at: [2.7, -0.35, 1.9], tall: 4.4, wide: 6, to: [0.57, 0.52], el: 2 },
+    port: { at: [3.1, -0.35, 1.9], tall: 4.4, wide: 4, to: [0.5, 0.52], el: 2 },
+  },
+  { // the three out of the sack
+    span: [6.3, 6.8, 7.9, 8.5],
+    land: { at: [2.85, -1.45, 0.85], tall: 3.3, wide: 5.4, to: [0.47, 0.58], el: 6 },
+    port: { at: [2.9, -1.45, 0.85], tall: 4, wide: 4.6, to: [0.46, 0.56], el: 6 },
+  },
+  { // the party at the table
+    span: [9.1, 9.7, 10, 10.8],
+    land: { at: [-0.8, -2, 0.9], tall: 3.7, wide: 5.6, to: [0.45, 0.6], el: 0 },
+    port: { at: [-0.9, -2, 0.9], tall: 4, wide: 3.9, to: [0.5, 0.55], el: 0 },
+  },
+  { // Rook and the die
+    span: [10.8, 11.25, 11.4, 11.64],
+    land: { at: [1.6, -2.3, 0.7], tall: 3.9, wide: 7, to: [0.58, 0.54], el: 0 },
+  },
+  { // the hit, and the cheer
+    span: [12.55, 12.72, 12.77, 13],
+    land: { at: [0.2, -1.9, 0.9], tall: 4.2, wide: 6.6, to: [0.47, 0.51], el: 0 },
+  },
+];
+
+const back = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), aim = new THREE.Vector3();
+
+/** Ease `p`, the beat's own framing at u, toward the act there. `size`: the stage's units to an island metre.
+ *  `free`: 1, less while he is on something clicked that is not this beat's, and may take him out of the frame. */
+export function closer(u: number, p: Pose, aspect: number, size: number, free: number): void {
+  const a = ACTS.find((x) => u > x.span[0] && u < x.span[3]), w = aspect < 1 ? a?.port : a?.land;
+  if (!a || !w) return;
+  const k = free * smoother(seg(u, a.span[0], a.span[1])) * (1 - smoother(seg(u, a.span[2], a.span[3])));
+  const el = p.el + w.el * DEG;
+  const tall = Math.max(w.tall, w.wide / aspect) * size;
+  const d = tall / (2 * Math.tan((HERO_FOV * DEG) / 2));
+  // the look point that puts `at` where it is asked, in the plane it lies in across the view
+  back.set(Math.cos(el) * Math.sin(p.az), Math.sin(el), -Math.cos(el) * Math.cos(p.az));
+  right.set(0, 1, 0).cross(back).normalize();
+  up.crossVectors(back, right);
+  aim.set(-w.at[0], w.at[2], w.at[1]).multiplyScalar(size)
+    .addScaledVector(right, (0.5 - w.to[0]) * tall * aspect)
+    .addScaledVector(up, (w.to[1] - 0.5) * tall);
+  p.look.lerp(aim, k);
+  p.el = lerp(p.el, el, k);
+  p.d = Math.exp(lerp(Math.log(p.d), Math.log(d), k));
 }

@@ -28,7 +28,10 @@ export const sceneOut = { night: 0, rain: 0, snow: 0, island: false, freeze: 0, 
 export const table = {
   roll: null as null | (() => void),
   from: null as null | (() => { x: number; y: number } | null),
-  pill: 'turn' as 'turn' | 'roll' | 'rolling' | 'one' | 'twenty',
+  /** `twenty`: the die has come up 20; `hit`: and his blow has landed */
+  pill: 'turn' as 'turn' | 'roll' | 'rolling' | 'one' | 'twenty' | 'hit',
+  /** where the performance is, in u (island/act.ts): what tells of something done waits for it */
+  p: null as null | number,
   plates: [] as ({ x: number; y: number; k: number } | null)[],
   damage: null as null | { x: number; y: number; k: number },
   /** the die's disc on the stage (middle -1 to 1; reach in halves of the stage's height), for the names to give way */

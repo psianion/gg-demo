@@ -220,7 +220,8 @@
   font-size: 8.5px;
 }
 .turn-pill > span:nth-child(2) .d20,
-.turn-pill > span:nth-child(3) .d20 {
+.turn-pill > span:nth-child(3) .d20,
+.turn-pill > span:nth-child(4) .d20 {
   color: var(--line);
 }
 /* Roll: in the pill from u 11.2 until the die has been thrown */

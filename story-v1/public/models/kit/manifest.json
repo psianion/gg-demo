@@ -196,122 +196,21 @@
      "blend": "hero_tree__lp.blend",
      "collection": "hero_tree__lp",
      "footprint": [
-      2.956,
-      2.476,
-      3.254
+      2.848,
+      2.537,
+      3.163
      ],
      "bounds": [
-      -1.358,
-      -1.127,
-      -0.008,
-      1.598,
-      1.349,
-      3.246
+      -1.35,
+      -1.238,
+      -0.048,
+      1.498,
+      1.299,
+      3.115
      ],
-     "parts": [
-      {
-       "name": "trunk",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "crown",
-       "pivot": [
-        0.1654,
-        0.091,
-        1.7726
-       ],
-       "parent": "trunk"
-      },
-      {
-       "name": "leaves_0",
-       "pivot": [
-        0.1818,
-        0.0454,
-        1.8181
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_1",
-       "pivot": [
-        -0.6802,
-        0.1365,
-        1.6143
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_2",
-       "pivot": [
-        0.8653,
-        -0.0908,
-        1.6583
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_3",
-       "pivot": [
-        0.0925,
-        -0.5454,
-        1.5909
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_4",
-       "pivot": [
-        0.0472,
-        0.591,
-        1.7499
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_5",
-       "pivot": [
-        -0.2704,
-        -0.0908,
-        2.4321
-       ],
-       "parent": "crown"
-      },
-      {
-       "name": "leaves_6",
-       "pivot": [
-        0.5933,
-        0.1365,
-        2.4085
-       ],
-       "parent": "crown"
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "trunk",
-        "crown",
-        "leaves_0",
-        "leaves_1",
-        "leaves_2",
-        "leaves_3",
-        "leaves_4",
-        "leaves_5",
-        "leaves_6"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "parts": [],
+     "clips": [],
+     "triangles": 947
     }
    }
   },
@@ -385,82 +284,21 @@
      "blend": "pine__lp.blend",
      "collection": "pine__lp",
      "footprint": [
-      1.348,
-      1.264,
-      2.631
+      1.653,
+      1.677,
+      2.75
      ],
      "bounds": [
-      -0.68,
-      -0.613,
-      0,
-      0.668,
-      0.651,
-      2.631
+      -0.779,
+      -0.831,
+      -0.03,
+      0.874,
+      0.846,
+      2.72
      ],
-     "parts": [
-      {
-       "name": "trunk",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "crown_0",
-       "pivot": [
-        0.0003,
-        0,
-        0.3636
-       ],
-       "parent": "trunk"
-      },
-      {
-       "name": "crown_1",
-       "pivot": [
-        -0.0002,
-        -0.0003,
-        0.7955
-       ],
-       "parent": "crown_0"
-      },
-      {
-       "name": "crown_2",
-       "pivot": [
-        0.0018,
-        0.0006,
-        1.2273
-       ],
-       "parent": "crown_1"
-      },
-      {
-       "name": "crown_3",
-       "pivot": [
-        -0.0024,
-        -0.0009,
-        1.6591
-       ],
-       "parent": "crown_2"
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "trunk",
-        "crown_0",
-        "crown_1",
-        "crown_2",
-        "crown_3"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "parts": [],
+     "clips": [],
+     "triangles": 388
     }
    }
   },
@@ -512,20 +350,21 @@
      "blend": "rock_large__lp.blend",
      "collection": "rock_large__lp",
      "footprint": [
-      1.098,
-      0.969,
-      0.627
+      1.077,
+      0.918,
+      0.603
      ],
      "bounds": [
-      -0.459,
-      -0.429,
-      -0.031,
-      0.639,
-      0.541,
-      0.595
+      -0.467,
+      -0.391,
+      -0.035,
+      0.61,
+      0.527,
+      0.568
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 122
     }
    }
   },
@@ -577,20 +416,21 @@
      "blend": "rock_medium__lp.blend",
      "collection": "rock_medium__lp",
      "footprint": [
-      0.798,
-      0.72,
-      0.453
+      0.801,
+      0.62,
+      0.462
      ],
      "bounds": [
-      -0.338,
-      -0.364,
-      -0.023,
-      0.46,
-      0.356,
-      0.43
+      -0.363,
+      -0.302,
+      -0.035,
+      0.438,
+      0.318,
+      0.427
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 82
     }
    }
   },
@@ -642,300 +482,430 @@
      "blend": "rock_small__lp.blend",
      "collection": "rock_small__lp",
      "footprint": [
-      0.571,
       0.546,
-      0.305
+      0.524,
+      0.32
      ],
      "bounds": [
-      -0.221,
-      -0.245,
-      -0.017,
-      0.35,
-      0.301,
-      0.288
+      -0.234,
+      -0.225,
+      -0.035,
+      0.312,
+      0.299,
+      0.285
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 74
     }
    }
   },
   "grass": {
-   "default": "lp",
+   "default": "low_a",
    "variants": {
-    "a": {
-     "glb": "grass__a.glb",
-     "blend": "grass__a.blend",
-     "collection": "grass__a",
+    "low_a": {
+     "glb": "plants__a.glb",
+     "node": "low_a",
      "footprint": [
-      0.317,
-      0.314,
-      0.354
+      0.382,
+      0.369,
+      0.131
      ],
      "bounds": [
-      -0.157,
-      -0.127,
-      0,
-      0.16,
-      0.188,
-      0.354
+      -0.223,
+      -0.201,
+      -0.008,
+      0.159,
+      0.168,
+      0.123
      ],
-     "parts": [
-      {
-       "name": "tuft",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "tuft"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "triangles": 24,
+     "source": "blender/plants_v5.py"
     },
-    "b": {
-     "glb": "grass__b.glb",
-     "blend": "grass__b.blend",
-     "collection": "grass__b",
+    "low_b": {
+     "glb": "plants__a.glb",
+     "node": "low_b",
      "footprint": [
-      0.18,
-      0.208,
-      0.376
+      0.312,
+      0.31,
+      0.115
      ],
      "bounds": [
-      -0.1,
-      -0.073,
-      -0.006,
-      0.08,
-      0.135,
-      0.37
+      -0.158,
+      -0.154,
+      -0.008,
+      0.154,
+      0.156,
+      0.107
      ],
-     "parts": [
-      {
-       "name": "tuft",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "tuft"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "triangles": 16,
+     "source": "blender/plants_v5.py"
     },
-    "lp": {
-     "glb": "grass__lp.glb",
-     "blend": "grass__lp.blend",
-     "collection": "grass__lp",
+    "low_c": {
+     "glb": "plants__a.glb",
+     "node": "low_c",
      "footprint": [
-      0.319,
-      0.358,
-      0.393
+      0.318,
+      0.285,
+      0.16
      ],
      "bounds": [
-      -0.178,
-      -0.176,
-      0,
-      0.141,
-      0.182,
-      0.393
+      -0.153,
+      -0.132,
+      -0.008,
+      0.165,
+      0.153,
+      0.152
      ],
-     "parts": [
-      {
-       "name": "tuft",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
+     "triangles": 24,
+     "source": "blender/plants_v5.py"
+    },
+    "tuft_a": {
+     "glb": "plants__a.glb",
+     "node": "tuft_a",
+     "footprint": [
+      0.19,
+      0.144,
+      0.09
      ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "tuft"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "bounds": [
+      -0.089,
+      -0.071,
+      -0.008,
+      0.101,
+      0.073,
+      0.082
+     ],
+     "triangles": 8,
+     "source": "blender/plants_v5.py"
+    },
+    "tuft_b": {
+     "glb": "plants__a.glb",
+     "node": "tuft_b",
+     "footprint": [
+      0.226,
+      0.193,
+      0.081
+     ],
+     "bounds": [
+      -0.118,
+      -0.11,
+      -0.008,
+      0.108,
+      0.083,
+      0.073
+     ],
+     "triangles": 16,
+     "source": "blender/plants_v5.py"
+    },
+    "seam_a": {
+     "glb": "plants__a.glb",
+     "node": "seam_a",
+     "footprint": [
+      0.552,
+      0.195,
+      0.094
+     ],
+     "bounds": [
+      -0.243,
+      -0.08,
+      -0.008,
+      0.309,
+      0.115,
+      0.086
+     ],
+     "triangles": 24,
+     "source": "blender/plants_v5.py"
+    },
+    "seam_b": {
+     "glb": "plants__a.glb",
+     "node": "seam_b",
+     "footprint": [
+      0.505,
+      0.211,
+      0.1
+     ],
+     "bounds": [
+      -0.292,
+      -0.087,
+      -0.008,
+      0.213,
+      0.124,
+      0.092
+     ],
+     "triangles": 16,
+     "source": "blender/plants_v5.py"
+    },
+    "tall_a": {
+     "glb": "plants__a.glb",
+     "node": "tall_a",
+     "footprint": [
+      0.214,
+      0.249,
+      0.306
+     ],
+     "bounds": [
+      -0.091,
+      -0.128,
+      -0.008,
+      0.123,
+      0.121,
+      0.298
+     ],
+     "triangles": 38,
+     "source": "blender/plants_v5.py"
+    },
+    "tall_b": {
+     "glb": "plants__a.glb",
+     "node": "tall_b",
+     "footprint": [
+      0.252,
+      0.212,
+      0.269
+     ],
+     "bounds": [
+      -0.126,
+      -0.096,
+      -0.008,
+      0.126,
+      0.116,
+      0.261
+     ],
+     "triangles": 38,
+     "source": "blender/plants_v5.py"
+    },
+    "tall_c": {
+     "glb": "plants__a.glb",
+     "node": "tall_c",
+     "footprint": [
+      0.29,
+      0.258,
+      0.326
+     ],
+     "bounds": [
+      -0.15,
+      -0.131,
+      -0.008,
+      0.14,
+      0.127,
+      0.318
+     ],
+     "triangles": 32,
+     "source": "blender/plants_v5.py"
     }
    }
   },
   "flowers": {
-   "default": "lp",
+   "default": "daisy_a",
    "variants": {
-    "a": {
-     "glb": "flowers__a.glb",
-     "blend": "flowers__a.blend",
-     "collection": "flowers__a",
+    "daisy_a": {
+     "glb": "plants__a.glb",
+     "node": "daisy_a",
      "footprint": [
-      0.636,
-      0.221,
-      0.501
+      0.177,
+      0.173,
+      0.239
      ],
      "bounds": [
-      -0.313,
-      -0.091,
-      0,
-      0.322,
-      0.13,
-      0.501
+      -0.097,
+      -0.094,
+      -0.008,
+      0.08,
+      0.079,
+      0.231
      ],
-     "parts": [
-      {
-       "name": "flower_0",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "flower_1",
-       "pivot": [
-        -0.1455,
-        0.0455,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "flower_2",
-       "pivot": [
-        0.1364,
-        -0.0364,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "leaves",
-       "pivot": [
-        0,
-        0.0227,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "leaves",
-        "flower_2",
-        "flower_1",
-        "flower_0"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "triangles": 92,
+     "source": "blender/plants_v5.py"
     },
-    "lp": {
-     "glb": "flowers__lp.glb",
-     "blend": "flowers__lp.blend",
-     "collection": "flowers__lp",
+    "daisy_b": {
+     "glb": "plants__a.glb",
+     "node": "daisy_b",
      "footprint": [
-      0.681,
-      0.309,
-      0.485
+      0.154,
+      0.169,
+      0.173
      ],
      "bounds": [
-      -0.333,
-      -0.154,
-      0,
-      0.348,
-      0.155,
-      0.485
+      -0.079,
+      -0.074,
+      -0.008,
+      0.075,
+      0.095,
+      0.165
      ],
-     "parts": [
-      {
-       "name": "flower_0",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "flower_1",
-       "pivot": [
-        -0.1455,
-        0.0455,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "flower_2",
-       "pivot": [
-        0.1364,
-        -0.0364,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "leaves",
-       "pivot": [
-        0,
-        0.0227,
-        0
-       ],
-       "parent": null
-      }
+     "triangles": 56,
+     "source": "blender/plants_v5.py"
+    },
+    "daisy_c": {
+     "glb": "plants__a.glb",
+     "node": "daisy_c",
+     "footprint": [
+      0.117,
+      0.162,
+      0.177
      ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "leaves.001",
-        "flower_2",
-        "flower_1",
-        "flower_0"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "bounds": [
+      -0.062,
+      -0.063,
+      -0.008,
+      0.055,
+      0.099,
+      0.169
+     ],
+     "triangles": 24,
+     "source": "blender/plants_v5.py"
+    },
+    "buttercup_a": {
+     "glb": "plants__a.glb",
+     "node": "buttercup_a",
+     "footprint": [
+      0.163,
+      0.191,
+      0.275
+     ],
+     "bounds": [
+      -0.08,
+      -0.088,
+      -0.008,
+      0.083,
+      0.103,
+      0.267
+     ],
+     "triangles": 72,
+     "source": "blender/plants_v5.py"
+    },
+    "buttercup_b": {
+     "glb": "plants__a.glb",
+     "node": "buttercup_b",
+     "footprint": [
+      0.121,
+      0.165,
+      0.231
+     ],
+     "bounds": [
+      -0.065,
+      -0.07,
+      -0.008,
+      0.056,
+      0.095,
+      0.223
+     ],
+     "triangles": 32,
+     "source": "blender/plants_v5.py"
+    },
+    "poppy_a": {
+     "glb": "plants__a.glb",
+     "node": "poppy_a",
+     "footprint": [
+      0.167,
+      0.19,
+      0.303
+     ],
+     "bounds": [
+      -0.094,
+      -0.097,
+      -0.008,
+      0.073,
+      0.093,
+      0.295
+     ],
+     "triangles": 93,
+     "source": "blender/plants_v5.py"
+    },
+    "poppy_b": {
+     "glb": "plants__a.glb",
+     "node": "poppy_b",
+     "footprint": [
+      0.118,
+      0.163,
+      0.299
+     ],
+     "bounds": [
+      -0.071,
+      -0.081,
+      -0.008,
+      0.047,
+      0.082,
+      0.291
+     ],
+     "triangles": 35,
+     "source": "blender/plants_v5.py"
+    },
+    "harebell_a": {
+     "glb": "plants__a.glb",
+     "node": "harebell_a",
+     "footprint": [
+      0.165,
+      0.154,
+      0.232
+     ],
+     "bounds": [
+      -0.069,
+      -0.076,
+      -0.008,
+      0.096,
+      0.078,
+      0.224
+     ],
+     "triangles": 96,
+     "source": "blender/plants_v5.py"
+    },
+    "harebell_b": {
+     "glb": "plants__a.glb",
+     "node": "harebell_b",
+     "footprint": [
+      0.114,
+      0.151,
+      0.203
+     ],
+     "bounds": [
+      -0.049,
+      -0.078,
+      -0.008,
+      0.065,
+      0.073,
+      0.195
+     ],
+     "triangles": 62,
+     "source": "blender/plants_v5.py"
+    },
+    "clover_a": {
+     "glb": "plants__a.glb",
+     "node": "clover_a",
+     "footprint": [
+      0.154,
+      0.176,
+      0.139
+     ],
+     "bounds": [
+      -0.074,
+      -0.087,
+      -0.005,
+      0.08,
+      0.089,
+      0.134
+     ],
+     "triangles": 81,
+     "source": "blender/plants_v5.py"
+    },
+    "clover_b": {
+     "glb": "plants__a.glb",
+     "node": "clover_b",
+     "footprint": [
+      0.248,
+      0.142,
+      0.102
+     ],
+     "bounds": [
+      -0.12,
+      -0.071,
+      -0.005,
+      0.128,
+      0.071,
+      0.097
+     ],
+     "triangles": 63,
+     "source": "blender/plants_v5.py"
     }
    }
   },
@@ -947,17 +917,17 @@
      "blend": "mushroom__a.blend",
      "collection": "mushroom__a",
      "footprint": [
-      0.369,
-      0.282,
-      0.255
+      0.415,
+      0.267,
+      0.283
      ],
      "bounds": [
-      -0.129,
-      -0.142,
-      0,
-      0.239,
-      0.14,
-      0.255
+      -0.157,
+      -0.133,
+      -0.015,
+      0.258,
+      0.134,
+      0.268
      ],
      "parts": [],
      "clips": [],
@@ -969,7 +939,8 @@
        0.78
       ],
       "strength": 1.1
-     }
+     },
+     "triangles": 306
     }
    }
   },
@@ -1063,82 +1034,21 @@
      "blend": "bush__lp.blend",
      "collection": "bush__lp",
      "footprint": [
-      1.408,
-      1.165,
-      0.734
+      1.444,
+      1.18,
+      0.65
      ],
      "bounds": [
-      -0.68,
-      -0.554,
-      -0.055,
-      0.728,
-      0.612,
-      0.679
+      -0.687,
+      -0.557,
+      -0.04,
+      0.757,
+      0.623,
+      0.61
      ],
-     "parts": [
-      {
-       "name": "clump_0",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "clump_1",
-       "pivot": [
-        -0.3864,
-        0.0909,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "clump_2",
-       "pivot": [
-        0.4,
-        -0.0455,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "clump_3",
-       "pivot": [
-        0.0909,
-        -0.2818,
-        0
-       ],
-       "parent": null
-      },
-      {
-       "name": "clump_4",
-       "pivot": [
-        -0.0909,
-        0.3182,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "sway",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "clump_0",
-        "clump_1",
-        "clump_2",
-        "clump_3",
-        "clump_4"
-       ],
-       "note": "phase by position: offset the clip by 0.11 s per metre along +X"
-      }
-     ]
+     "parts": [],
+     "clips": [],
+     "triangles": 249
     }
    }
   },
@@ -1150,42 +1060,21 @@
      "blend": "rubble__a.blend",
      "collection": "rubble__a",
      "footprint": [
-      0.792,
-      0.829,
-      0.735
+      0.751,
+      0.762,
+      0.68
      ],
      "bounds": [
-      -0.405,
-      -0.419,
-      -0.384,
-      0.387,
-      0.41,
-      0.351
+      -0.407,
+      -0.386,
+      -0.346,
+      0.344,
+      0.376,
+      0.334
      ],
-     "parts": [
-      {
-       "name": "chunk",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "float",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "chunk.001"
-       ],
-       "note": "phase by position, as the plants are"
-      }
-     ]
+     "parts": [],
+     "clips": [],
+     "triangles": 60
     }
    }
   },
@@ -1197,84 +1086,84 @@
      "blend": "cloud__a.blend",
      "collection": "cloud__a",
      "footprint": [
-      1.702,
-      0.87,
-      0.592
+      2.41,
+      1.024,
+      1.119
      ],
      "bounds": [
-      -0.832,
-      -0.485,
-      0,
-      0.87,
-      0.385,
-      0.592
+      -1.162,
+      -0.552,
+      0.0,
+      1.248,
+      0.472,
+      1.119
      ],
-     "parts": [
-      {
-       "name": "cloud",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
-     ],
-     "clips": [
-      {
-       "name": "drift",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "cloud.001"
-       ],
-       "note": "phase by position, as the plants are"
-      }
-     ]
+     "parts": [],
+     "clips": [],
+     "triangles": 1138,
+     "source": "blender/sky_v5.py"
     },
     "b": {
      "glb": "cloud__b.glb",
      "blend": "cloud__b.blend",
      "collection": "cloud__b",
      "footprint": [
-      1.386,
-      0.674,
-      0.433
+      1.529,
+      0.736,
+      0.747
      ],
      "bounds": [
-      -0.67,
-      -0.33,
-      0,
-      0.716,
-      0.344,
-      0.433
+      -0.783,
+      -0.389,
+      0.0,
+      0.746,
+      0.347,
+      0.747
      ],
-     "parts": [
-      {
-       "name": "cloud",
-       "pivot": [
-        0,
-        0,
-        0
-       ],
-       "parent": null
-      }
+     "parts": [],
+     "clips": [],
+     "triangles": 549,
+     "source": "blender/sky_v5.py"
+    },
+    "storm": {
+     "glb": "cloud__storm.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.88,
+      1.026,
+      0.712
      ],
-     "clips": [
-      {
-       "name": "drift",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "cloud.001"
-       ],
-       "note": "phase by position, as the plants are"
-      }
-     ]
+     "bounds": [
+      -0.937,
+      -0.507,
+      0.03,
+      0.943,
+      0.519,
+      0.742
+     ],
+     "triangles": 348
+    },
+    "c": {
+     "glb": "cloud__c.glb",
+     "source": "blender/sky_v5.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.888,
+      0.479,
+      0.425
+     ],
+     "bounds": [
+      -0.464,
+      -0.238,
+      0.0,
+      0.424,
+      0.241,
+      0.425
+     ],
+     "triangles": 216
     }
    }
   },
@@ -1286,61 +1175,70 @@
      "blend": "campfire__a.blend",
      "collection": "campfire__a",
      "footprint": [
-      1.632,
-      1.603,
-      0.996
+      1.578,
+      1.558,
+      1.103
      ],
      "bounds": [
-      -0.825,
-      -0.796,
-      -0.018,
-      0.807,
-      0.807,
-      0.977
+      -0.772,
+      -0.771,
+      -0.023,
+      0.806,
+      0.787,
+      1.08
      ],
      "parts": [
       {
+       "name": "core",
+       "pivot": [
+        0.0,
+        -0.09,
+        0.115
+       ],
+       "parent": null
+      },
+      {
        "name": "tongue_0",
        "pivot": [
-        0,
-        0.0227,
-        0.1136
+        0.0,
+        0.0,
+        0.1
        ],
        "parent": null
       },
       {
        "name": "tongue_1",
        "pivot": [
-        0.1273,
-        0,
-        0.1136
+        0.12,
+        0.03,
+        0.1
        ],
        "parent": null
       },
       {
        "name": "tongue_2",
        "pivot": [
-        -0.1182,
-        0.0545,
-        0.1136
+        -0.11,
+        0.06,
+        0.1
        ],
        "parent": null
       },
       {
        "name": "tongue_3",
        "pivot": [
-        0.0091,
-        -0.1364,
-        0.1136
+        0.01,
+        -0.13,
+        0.1
        ],
        "parent": null
       },
       {
-       "name": "core",
+       "name": "tongue_4",
        "pivot": [
-        0,
-        -0.0227,
-        0.1364
+        -0.1,
+        -0.08,
+        0.1
        ],
        "parent": null
       },
@@ -1354,29 +1252,13 @@
        "parent": null
       }
      ],
-     "clips": [
-      {
-       "name": "burn",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "tongue_0",
-        "tongue_1",
-        "tongue_2",
-        "tongue_3",
-        "core",
-        "light"
-       ],
-       "note": ""
-      }
-     ],
+     "clips": [],
      "light": {
       "part": "light",
       "intensity": "base_watts * scale.x",
       "base_watts": 100
-     }
+     },
+     "triangles": 1065
     }
    }
   },
@@ -1388,17 +1270,17 @@
      "blend": "signpost__a.blend",
      "collection": "signpost__a",
      "footprint": [
-      1.866,
-      0.661,
-      2.464
+      1.877,
+      0.753,
+      2.505
      ],
      "bounds": [
-      -0.879,
-      -0.503,
-      -0.001,
-      0.987,
-      0.158,
-      2.464
+      -0.875,
+      -0.519,
+      -0.03,
+      1.002,
+      0.234,
+      2.475
      ],
      "parts": [
       {
@@ -1429,21 +1311,8 @@
        "parent": null
       }
      ],
-     "clips": [
-      {
-       "name": "creak",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "board_0",
-        "board_1",
-        "board_2"
-       ],
-       "note": ""
-      }
-     ]
+     "clips": [],
+     "triangles": 1116
     }
    }
   },
@@ -1455,17 +1324,17 @@
      "blend": "lantern_post__a.blend",
      "collection": "lantern_post__a",
      "footprint": [
-      1.268,
-      0.492,
-      2.683
+      1.275,
+      0.55,
+      2.71
      ],
      "bounds": [
-      -0.323,
-      -0.164,
-      -0.001,
-      0.945,
-      0.329,
-      2.683
+      -0.32,
+      -0.225,
+      -0.02,
+      0.955,
+      0.325,
+      2.69
      ],
      "parts": [
       {
@@ -1478,25 +1347,14 @@
        "parent": null
       }
      ],
-     "clips": [
-      {
-       "name": "swing",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "lantern"
-       ],
-       "note": ""
-      }
-     ],
+     "clips": [],
      "light": {
       "part": "lantern",
       "lamp": "lantern_lamp",
       "pane": "pane",
       "note": "lit in the file; out by day, lit at night"
-     }
+     },
+     "triangles": 1622
     }
    }
   },
@@ -1509,19 +1367,20 @@
      "collection": "bench__a",
      "footprint": [
       1.364,
-      0.327,
-      0.439
+      0.362,
+      0.458
      ],
      "bounds": [
-      -0.682,
-      -0.164,
-      0,
-      0.682,
-      0.164,
-      0.439
+      -0.681,
+      -0.181,
+      -0.008,
+      0.683,
+      0.181,
+      0.45
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 572
     }
    }
   },
@@ -1533,20 +1392,21 @@
      "blend": "seat_log__a.blend",
      "collection": "seat_log__a",
      "footprint": [
-      1.378,
-      1.025,
-      0.529
+      1.393,
+      1.016,
+      0.564
      ],
      "bounds": [
-      -0.704,
-      -0.521,
-      -0.004,
-      0.674,
-      0.504,
-      0.525
+      -0.706,
+      -0.515,
+      -0.003,
+      0.687,
+      0.501,
+      0.561
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 808
     }
    }
   },
@@ -1558,20 +1418,21 @@
      "blend": "table__a.blend",
      "collection": "table__a",
      "footprint": [
-      1.091,
-      1.091,
-      0.667
+      1.129,
+      1.1,
+      0.674
      ],
      "bounds": [
-      -0.545,
-      -0.545,
-      0,
-      0.545,
-      0.545,
-      0.667
+      -0.567,
+      -0.548,
+      -0.017,
+      0.562,
+      0.552,
+      0.657
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 1912
     }
    }
   },
@@ -1583,17 +1444,17 @@
      "blend": "chest__a.blend",
      "collection": "chest__a",
      "footprint": [
-      0.884,
-      0.761,
-      0.591
+      0.892,
+      0.776,
+      0.587
      ],
      "bounds": [
-      -0.442,
-      -0.385,
-      0,
-      0.442,
-      0.376,
-      0.591
+      -0.446,
+      -0.395,
+      0.0,
+      0.446,
+      0.381,
+      0.587
      ],
      "parts": [
       {
@@ -1608,39 +1469,15 @@
       {
        "name": "lid",
        "pivot": [
-        -0.0635,
-        0.2488,
-        0.2273
+        0.0,
+        0.33,
+        0.285
        ],
        "parent": "body"
       }
      ],
-     "clips": [
-      {
-       "name": "open",
-       "start": 0,
-       "end": 40,
-       "fps": 24,
-       "loop": false,
-       "parts": [
-        "lid",
-        "body"
-       ],
-       "note": ""
-      },
-      {
-       "name": "close",
-       "start": 0,
-       "end": 30,
-       "fps": 24,
-       "loop": false,
-       "parts": [
-        "lid",
-        "body"
-       ],
-       "note": ""
-      }
-     ]
+     "clips": [],
+     "triangles": 1560
     }
    }
   },
@@ -1652,20 +1489,21 @@
      "blend": "barrel__a.blend",
      "collection": "barrel__a",
      "footprint": [
-      0.655,
-      0.655,
-      0.727
+      0.656,
+      0.709,
+      0.712
      ],
      "bounds": [
-      -0.327,
-      -0.327,
-      0,
-      0.327,
-      0.327,
-      0.727
+      -0.328,
+      -0.381,
+      0.0,
+      0.328,
+      0.328,
+      0.712
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 908
     }
    }
   },
@@ -1677,20 +1515,21 @@
      "blend": "crate__a.blend",
      "collection": "crate__a",
      "footprint": [
-      0.723,
-      0.723,
-      0.58
+      0.75,
+      0.75,
+      0.583
      ],
      "bounds": [
-      -0.362,
-      -0.362,
-      0,
-      0.362,
-      0.362,
-      0.58
+      -0.375,
+      -0.375,
+      -0.002,
+      0.375,
+      0.375,
+      0.581
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 828
     }
    }
   },
@@ -1702,23 +1541,24 @@
      "blend": "sack__a.blend",
      "collection": "sack__a",
      "footprint": [
-      0.579,
-      0.772,
-      0.235
+      0.595,
+      0.758,
+      0.248
      ],
      "bounds": [
-      -0.298,
-      -0.425,
-      -0.009,
-      0.282,
-      0.347,
-      0.226
+      -0.309,
+      -0.405,
+      -0.001,
+      0.286,
+      0.353,
+      0.247
      ],
      "parts": [],
      "clips": [],
      "shape_keys": {
       "full": "filled out round the goblin when he is in it (table.json scroll.sack.full)"
-     }
+     },
+     "triangles": 850
     }
    }
   },
@@ -1730,20 +1570,21 @@
      "blend": "anvil__a.blend",
      "collection": "anvil__a",
      "footprint": [
-      0.843,
-      0.683,
-      0.642
+      0.834,
+      0.68,
+      0.657
      ],
      "bounds": [
-      -0.341,
-      -0.334,
-      0,
-      0.501,
-      0.349,
-      0.642
+      -0.338,
+      -0.332,
+      -0.007,
+      0.496,
+      0.348,
+      0.65
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 818
     }
    }
   },
@@ -1755,17 +1596,17 @@
      "blend": "banner__a.blend",
      "collection": "banner__a",
      "footprint": [
-      0.865,
-      0.272,
-      2.541
+      0.886,
+      0.323,
+      2.575
      ],
      "bounds": [
-      -0.432,
-      -0.206,
-      0,
-      0.432,
-      0.066,
-      2.541
+      -0.442,
+      -0.175,
+      -0.02,
+      0.444,
+      0.148,
+      2.555
      ],
      "parts": [
       {
@@ -1778,23 +1619,8 @@
        "parent": null
       }
      ],
-     "clips": [
-      {
-       "name": "wave",
-       "start": 0,
-       "end": 96,
-       "fps": 24,
-       "loop": true,
-       "parts": [
-        "billow_a",
-        "billow_b",
-        "ripple_a",
-        "ripple_b",
-        "cloth"
-       ],
-       "note": ""
-      }
-     ]
+     "clips": [],
+     "triangles": 1498
     }
    }
   },
@@ -1806,20 +1632,21 @@
      "blend": "path_stones__a.blend",
      "collection": "path_stones__a",
      "footprint": [
-      2.377,
-      1.076,
-      0.259
+      2.282,
+      1.005,
+      0.236
      ],
      "bounds": [
-      -1.282,
-      -0.558,
-      -0.127,
+      -1.188,
+      -0.514,
+      -0.1,
       1.094,
-      0.518,
-      0.131
+      0.491,
+      0.136
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 431
     }
    }
   },
@@ -2007,20 +1834,1267 @@
      "blend": "island__lp.blend",
      "collection": "island__lp",
      "footprint": [
-      10.204,
-      10.651,
-      3.812
+      10.143,
+      10.787,
+      3.711
      ],
      "bounds": [
-      -5.097,
-      -5.493,
-      -3.555,
-      5.106,
-      5.158,
-      0.257
+      -5.125,
+      -5.481,
+      -3.498,
+      5.018,
+      5.306,
+      0.213
      ],
      "parts": [],
-     "clips": []
+     "clips": [],
+     "triangles": 8884,
+     "source": "blender/floor_v5.py",
+     "plan": {
+      "note": "the floor's tiles: each cell is (i, j, how high its middle lies) and starts at origin + (i, j) * cell, Blender's axes; `half` is part court, part grass; `slab` the stepping slabs (x, y, half a side); `missing` cells have lost a tile or a part of one; `rim` is the outline, round to the left; `under` the rock's outline at a few depths",
+      "cell": 0.762,
+      "origin": [
+       -0.081,
+       -0.881
+      ],
+      "grass": [
+       [
+        -7,
+        -2,
+        -0.089
+       ],
+       [
+        -7,
+        -1,
+        -0.066
+       ],
+       [
+        -7,
+        0,
+        -0.058
+       ],
+       [
+        -7,
+        1,
+        -0.151
+       ],
+       [
+        -7,
+        2,
+        -0.194
+       ],
+       [
+        -7,
+        3,
+        -0.137
+       ],
+       [
+        -6,
+        -3,
+        -0.102
+       ],
+       [
+        -6,
+        -2,
+        -0.076
+       ],
+       [
+        -6,
+        -1,
+        -0.056
+       ],
+       [
+        -6,
+        0,
+        -0.028
+       ],
+       [
+        -6,
+        1,
+        -0.081
+       ],
+       [
+        -6,
+        2,
+        -0.109
+       ],
+       [
+        -6,
+        3,
+        -0.141
+       ],
+       [
+        -6,
+        4,
+        -0.129
+       ],
+       [
+        -6,
+        5,
+        -0.042
+       ],
+       [
+        -5,
+        -4,
+        -0.164
+       ],
+       [
+        -5,
+        -3,
+        -0.138
+       ],
+       [
+        -5,
+        -2,
+        -0.065
+       ],
+       [
+        -5,
+        -1,
+        -0.001
+       ],
+       [
+        -5,
+        0,
+        0.045
+       ],
+       [
+        -5,
+        1,
+        -0.029
+       ],
+       [
+        -5,
+        2,
+        -0.094
+       ],
+       [
+        -5,
+        3,
+        -0.11
+       ],
+       [
+        -5,
+        4,
+        -0.063
+       ],
+       [
+        -5,
+        5,
+        -0.017
+       ],
+       [
+        -5,
+        6,
+        -0.24
+       ],
+       [
+        -4,
+        -5,
+        -0.068
+       ],
+       [
+        -4,
+        -4,
+        -0.084
+       ],
+       [
+        -4,
+        -3,
+        -0.057
+       ],
+       [
+        -4,
+        -2,
+        -0.009
+       ],
+       [
+        -4,
+        -1,
+        0.064
+       ],
+       [
+        -4,
+        0,
+        0.105
+       ],
+       [
+        -4,
+        1,
+        0.076
+       ],
+       [
+        -4,
+        2,
+        0.014
+       ],
+       [
+        -4,
+        3,
+        -0.004
+       ],
+       [
+        -4,
+        4,
+        -0.029
+       ],
+       [
+        -4,
+        5,
+        -0.026
+       ],
+       [
+        -4,
+        6,
+        -0.324
+       ],
+       [
+        -3,
+        -6,
+        -0.046
+       ],
+       [
+        -3,
+        -5,
+        -0.052
+       ],
+       [
+        -3,
+        -4,
+        -0.041
+       ],
+       [
+        -3,
+        -3,
+        0.073
+       ],
+       [
+        -3,
+        -2,
+        0.113
+       ],
+       [
+        -3,
+        1,
+        0.128
+       ],
+       [
+        -3,
+        2,
+        0.092
+       ],
+       [
+        -3,
+        3,
+        0.051
+       ],
+       [
+        -3,
+        4,
+        0.009
+       ],
+       [
+        -3,
+        5,
+        0.014
+       ],
+       [
+        -3,
+        6,
+        -0.056
+       ],
+       [
+        -3,
+        7,
+        -0.324
+       ],
+       [
+        -2,
+        -6,
+        -0.032
+       ],
+       [
+        -2,
+        -5,
+        -0.012
+       ],
+       [
+        -2,
+        -4,
+        0.049
+       ],
+       [
+        -2,
+        -3,
+        0.121
+       ],
+       [
+        -2,
+        3,
+        0.046
+       ],
+       [
+        -2,
+        4,
+        0.014
+       ],
+       [
+        -2,
+        5,
+        0.006
+       ],
+       [
+        -2,
+        6,
+        0.043
+       ],
+       [
+        -2,
+        7,
+        -0.145
+       ],
+       [
+        -1,
+        -6,
+        -0.016
+       ],
+       [
+        -1,
+        -5,
+        0.034
+       ],
+       [
+        -1,
+        -4,
+        0.134
+       ],
+       [
+        -1,
+        -3,
+        0.173
+       ],
+       [
+        -1,
+        4,
+        -0.003
+       ],
+       [
+        -1,
+        5,
+        -0.012
+       ],
+       [
+        -1,
+        6,
+        0.014
+       ],
+       [
+        -1,
+        7,
+        0.001
+       ],
+       [
+        0,
+        -6,
+        -0.001
+       ],
+       [
+        0,
+        -5,
+        0.024
+       ],
+       [
+        0,
+        -4,
+        0.092
+       ],
+       [
+        0,
+        -3,
+        0.129
+       ],
+       [
+        0,
+        4,
+        -0.031
+       ],
+       [
+        0,
+        5,
+        -0.035
+       ],
+       [
+        0,
+        6,
+        -0.011
+       ],
+       [
+        0,
+        7,
+        0.025
+       ],
+       [
+        1,
+        -6,
+        0.021
+       ],
+       [
+        1,
+        -5,
+        0.024
+       ],
+       [
+        1,
+        -4,
+        0.05
+       ],
+       [
+        1,
+        -3,
+        0.074
+       ],
+       [
+        1,
+        3,
+        0.051
+       ],
+       [
+        1,
+        4,
+        0.002
+       ],
+       [
+        1,
+        5,
+        -0.031
+       ],
+       [
+        1,
+        6,
+        -0.041
+       ],
+       [
+        1,
+        7,
+        -0.008
+       ],
+       [
+        2,
+        -6,
+        -0.002
+       ],
+       [
+        2,
+        -5,
+        -0.01
+       ],
+       [
+        2,
+        -4,
+        0.023
+       ],
+       [
+        2,
+        -3,
+        0.066
+       ],
+       [
+        2,
+        3,
+        0.076
+       ],
+       [
+        2,
+        4,
+        0.048
+       ],
+       [
+        2,
+        5,
+        -0.016
+       ],
+       [
+        2,
+        6,
+        -0.068
+       ],
+       [
+        2,
+        7,
+        -0.068
+       ],
+       [
+        3,
+        -5,
+        -0.001
+       ],
+       [
+        3,
+        -4,
+        0.029
+       ],
+       [
+        3,
+        -3,
+        0.048
+       ],
+       [
+        3,
+        -2,
+        0.035
+       ],
+       [
+        3,
+        3,
+        0.117
+       ],
+       [
+        3,
+        4,
+        0.077
+       ],
+       [
+        3,
+        5,
+        0.03
+       ],
+       [
+        3,
+        6,
+        -0.018
+       ],
+       [
+        4,
+        -5,
+        0.024
+       ],
+       [
+        4,
+        -4,
+        0.015
+       ],
+       [
+        4,
+        -3,
+        0.025
+       ],
+       [
+        4,
+        -2,
+        0.017
+       ],
+       [
+        4,
+        -1,
+        0.028
+       ],
+       [
+        4,
+        3,
+        0.134
+       ],
+       [
+        4,
+        4,
+        0.106
+       ],
+       [
+        4,
+        5,
+        0.068
+       ],
+       [
+        4,
+        6,
+        0.044
+       ],
+       [
+        5,
+        -4,
+        0.028
+       ],
+       [
+        5,
+        -3,
+        0.015
+       ],
+       [
+        5,
+        -2,
+        -0.005
+       ],
+       [
+        5,
+        -1,
+        0.006
+       ],
+       [
+        5,
+        3,
+        0.132
+       ],
+       [
+        5,
+        4,
+        0.119
+       ],
+       [
+        5,
+        5,
+        0.089
+       ],
+       [
+        6,
+        -2,
+        -0.035
+       ],
+       [
+        6,
+        -1,
+        -0.063
+       ],
+       [
+        6,
+        0,
+        -0.033
+       ],
+       [
+        6,
+        1,
+        0.016
+       ],
+       [
+        6,
+        2,
+        0.053
+       ],
+       [
+        6,
+        3,
+        0.107
+       ]
+      ],
+      "court": [
+       [
+        -2,
+        -2,
+        0.163
+       ],
+       [
+        -2,
+        -1,
+        0.119
+       ],
+       [
+        -2,
+        0,
+        0.114
+       ],
+       [
+        -2,
+        1,
+        0.111
+       ],
+       [
+        -1,
+        -2,
+        0.126
+       ],
+       [
+        -1,
+        -1,
+        0.098
+       ],
+       [
+        -1,
+        0,
+        0.093
+       ],
+       [
+        -1,
+        1,
+        0.089
+       ],
+       [
+        -1,
+        2,
+        0.035
+       ],
+       [
+        0,
+        -2,
+        0.091
+       ],
+       [
+        0,
+        -1,
+        0.071
+       ],
+       [
+        0,
+        0,
+        0.075
+       ],
+       [
+        0,
+        1,
+        0.077
+       ],
+       [
+        0,
+        2,
+        0.059
+       ],
+       [
+        1,
+        -2,
+        0.087
+       ],
+       [
+        1,
+        -1,
+        0.064
+       ],
+       [
+        1,
+        0,
+        0.068
+       ],
+       [
+        1,
+        1,
+        0.064
+       ],
+       [
+        1,
+        2,
+        0.063
+       ],
+       [
+        2,
+        -2,
+        0.084
+       ],
+       [
+        2,
+        -1,
+        0.076
+       ],
+       [
+        2,
+        0,
+        0.082
+       ],
+       [
+        2,
+        1,
+        0.094
+       ],
+       [
+        2,
+        2,
+        0.078
+       ],
+       [
+        3,
+        0,
+        0.079
+       ],
+       [
+        3,
+        1,
+        0.095
+       ],
+       [
+        3,
+        2,
+        0.094
+       ],
+       [
+        4,
+        0,
+        0.061
+       ],
+       [
+        4,
+        1,
+        0.096
+       ],
+       [
+        4,
+        2,
+        0.114
+       ],
+       [
+        5,
+        1,
+        0.062
+       ]
+      ],
+      "half": [
+       [
+        -3,
+        -1,
+        0.113
+       ],
+       [
+        -3,
+        0,
+        0.131
+       ],
+       [
+        -2,
+        2,
+        0.115
+       ],
+       [
+        -1,
+        3,
+        0.021
+       ],
+       [
+        0,
+        3,
+        0.021
+       ],
+       [
+        3,
+        -1,
+        0.067
+       ],
+       [
+        5,
+        0,
+        0.02
+       ],
+       [
+        5,
+        2,
+        0.088
+       ]
+      ],
+      "slab": [
+       [
+        0.4,
+        -2.68,
+        0.35
+       ],
+       [
+        1.13,
+        -2.95,
+        0.24
+       ],
+       [
+        0.6,
+        -3.36,
+        0.31
+       ],
+       [
+        0.21,
+        -4.02,
+        0.25
+       ],
+       [
+        0.98,
+        -3.98,
+        0.36
+       ],
+       [
+        0.5,
+        -4.5,
+        0.29
+       ]
+      ],
+      "missing": [
+       [
+        -7,
+        0
+       ],
+       [
+        2,
+        -6
+       ],
+       [
+        3,
+        -5
+       ],
+       [
+        5,
+        -3
+       ],
+       [
+        6,
+        -1
+       ]
+      ],
+      "rim": [
+       [
+        -5.034,
+        -2.024
+       ],
+       [
+        -4.653,
+        -2.024
+       ],
+       [
+        -4.653,
+        -2.786
+       ],
+       [
+        -4.272,
+        -2.786
+       ],
+       [
+        -4.272,
+        -3.167
+       ],
+       [
+        -3.891,
+        -3.167
+       ],
+       [
+        -3.891,
+        -3.548
+       ],
+       [
+        -3.51,
+        -3.548
+       ],
+       [
+        -3.51,
+        -3.929
+       ],
+       [
+        -3.129,
+        -3.929
+       ],
+       [
+        -3.129,
+        -4.31
+       ],
+       [
+        -2.748,
+        -4.31
+       ],
+       [
+        -2.748,
+        -4.691
+       ],
+       [
+        -1.986,
+        -4.691
+       ],
+       [
+        -1.986,
+        -5.072
+       ],
+       [
+        -0.462,
+        -5.072
+       ],
+       [
+        -0.462,
+        -5.453
+       ],
+       [
+        0.3,
+        -5.453
+       ],
+       [
+        0.3,
+        -5.072
+       ],
+       [
+        0.47,
+        -5.072
+       ],
+       [
+        0.47,
+        -4.79
+       ],
+       [
+        0.75,
+        -4.79
+       ],
+       [
+        0.75,
+        -5.072
+       ],
+       [
+        1.824,
+        -5.072
+       ],
+       [
+        1.824,
+        -4.691
+       ],
+       [
+        2.586,
+        -4.691
+       ],
+       [
+        2.586,
+        -4.31
+       ],
+       [
+        3.348,
+        -4.31
+       ],
+       [
+        3.348,
+        -3.929
+       ],
+       [
+        3.729,
+        -3.929
+       ],
+       [
+        3.729,
+        -3.548
+       ],
+       [
+        4.11,
+        -3.548
+       ],
+       [
+        4.11,
+        -2.786
+       ],
+       [
+        4.491,
+        -2.786
+       ],
+       [
+        4.491,
+        -2.405
+       ],
+       [
+        4.872,
+        -2.405
+       ],
+       [
+        4.872,
+        2.167
+       ],
+       [
+        4.491,
+        2.167
+       ],
+       [
+        4.491,
+        2.929
+       ],
+       [
+        4.11,
+        2.929
+       ],
+       [
+        4.11,
+        3.31
+       ],
+       [
+        3.729,
+        3.31
+       ],
+       [
+        3.729,
+        3.691
+       ],
+       [
+        3.348,
+        3.691
+       ],
+       [
+        3.348,
+        4.072
+       ],
+       [
+        2.967,
+        4.072
+       ],
+       [
+        2.967,
+        4.453
+       ],
+       [
+        2.205,
+        4.453
+       ],
+       [
+        2.205,
+        4.834
+       ],
+       [
+        1.443,
+        4.834
+       ],
+       [
+        1.443,
+        5.215
+       ],
+       [
+        -1.605,
+        5.215
+       ],
+       [
+        -1.605,
+        4.834
+       ],
+       [
+        -2.367,
+        4.834
+       ],
+       [
+        -2.367,
+        4.453
+       ],
+       [
+        -3.129,
+        4.453
+       ],
+       [
+        -3.129,
+        4.072
+       ],
+       [
+        -3.51,
+        4.072
+       ],
+       [
+        -3.51,
+        3.691
+       ],
+       [
+        -3.891,
+        3.691
+       ],
+       [
+        -3.891,
+        3.31
+       ],
+       [
+        -4.272,
+        3.31
+       ],
+       [
+        -4.272,
+        2.548
+       ],
+       [
+        -4.653,
+        2.548
+       ],
+       [
+        -4.653,
+        1.786
+       ],
+       [
+        -5.034,
+        1.786
+       ]
+      ],
+      "under": {
+       "rings": [
+        {
+         "z": -0.45,
+         "at": [
+          0.16,
+          -0.08
+         ],
+         "r": [
+          4.85,
+          4.69,
+          4.57,
+          4.64,
+          4.78,
+          5.0,
+          4.93,
+          4.85,
+          5.12,
+          5.06,
+          4.91,
+          4.96,
+          4.78,
+          4.76
+         ]
+        },
+        {
+         "z": -1.25,
+         "at": [
+          -0.03,
+          -0.36
+         ],
+         "r": [
+          4.64,
+          4.7,
+          4.38,
+          4.54,
+          4.6,
+          4.43,
+          4.88,
+          4.36,
+          4.87,
+          4.5,
+          4.72,
+          4.84,
+          4.81,
+          4.67
+         ]
+        },
+        {
+         "z": -2.05,
+         "at": [
+          0.03,
+          -1.13
+         ],
+         "r": [
+          3.89,
+          2.91,
+          3.42,
+          3.74,
+          3.76,
+          3.46,
+          2.91,
+          3.89,
+          3.8,
+          4.1,
+          3.94,
+          3.64,
+          3.67,
+          3.81
+         ]
+        },
+        {
+         "z": -2.9,
+         "at": [
+          -0.01,
+          -3.17
+         ],
+         "r": [
+          2.35,
+          2.04,
+          1.52,
+          1.43,
+          1.33,
+          0.42,
+          2.01,
+          2.35,
+          1.74,
+          1.76,
+          1.4,
+          1.22,
+          1.77,
+          2.32
+         ]
+        }
+       ],
+       "tip": [
+        0.86,
+        -2.99,
+        -3.5
+       ]
+      }
+     }
     },
     "b": {
      "glb": "island__b.glb",
@@ -2126,7 +3200,8 @@
        0.62,
        0.025
       ]
-     ]
+     ],
+     "triangles": 13706
     }
    }
   },
@@ -2233,22 +3308,23 @@
      "blend": "rope__a.blend",
      "collection": "rope__a",
      "footprint": [
-      3.15,
-      5.457,
-      5.786
+      0.521,
+      2.117,
+      2.507
      ],
      "bounds": [
-      -2.576,
-      -5.003,
-      -4.604,
-      0.575,
-      0.455,
-      1.182
+      0.418,
+      -5.014,
+      -2.329,
+      0.939,
+      -2.897,
+      0.178
      ],
      "parts": [],
      "clips": [],
-     "points": 72,
-     "sides": 5
+     "points": 104,
+     "sides": 6,
+     "triangles": 1324
     }
    }
   },
@@ -2260,17 +3336,17 @@
      "blend": "taper__a.blend",
      "collection": "taper__a",
      "footprint": [
+      0.073,
       0.066,
-      0.066,
-      0.555
+      0.557
      ],
      "bounds": [
-      -0.029,
-      -0.037,
+      -0.032,
+      -0.031,
       -0.1,
-      0.037,
-      0.028,
-      0.455
+      0.041,
+      0.035,
+      0.457
      ],
      "parts": [
       {
@@ -2298,7 +3374,8 @@
        "lamp": "taper_lamp",
        "note": "lit in the file; show or hide the part"
       }
-     }
+     },
+     "triangles": 570
     }
    }
   },
@@ -2310,20 +3387,361 @@
      "blend": "snow_cap__signpost.blend",
      "collection": "snow_cap__signpost",
      "footprint": [
-      1.418,
-      0.585,
-      1.095
+      1.49,
+      0.609,
+      1.124
+     ],
+     "bounds": [
+      -0.691,
+      -0.443,
+      1.388,
+      0.799,
+      0.166,
+      2.512
+     ],
+     "parts": [],
+     "clips": [],
+     "triangles": 222
+    },
+    "hero_tree": {
+     "glb": "snow_cap__hero_tree.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      2.722,
+      2.389,
+      1.696
+     ],
+     "bounds": [
+      -1.224,
+      -1.216,
+      1.479,
+      1.498,
+      1.173,
+      3.175
+     ],
+     "triangles": 167
+    },
+    "pine": {
+     "glb": "snow_cap__pine.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.365,
+      1.341,
+      1.713
+     ],
+     "bounds": [
+      -0.696,
+      -0.663,
+      0.665,
+      0.669,
+      0.678,
+      2.378
+     ],
+     "triangles": 264
+    },
+    "bush": {
+     "glb": "snow_cap__bush.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.355,
+      1.133,
+      0.473
      ],
      "bounds": [
       -0.655,
-      -0.418,
-      1.41,
-      0.763,
-      0.167,
-      2.505
+      -0.546,
+      0.178,
+      0.7,
+      0.587,
+      0.651
      ],
+     "triangles": 103
+    },
+    "rock_large": {
+     "glb": "snow_cap__rock_large.glb",
+     "source": "blender/world_make_v4.py",
      "parts": [],
-     "clips": []
+     "clips": [],
+     "footprint": [
+      1.027,
+      0.911,
+      0.497
+     ],
+     "bounds": [
+      -0.417,
+      -0.391,
+      0.111,
+      0.61,
+      0.52,
+      0.608
+     ],
+     "triangles": 53
+    },
+    "rock_medium": {
+     "glb": "snow_cap__rock_medium.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.801,
+      0.541,
+      0.409
+     ],
+     "bounds": [
+      -0.363,
+      -0.283,
+      0.032,
+      0.438,
+      0.258,
+      0.441
+     ],
+     "triangles": 53
+    },
+    "rock_small": {
+     "glb": "snow_cap__rock_small.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.546,
+      0.524,
+      0.283
+     ],
+     "bounds": [
+      -0.234,
+      -0.225,
+      0.026,
+      0.312,
+      0.299,
+      0.309
+     ],
+     "triangles": 56
+    },
+    "anvil": {
+     "glb": "snow_cap__anvil.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.482,
+      0.52,
+      0.34
+     ],
+     "bounds": [
+      -0.257,
+      -0.265,
+      0.318,
+      0.225,
+      0.255,
+      0.658
+     ],
+     "triangles": 69
+    },
+    "barrel": {
+     "glb": "snow_cap__barrel.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.558,
+      0.558,
+      0.066
+     ],
+     "bounds": [
+      -0.279,
+      -0.279,
+      0.654,
+      0.279,
+      0.279,
+      0.72
+     ],
+     "triangles": 260
+    },
+    "bench": {
+     "glb": "snow_cap__bench.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.34,
+      0.31,
+      0.268
+     ],
+     "bounds": [
+      -0.67,
+      -0.158,
+      0.185,
+      0.67,
+      0.152,
+      0.453
+     ],
+     "triangles": 27
+    },
+    "chest": {
+     "glb": "snow_cap__chest.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.86,
+      0.65,
+      0.175
+     ],
+     "bounds": [
+      -0.43,
+      -0.325,
+      0.393,
+      0.43,
+      0.325,
+      0.568
+     ],
+     "triangles": 244
+    },
+    "crate": {
+     "glb": "snow_cap__crate.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.701,
+      0.699,
+      0.533
+     ],
+     "bounds": [
+      -0.35,
+      -0.351,
+      0.061,
+      0.351,
+      0.348,
+      0.594
+     ],
+     "triangles": 90
+    },
+    "seat_log": {
+     "glb": "snow_cap__seat_log.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.288,
+      0.822,
+      0.088
+     ],
+     "bounds": [
+      -0.652,
+      -0.419,
+      0.413,
+      0.636,
+      0.403,
+      0.501
+     ],
+     "triangles": 112
+    },
+    "table": {
+     "glb": "snow_cap__table.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.09,
+      1.065,
+      0.112
+     ],
+     "bounds": [
+      -0.55,
+      -0.529,
+      0.536,
+      0.54,
+      0.536,
+      0.648
+     ],
+     "triangles": 90
+    },
+    "lantern_post": {
+     "glb": "snow_cap__lantern_post.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.127,
+      0.328,
+      0.58
+     ],
+     "bounds": [
+      -0.181,
+      -0.164,
+      2.134,
+      0.946,
+      0.164,
+      2.714
+     ],
+     "triangles": 80
+    },
+    "sack": {
+     "glb": "snow_cap__sack.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.709,
+      0.695,
+      0.207
+     ],
+     "bounds": [
+      -0.31,
+      -0.43,
+      0.388,
+      0.399,
+      0.265,
+      0.595
+     ],
+     "triangles": 78
+    },
+    "banner": {
+     "glb": "snow_cap__banner.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.858,
+      0.044,
+      0.018
+     ],
+     "bounds": [
+      -0.428,
+      -0.035,
+      2.258,
+      0.43,
+      0.009,
+      2.276
+     ],
+     "triangles": 10
+    },
+    "mushroom": {
+     "glb": "snow_cap__mushroom.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.381,
+      0.249,
+      0.168
+     ],
+     "bounds": [
+      -0.124,
+      -0.126,
+      0.105,
+      0.257,
+      0.123,
+      0.273
+     ],
+     "triangles": 80
     }
    }
   },
@@ -2332,14 +3750,14 @@
    "variants": {
     "a": {
      "glb": "skeleton__a.glb",
-     "collection": "skeleton",
-     "source": "KayKit Character Pack: Skeletons, Skeleton_Minion (CC0), cut down, flat colour a face",
-     "height": 1.25,
+     "collection": "v4_skel_a",
+     "source": "blender/skeleton_v4.py: guard",
+     "height": 1.248,
      "origin": "between the feet, on the ground",
      "faces": "-Y in Blender, +Z in glTF",
      "fps": 24,
-     "triangles": 1884,
-     "units_per_metre": 1.7263,
+     "triangles": 5954,
+     "units_per_metre": 1.5837,
      "clips": [
       {
        "name": "bundle",
@@ -2397,7 +3815,145 @@
       -0.42,
       0.8
      ],
-     "copies": 3
+     "copies": 1
+    },
+    "b": {
+     "glb": "skeleton__b.glb",
+     "collection": "v4_skel_b",
+     "source": "blender/skeleton_v4.py: tall",
+     "height": 1.346,
+     "origin": "between the feet, on the ground",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 5912,
+     "units_per_metre": 1.4506,
+     "clips": [
+      {
+       "name": "bundle",
+       "first": 0,
+       "last": 24,
+       "seconds": 1,
+       "loop": true,
+       "use": "Curled into a heap of bones, settling with a small rattle; it tumbles out of the sack like this."
+      },
+      {
+       "name": "rise",
+       "first": 0,
+       "last": 30,
+       "seconds": 1.25,
+       "loop": false,
+       "use": "The bundle shivers, unfolds and stands with an overshoot, the skull last with a gasp. Backward, it folds."
+      },
+      {
+       "name": "idle",
+       "first": 0,
+       "last": 48,
+       "seconds": 2,
+       "loop": true,
+       "use": "A slow sway, arms hanging after it, two clacks of the jaw. The three play it out of step."
+      },
+      {
+       "name": "shuffle",
+       "first": 0,
+       "last": 12,
+       "seconds": 0.5,
+       "loop": true,
+       "use": "Shuffling into line, carried in the hips, ribs and skull."
+      },
+      {
+       "name": "rattle",
+       "first": 0,
+       "last": 36,
+       "seconds": 1.5,
+       "loop": false,
+       "use": "Prodded: a jolt, the skull spins right round, the frame shakes loose and pulls itself together."
+      }
+     ],
+     "sockets": {
+      "material": "skeleton_sockets",
+      "color": [
+       0.55,
+       0.92,
+       1
+      ],
+      "strength": 4,
+      "note": "the eyes' light, 0 by day: chips.json gives each monster a `sockets` track (0 to 1) and night.sockets the glow at full night"
+     },
+     "ball": [
+      0,
+      -0.42,
+      0.8
+     ],
+     "copies": 1
+    },
+    "c": {
+     "glb": "skeleton__c.glb",
+     "collection": "v4_skel_c",
+     "source": "blender/skeleton_v4.py: small",
+     "height": 1.09,
+     "origin": "between the feet, on the ground",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 5823,
+     "units_per_metre": 1.7615,
+     "clips": [
+      {
+       "name": "bundle",
+       "first": 0,
+       "last": 24,
+       "seconds": 1,
+       "loop": true,
+       "use": "Curled into a heap of bones, settling with a small rattle; it tumbles out of the sack like this."
+      },
+      {
+       "name": "rise",
+       "first": 0,
+       "last": 30,
+       "seconds": 1.25,
+       "loop": false,
+       "use": "The bundle shivers, unfolds and stands with an overshoot, the skull last with a gasp. Backward, it folds."
+      },
+      {
+       "name": "idle",
+       "first": 0,
+       "last": 48,
+       "seconds": 2,
+       "loop": true,
+       "use": "A slow sway, arms hanging after it, two clacks of the jaw. The three play it out of step."
+      },
+      {
+       "name": "shuffle",
+       "first": 0,
+       "last": 12,
+       "seconds": 0.5,
+       "loop": true,
+       "use": "Shuffling into line, carried in the hips, ribs and skull."
+      },
+      {
+       "name": "rattle",
+       "first": 0,
+       "last": 36,
+       "seconds": 1.5,
+       "loop": false,
+       "use": "Prodded: a jolt, the skull spins right round, the frame shakes loose and pulls itself together."
+      }
+     ],
+     "sockets": {
+      "material": "skeleton_sockets",
+      "color": [
+       0.55,
+       0.92,
+       1
+      ],
+      "strength": 4,
+      "note": "the eyes' light, 0 by day: chips.json gives each monster a `sockets` track (0 to 1) and night.sockets the glow at full night"
+     },
+     "ball": [
+      0,
+      -0.42,
+      0.8
+     ],
+     "copies": 1
     }
    }
   },
@@ -2412,7 +3968,7 @@
      "origin": "between the feet, on the ground",
      "faces": "-Y in Blender, +Z in glTF",
      "fps": 24,
-     "triangles": 5708,
+     "triangles": 15612,
      "units_per_metre": 1.6553,
      "run_speed": 2.1803,
      "clips": [
@@ -2487,7 +4043,7 @@
      "origin": "between the feet, on the ground",
      "faces": "-Y in Blender, +Z in glTF",
      "fps": 24,
-     "triangles": 6382,
+     "triangles": 15778,
      "units_per_metre": 1.4128,
      "run_speed": 2.5545,
      "clips": [
@@ -2578,7 +4134,7 @@
      "origin": "between the feet, on the ground",
      "faces": "-Y in Blender, +Z in glTF",
      "fps": 24,
-     "triangles": 4615,
+     "triangles": 15133,
      "units_per_metre": 1.7378,
      "run_speed": 2.0768,
      "clips": [
@@ -2653,7 +4209,7 @@
      "origin": "between the feet, on the ground",
      "faces": "-Y in Blender, +Z in glTF",
      "fps": 24,
-     "triangles": 6286,
+     "triangles": 15940,
      "units_per_metre": 1.589,
      "run_speed": 2.2712,
      "clips": [
@@ -2722,12 +4278,711 @@
    "variants": {
     "a": {
      "glb": "room__a.glb",
-     "bytes": 362732,
-     "triangles": 3155,
+     "bytes": 776952,
+     "triangles": 7474,
      "units": "metres, Blender axes (see room.json frame)",
-     "nodes": "table_*, laptop (laptop_screen: the quad for the island picture), lamp (lamp_bulb), pencil, bowl, p1..p4_sheet, dm and p1..p4 (each with <name>_headpivot)",
+     "nodes": "table_*, laptop (laptop_screen: the quad for the island picture), laptop_body, lamp_body, lamp_bulb, pencil_dice, bowl, p1..p4_sheet, mug_plate, mug_gm, held_<who>_<thing> (in the axes of the bone that carries it)",
      "paint": "one flat colour a face, in vertex colour",
-     "note": "Beat 4; cues and camera in room.json"
+     "note": "Beat 4; cues, camera, seats and what is held in room.json; the people are folk__*.glb"
+    }
+   }
+  },
+  "folk_p3": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "folk__p3.glb",
+     "source": "blender/p3_v4.py",
+     "units": "metres, the seat's own space: the floor under the seat's middle, the table's top at 0.75",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 9300,
+     "clips": [
+      {
+       "name": "aside",
+       "first": 0,
+       "last": 104,
+       "seconds": 4.333,
+       "loop": false,
+       "use": "Turns to the monk's player, a word with the pencil, then a laugh behind her hand."
+      },
+      {
+       "name": "blink",
+       "first": 0,
+       "last": 8,
+       "seconds": 0.333,
+       "loop": false,
+       "use": "One quick blink."
+      },
+      {
+       "name": "brow_lift",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "Both brows up, one a little higher."
+      },
+      {
+       "name": "cheer",
+       "first": 0,
+       "last": 82,
+       "seconds": 3.417,
+       "loop": false,
+       "use": "Both arms up, waving out of step."
+      },
+      {
+       "name": "glance_left",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The eyes go to his or her own left, hold and come back."
+      },
+      {
+       "name": "glance_right",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The same to the right."
+      },
+      {
+       "name": "jaw_open",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "The mouth opens, holds and closes."
+      },
+      {
+       "name": "lean_in",
+       "first": 0,
+       "last": 90,
+       "seconds": 3.75,
+       "loop": false,
+       "use": "In over the dice, the pencil at her lips."
+      },
+      {
+       "name": "rest",
+       "first": 0,
+       "last": 408,
+       "seconds": 17.0,
+       "loop": true,
+       "use": "The pencil at her chin; writes two lines; tucks her hair back while the pencil wags; thinks again."
+      },
+      {
+       "name": "slow_blink",
+       "first": 0,
+       "last": 26,
+       "seconds": 1.083,
+       "loop": false,
+       "use": "A slow blink: heavy, or fond."
+      }
+     ]
+    }
+   }
+  },
+  "folk_p4": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "folk__p4.glb",
+     "source": "blender/p4_v4.py",
+     "units": "metres, the seat's own space: the floor under the seat's middle, the table's top at 0.75",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 8967,
+     "clips": [
+      {
+       "name": "blink",
+       "first": 0,
+       "last": 8,
+       "seconds": 0.333,
+       "loop": false,
+       "use": "One quick blink."
+      },
+      {
+       "name": "brow_lift",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "Both brows up, one a little higher."
+      },
+      {
+       "name": "cheer",
+       "first": 0,
+       "last": 84,
+       "seconds": 3.5,
+       "loop": false,
+       "use": "A fist straight up, shaken, his other hand slapping the table twice."
+      },
+      {
+       "name": "glance_left",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The eyes go to his or her own left, hold and come back."
+      },
+      {
+       "name": "glance_right",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The same to the right."
+      },
+      {
+       "name": "jaw_open",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "The mouth opens, holds and closes."
+      },
+      {
+       "name": "lean_in",
+       "first": 0,
+       "last": 100,
+       "seconds": 4.167,
+       "loop": false,
+       "use": "Comes forward out of his chair's back, both forearms down, over the dice."
+      },
+      {
+       "name": "rest",
+       "first": 0,
+       "last": 360,
+       "seconds": 15.0,
+       "loop": true,
+       "use": "Sat back behind one forearm, rattling dice in his fist, now by his ear; opens the hand for a look."
+      },
+      {
+       "name": "slow_blink",
+       "first": 0,
+       "last": 26,
+       "seconds": 1.083,
+       "loop": false,
+       "use": "A slow blink: heavy, or fond."
+      },
+      {
+       "name": "snack",
+       "first": 0,
+       "last": 120,
+       "seconds": 5.0,
+       "loop": false,
+       "use": "Reaches for the bowl, takes a crisp, eats it."
+      }
+     ]
+    }
+   }
+  },
+  "folk_gm": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "folk__gm.glb",
+     "source": "blender/gm_v4.py",
+     "units": "metres, the seat's own space: the floor under the seat's middle, the table's top at 0.75",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 9941,
+     "clips": [
+      {
+       "name": "blink",
+       "first": 0,
+       "last": 8,
+       "seconds": 0.333,
+       "loop": false,
+       "use": "One quick blink."
+      },
+      {
+       "name": "brow_lift",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "Both brows up, one a little higher."
+      },
+      {
+       "name": "cheer",
+       "first": 0,
+       "last": 78,
+       "seconds": 3.25,
+       "loop": false,
+       "use": "His far fist up over the table and pumped twice, then the hand open; the near one stays by the laptop, clear of the screen."
+      },
+      {
+       "name": "glance_left",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The eyes go to his or her own left, hold and come back."
+      },
+      {
+       "name": "glance_right",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The same to the right."
+      },
+      {
+       "name": "jaw_open",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "The mouth opens, holds and closes."
+      },
+      {
+       "name": "rest",
+       "first": 0,
+       "last": 384,
+       "seconds": 16.0,
+       "loop": true,
+       "use": "Right hand at work on the trackpad, left drumming by his mug, then at his beard; looks from the screen to one player and another."
+      },
+      {
+       "name": "slow_blink",
+       "first": 0,
+       "last": 26,
+       "seconds": 1.083,
+       "loop": false,
+       "use": "A slow blink: heavy, or fond."
+      },
+      {
+       "name": "tell",
+       "first": 0,
+       "last": 110,
+       "seconds": 4.583,
+       "loop": false,
+       "use": "Tells them what they see: his free hand opens, sweeps wide and asks; he looks round all four."
+      },
+      {
+       "name": "trackpad",
+       "first": 0,
+       "last": 66,
+       "seconds": 2.75,
+       "loop": false,
+       "use": "Two swipes with two fingers and a double tap, brows up at the second."
+      }
+     ]
+    }
+   }
+  },
+  "folk_p1": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "folk__p1.glb",
+     "source": "blender/p1_v4.py",
+     "units": "metres, the seat's own space: the floor under the seat's middle, the table's top at 0.75",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 8931,
+     "clips": [
+      {
+       "name": "blink",
+       "first": 0,
+       "last": 8,
+       "seconds": 0.333,
+       "loop": false,
+       "use": "One quick blink."
+      },
+      {
+       "name": "brow_lift",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "Both brows up, one a little higher."
+      },
+      {
+       "name": "cheer",
+       "first": 0,
+       "last": 80,
+       "seconds": 3.333,
+       "loop": false,
+       "use": "A slap on the table, a fist pulled down twice."
+      },
+      {
+       "name": "glance_left",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The eyes go to his or her own left, hold and come back."
+      },
+      {
+       "name": "glance_right",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The same to the right."
+      },
+      {
+       "name": "jaw_open",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "The mouth opens, holds and closes."
+      },
+      {
+       "name": "lean_in",
+       "first": 0,
+       "last": 88,
+       "seconds": 3.667,
+       "loop": false,
+       "use": "Off her elbow and in over the dice."
+      },
+      {
+       "name": "rest",
+       "first": 0,
+       "last": 432,
+       "seconds": 18.0,
+       "loop": true,
+       "use": "Cheek on her fist, elbow on the table; a die turning in her other fingers, once held up to be looked at."
+      },
+      {
+       "name": "slow_blink",
+       "first": 0,
+       "last": 26,
+       "seconds": 1.083,
+       "loop": false,
+       "use": "A slow blink: heavy, or fond."
+      }
+     ]
+    }
+   }
+  },
+  "folk_p2": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "folk__p2.glb",
+     "source": "blender/p2_v4.py",
+     "units": "metres, the seat's own space: the floor under the seat's middle, the table's top at 0.75",
+     "faces": "-Y in Blender, +Z in glTF",
+     "fps": 24,
+     "triangles": 9947,
+     "clips": [
+      {
+       "name": "aside",
+       "first": 0,
+       "last": 100,
+       "seconds": 4.167,
+       "loop": false,
+       "use": "Turns to the bard's player and says something, a hand open. Plays with p3's aside."
+      },
+      {
+       "name": "blink",
+       "first": 0,
+       "last": 8,
+       "seconds": 0.333,
+       "loop": false,
+       "use": "One quick blink."
+      },
+      {
+       "name": "brow_lift",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "Both brows up, one a little higher."
+      },
+      {
+       "name": "cheer",
+       "first": 0,
+       "last": 84,
+       "seconds": 3.5,
+       "loop": false,
+       "use": "The mug up like a toast, his other fist knocking the table."
+      },
+      {
+       "name": "glance_left",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The eyes go to his or her own left, hold and come back."
+      },
+      {
+       "name": "glance_right",
+       "first": 0,
+       "last": 32,
+       "seconds": 1.333,
+       "loop": false,
+       "use": "The same to the right."
+      },
+      {
+       "name": "jaw_open",
+       "first": 0,
+       "last": 28,
+       "seconds": 1.167,
+       "loop": false,
+       "use": "The mouth opens, holds and closes."
+      },
+      {
+       "name": "lean_in",
+       "first": 0,
+       "last": 92,
+       "seconds": 3.833,
+       "loop": false,
+       "use": "Up off his seat a little to see, one hand still about the mug."
+      },
+      {
+       "name": "rest",
+       "first": 0,
+       "last": 480,
+       "seconds": 20.0,
+       "loop": true,
+       "use": "Sits tall, both hands about a mug; one drink from it, the other hand flat on the table."
+      },
+      {
+       "name": "slow_blink",
+       "first": 0,
+       "last": 26,
+       "seconds": 1.083,
+       "loop": false,
+       "use": "A slow blink: heavy, or fond."
+      }
+     ]
+    }
+   }
+  },
+  "pebbles": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "pebbles__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.534,
+      0.509,
+      0.054
+     ],
+     "bounds": [
+      -0.245,
+      -0.265,
+      -0.008,
+      0.289,
+      0.244,
+      0.046
+     ],
+     "triangles": 126
+    }
+   }
+  },
+  "bucket": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "bucket__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      0.307,
+      0.28,
+      0.329
+     ],
+     "bounds": [
+      -0.153,
+      -0.14,
+      0.0,
+      0.154,
+      0.14,
+      0.329
+     ],
+     "triangles": 218
+    }
+   }
+  },
+  "tools": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "tools__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.138,
+      0.306,
+      0.064
+     ],
+     "bounds": [
+      -0.433,
+      -0.593,
+      0.0,
+      0.705,
+      -0.287,
+      0.064
+     ],
+     "triangles": 388
+    }
+   }
+  },
+  "butterfly": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "butterfly__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [
+      {
+       "name": "wing_l",
+       "pivot": [
+        0,
+        0,
+        0.004
+       ],
+       "parent": null
+      },
+      {
+       "name": "wing_r",
+       "pivot": [
+        0,
+        0,
+        0.004
+       ],
+       "parent": null
+      }
+     ],
+     "clips": [],
+     "footprint": [
+      0.186,
+      0.148,
+      0.065
+     ],
+     "bounds": [
+      -0.093,
+      -0.08,
+      -0.005,
+      0.093,
+      0.068,
+      0.06
+     ],
+     "triangles": 194
+    }
+   }
+  },
+  "bird": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "bird__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [
+      {
+       "name": "wing_l",
+       "pivot": [
+        -0.036,
+        -0.02,
+        0.098
+       ],
+       "parent": null
+      },
+      {
+       "name": "wing_r",
+       "pivot": [
+        0.036,
+        -0.02,
+        0.098
+       ],
+       "parent": null
+      }
+     ],
+     "clips": [],
+     "footprint": [
+      0.088,
+      0.201,
+      0.156
+     ],
+     "bounds": [
+      -0.044,
+      -0.084,
+      0.001,
+      0.044,
+      0.117,
+      0.157
+     ],
+     "triangles": 282
+    }
+   }
+  },
+  "moth": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "moth__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [
+      {
+       "name": "wing_l",
+       "pivot": [
+        0,
+        0,
+        0.003
+       ],
+       "parent": null
+      },
+      {
+       "name": "wing_r",
+       "pivot": [
+        0,
+        0,
+        0.003
+       ],
+       "parent": null
+      }
+     ],
+     "clips": [],
+     "footprint": [
+      0.16,
+      0.102,
+      0.031
+     ],
+     "bounds": [
+      -0.08,
+      -0.052,
+      -0.009,
+      0.08,
+      0.05,
+      0.022
+     ],
+     "triangles": 84
+    }
+   }
+  },
+  "puddle": {
+   "default": "a",
+   "variants": {
+    "a": {
+     "glb": "puddle__a.glb",
+     "source": "blender/world_make_v4.py",
+     "parts": [],
+     "clips": [],
+     "footprint": [
+      1.377,
+      0.86,
+      0.023
+     ],
+     "bounds": [
+      -0.689,
+      -0.437,
+      -0.004,
+      0.688,
+      0.423,
+      0.019
+     ],
+     "triangles": 150
     }
    }
   }

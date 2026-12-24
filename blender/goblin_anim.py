@@ -127,6 +127,7 @@ class Body:
                 self.grip[s] = (p - r[f"wrist.{s}"].translation, d, (r[f"wrist.{s}"].to_3x3() @ Vector((0, 1, 0))).normalized(), r[f"lowerarm.{s}"].to_3x3().inverted() @ d)
         if "hood_brim" in r:        # the brim turns about the line across the head, wherever the head is turned
             self.brim = r["hood_brim"].to_3x3().inverted() @ Vector((1, 0, 0))
+        self.near = None            # {side: turn}: while a clip is solved in order (steady), the turn each holding hand had a frame ago
 
     def inherit(self, pose, bone):
         p = self.parent[bone]
@@ -208,9 +209,26 @@ class Body:
             elbow, wrist = two_bone(start, want, *self.arm[s], pole)
             return (wrist - elbow).normalized().dot(turn @ fingers) - 4.0 * (want - wrist).length, turn, elbow, wrist
 
-        phi, step = max((k / 24 * TAU for k in range(24)), key=lambda p: turned_by(p)[0]), TAU / 48
-        for _ in range(5):
-            phi, step = max((phi - step, phi, phi + step), key=lambda p: turned_by(p)[0]), step / 2
+        near = getattr(self, "near", None)
+        if "turn" in arm:           # steady() has looked at the whole clip and says
+            phi = arm["turn"]
+        else:
+            phi, step = max((k / 24 * TAU for k in range(24)), key=lambda p: turned_by(p)[0]), TAU / 48
+            for _ in range(5):
+                phi, step = max((phi - step, phi, phi + step), key=lambda p: turned_by(p)[0]), step / 2
+            if near is not None and s in near:
+                # mid-clip: the turn it had a frame ago, followed to where that sits best now, and kept unless the
+                # best of all sits clearly better. Two turns that sit about as well no longer swap frame by frame
+                at, step = near[s], TAU / 48
+                for _ in range(12):
+                    best = max((at - step, at, at + step), key=lambda p: turned_by(p)[0])
+                    if best == at:
+                        step /= 2
+                    at = best
+                if turned_by(phi)[0] < turned_by(at)[0] + STICK:
+                    phi = at
+        if near is not None:
+            near[s] = phi
         _, turn, elbow, wrist = turned_by(phi)
         pose[f"upperarm.{s}"] = aimed(up0, elbow - start)
         fore = aimed(self.inherit(pose, f"lowerarm.{s}"), wrist - elbow)
@@ -415,6 +433,53 @@ def cheer(t):
                           "pitch": 26 * push + (34 * math.sin(math.pi * u) ** 0.6 if 0 < u < 1 else 0.0), "yaw": 10 + 6 * bell(t, 0.92, 0.3),
                           "toe": 18 * push, "pole": (side * (0.18 + 0.25 * bell(t, 0.94, 0.2) + 0.25 * bell(t, 0.28, 0.2)), -1, 0.05)}
     c["blink"] = max(bell(t, 0.28, 0.12), bell(t, 0.96, 0.10))
+    return c
+
+
+LEAP = (6, 16)                      # the frames of `leap` at which his feet leave the ground, and at which they are on it again
+
+
+def leap(t):
+    """A bound, in place: a quick deep crouch with his arms thrown back, a spring off both feet that stretches him out,
+    knees drawn up under him at the top with his arms reaching ahead, legs let down for the ground, and a landing that
+    squashes him and rocks him forward before he straightens. Whoever plays it carries his root along the arc between
+    LEAP's two frames. For ground a scurry would take too long over."""
+    c = stand()
+    off_at, on_at = LEAP[0] / FPS, LEAP[1] / FPS
+    u = (t - off_at) / (on_at - off_at)
+    air = 0 < u < 1
+    body = K(t, [(0, -0.02), (0.16, -0.25), (0.22, -0.20), (off_at + 0.02, 0.02), (off_at + 0.20, -0.05), (on_at - 0.06, 0.0),
+                 (on_at + 0.02, -0.06), (on_at + 0.11, -0.27), (on_at + 0.24, -0.10), (on_at + 0.42, -0.02), (2, -0.02)])
+    lean = K(t, [(0, 4), (0.16, 26), (0.22, 22), (off_at + 0.04, 14), (off_at + 0.22, 6), (on_at - 0.04, 2), (on_at + 0.11, 24),
+                 (on_at + 0.30, 8), (on_at + 0.46, 4), (2, 4)])
+
+    def arms(x):                    # under 0 they are thrown back; at 1 they reach ahead
+        return K(x, [(0, 0), (0.16, -0.32), (0.22, -0.28), (off_at + 0.05, 0.95), (off_at + 0.20, 1.0), (on_at - 0.04, 0.70),
+                     (on_at + 0.11, 0.25), (on_at + 0.26, 0.10), (on_at + 0.46, 0), (2, 0)])
+
+    c["squash"] = K(t, [(0, (1, 1)), (0.16, (1.06, 0.92)), (off_at + 0.03, (0.94, 1.10)), (off_at + 0.20, (1, 1)), (on_at - 0.02, (0.97, 1.05)),
+                        (on_at + 0.10, (1.09, 0.88)), (on_at + 0.26, (0.985, 1.025)), (on_at + 0.44, (1, 1)), (2, (1, 1))])
+    c["hip"] = Vector((0, -0.03 * bell(t, 0.19, 0.14) - 0.04 * bell(t, on_at + 0.12, 0.16), body))
+    c["hip_rot"] = (2 + 0.4 * (lean - 4), 0, 0)
+    c["spine"] = (2 + 0.3 * (lean - 4), 0, 0)
+    c["chest"] = (lean, 0, 0)
+    c["head"] = (-6 - 0.6 * (lean - 4) - 6 * bell(t, on_at + 0.02, 0.12), 0, 0)         # his eyes stay on where he is going
+    hang, ahead, back = Vector((0.13, -0.03, -0.555)), Vector((0.20, -0.44, 0.06)), Vector((0.20, 0.17, -0.47))
+    tuck = math.sin(math.pi * u) ** 0.8 if air else 0.0
+    push = bell(t, off_at - 0.02, 0.07)
+    for s, side, late in (("l", 1, 0.0), ("r", -1, 0.03)):
+        k = arms(t - late)
+        off = hang.lerp(ahead, k) if k >= 0 else hang.lerp(back, min(1.0, -k * 3.3))
+        c[f"arm_{s}"]["off"] = Vector((off.x * side, off.y, off.z))
+        c[f"arm_{s}"]["pole"] = Vector((side * 0.35, 1, 0.1)).lerp(Vector((side * 0.9, 0.6, -0.4)), max(0.0, min(1.0, k)))
+        c[f"arm_{s}"]["twist"] = -40 * max(0.0, min(1.0, k))
+        c[f"arm_{s}"]["hand"] = (max(-30, min(30, (arms(t - late) - arms(t - late - 0.08)) * 60)), 0, 0)         # wrists drag behind the arm
+        # his feet trail as they leave the ground, come up under him, and go out ahead for it again
+        reach = K(u, [(0, 0.10), (0.5, 0.0), (1, -0.12)]) if air else 0.0
+        c[f"foot_{s}"] = {"off": Vector((side * (0.02 + 0.05 * bell(t, on_at + 0.12, 0.2)), reach, 0.20 * tuck + 0.05 * push)),
+                          "pitch": 28 * push + 36 * tuck, "yaw": 10 + 8 * bell(t, on_at + 0.12, 0.25),
+                          "toe": 18 * push, "pole": (side * (0.18 + 0.28 * bell(t, on_at + 0.12, 0.2) + 0.25 * bell(t, 0.19, 0.16)), -1, 0.05)}
+    c["blink"] = bell(t, on_at + 0.08, 0.09)
     return c
 
 
@@ -1534,6 +1599,8 @@ CLIPS = {      # name: (function, frames, loops, what it is for, kicks to loose 
     "shoo": (shoo, 60, False, "A tug slips the loop, the rope back on his belt, both arms flapped up at the cloud twice with a hop. Beat 3.",
              {round(1.36 * FPS): {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
     "scurry": (scurry, SCURRY_LOOP, True, "A quick eager trot, low and bouncy, ears up; stepped by distance (SCURRY_SPEED). Beat 4.", {}),
+    "leap": (leap, 28, False, "A bound in place: crouch, spring, knees up and arms ahead in the air, a squashed landing; whoever plays it carries him along the arc (LEAP).",
+             {LEAP[1]: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
     "drag_sack": (drag_sack, DRAG_LOOP, True, "Walking backward, sat back, both hands on the sack, heaving at each step; stepped by distance (DRAG_SPEED). Beat 4.", {}),
     "tip_sack": (tip_sack, 64, False, "Heaves the sack up mouth down, three shakes (a bundle out at each), flings it aside, hops back. Beat 4.",
                  {TIP_HOP[0]: {"ear.l.1": Vector((0, 0, -2.0)), "ear.r.1": Vector((0, 0, -2.0))}}),
@@ -1566,7 +1633,8 @@ TAPER = {
     "light_lantern": ((0, "bite", True), (15, "grip.r", True), (46, "grip.r", False), (53, "belt_loop", False)),
 }
 # The frames other things answer to: the lantern lit, the landing, the two puffs (the lantern dips at the first and goes out at the second).
-CUES = {"dip_taper": {"catch": 16}, "light_lantern": {"lit": 33, "pinch": 46}, "land": {"contact": LAND_AT}, "blow_out": {"puff": PUFFS[0], "out": PUFFS[1]}}
+CUES = {"dip_taper": {"catch": 16}, "light_lantern": {"lit": 33, "pinch": 46}, "land": {"contact": LAND_AT}, "blow_out": {"puff": PUFFS[0], "out": PUFFS[1]},
+        "leap": {"off": LEAP[0], "on": LEAP[1]}}
 CUES.update({"throw_rope": {"release": THROW[0], "catch": THROW[1]}, "shake_cloud": {"shakes": list(SHAKES)}, "catch_flake": {"lands": FLAKE},
              "shoo": {"slips": SLIPS, "belted": BELTED}})
 CUES.update({"tip_sack": {"shakes": list(TIP_SHAKES), "fling": TIP_FLING, "hop": list(TIP_HOP)}, "nudge": {"prod": NUDGE_PROD, "hop": list(NUDGE_HOP)},
@@ -1704,12 +1772,158 @@ def swing(body, frames, loops, kicks, pin=None):
                 frames[f][name] = m0 @ q.to_matrix().to_4x4()
 
 
+SLEW = math.radians(22)     # the most a limb's roll, or a holding hand's turn about what it holds, may change in one frame
+STICK = 0.15                # how much better another turn must sit (Body.hold's measure) before a holding hand goes over to it
+RING = 0.06                 # an elbow or a knee this near the line it bends from (rig units) has no side to speak of
+SWING = math.radians(38)    # the most an arm bone may swing in one frame: at the page's pace and 60 frames a second, under 30 degrees a frame
+
+
+def calm(angles, most=SLEW):
+    """What to add to each of a run of angles to take its jumps out, and the run unwrapped. It is held to `most` a frame
+    from each end and the two averaged: a step becomes a ramp about where it was, a blip is flattened, and a run that
+    never moved faster than `most` is left exactly as it was. The first and the last are never changed, so a clip
+    still starts and ends in the pose the clips before and after it run on from."""
+    a = list(angles)
+    for i in range(1, len(a)):
+        a[i] = a[i - 1] + (a[i] - a[i - 1] + math.pi) % TAU - math.pi
+    fore, back = list(a), list(a)
+    for i in range(1, len(a)):
+        fore[i] = fore[i - 1] + max(-most, min(most, a[i] - fore[i - 1]))
+    for i in range(len(a) - 2, -1, -1):
+        back[i] = back[i + 1] + max(-most, min(most, a[i] - back[i + 1]))
+    add = [(f + b) / 2 - x for f, b, x in zip(fore, back, a)]
+    last = max(1, len(a) - 1)
+    return [d - lerp(add[0], add[-1], i / last) for i, d in enumerate(add)], a
+
+
+def trail(run, most):
+    """A run of ways (unit vectors) or of turns (quaternions) with no step in it over `most`: it is followed at that
+    pace from the first on and from the last back, and the two are mixed, the first leading at the start of the run and
+    the second at its end, so both ends stay exactly as they were and a quick move is spread about where it was."""
+    def apart(a, b):
+        if isinstance(a, Vector):
+            return a.angle(b, 0.0)
+        angle = a.rotation_difference(b).angle
+        return min(angle, TAU - angle)
+
+    def mix(a, b, k):
+        return a.slerp(b, k, b) if isinstance(a, Vector) else a.slerp(b, k)
+
+    def follow(seq):
+        out = [seq[0].copy()]
+        for x in seq[1:]:
+            angle = apart(out[-1], x)
+            out.append(x.copy() if angle <= most else mix(out[-1], x, most / angle))
+        return out
+    fore, back = follow(run), follow(run[::-1])[::-1]
+    last = max(1, len(run) - 1)
+    return [mix(f, b, i / last) for i, (f, b) in enumerate(zip(fore, back))]
+
+
+def steady(body, controls):
+    """Solve a one-shot clip in order and take out of it the jumps the solve puts in, which no arm makes. A frame is
+    solved on its own, and four of its choices can land far from the frame before's with the hand hardly moved:
+      - the turn of a holding hand about what it holds (Body.hold), where two turns sit about as well;
+      - the side an elbow or a knee is on, which flips when the line it bends from swings past its pole;
+      - the roll of an upper arm or a thigh about its own length, which `aimed` cannot fix once the limb points
+        nearly the opposite way to its rest;
+      - the roll of a forearm or a shin, the same, and with what it carries from the limb above.
+    Each is followed through the clip and held to SLEW a frame (calm): joints stay where the solve put them, and so
+    does a hand that holds something; a free hand turns with its forearm, as it did. Last, an arm that is thrown
+    round faster than SWING a frame is slowed to it (trail), and there the hand does trail its mark."""
+    body.near = {}
+    frames, turns = [], []
+    for c in controls:
+        frames.append(body.solve(c))
+        for s in "lr":
+            if "grip" not in c[f"arm_{s}"]:
+                body.near.pop(s, None)
+        turns.append(dict(body.near))
+    body.near = None
+    for s in "lr":
+        key, f = f"arm_{s}", 0
+        while f < len(controls):
+            g = f
+            while g < len(controls) and s in turns[g]:
+                g += 1
+            if g > f + 1:
+                add, run = calm([turns[i][s] for i in range(f, g)])
+                for i, d, turn in zip(range(f, g), add, run):
+                    controls[i][key] = dict(controls[i][key], turn=turn + d)
+            f = max(g, f + 1)
+    frames = [body.solve(c) if any("turn" in c[f"arm_{s}"] for s in "lr") else pose for c, pose in zip(controls, frames)]
+
+    # the elbow and the knee: each lies somewhere on a ring about the line from shoulder to wrist (hip to ankle), and
+    # the side of the ring the solve picks flips when that line swings past the pole. Its way round the ring is followed
+    # from frame to frame and calmed; the two bones turn about the line together, and a free hand with them
+    for s in "lr":
+        for top, mid, end, arm in ((f"upperarm.{s}", f"lowerarm.{s}", f"wrist.{s}", True), (f"upperleg.{s}", f"lowerleg.{s}", f"foot.{s}", False)):
+            was, ring, lines = None, [0.0], []
+            for pose in frames:
+                a, b, c = (pose[n].translation.copy() for n in (top, mid, end))
+                along = (c - a).normalized()
+                side = (b - a) - along * (b - a).dot(along)
+                if was is not None:
+                    kept = lines[-1][1].rotation_difference(along) @ was          # last frame's side, carried round with the line
+                    ring.append(ring[-1] + (math.atan2(kept.cross(side).dot(along), kept.dot(side)) if min(kept.length, side.length) > RING else 0.0))
+                was = side
+                lines.append((a, along))
+            for c, pose, (a, along), d in zip(controls, frames, lines, calm(ring)[0]):
+                if abs(d) < 1e-6:
+                    continue
+                turn = Matrix.Translation(a) @ Matrix.Rotation(d, 4, along) @ Matrix.Translation(-a)
+                for b in (top, mid) + ((end, f"hand.{s}") if arm and "grip" not in c[f"arm_{s}"] else ()):
+                    pose[b] = turn @ pose[b]
+
+    up = Vector((0, 1, 0))
+    for s in "lr":
+        for bone, hand in ((f"upperarm.{s}", False), (f"lowerarm.{s}", True), (f"upperleg.{s}", False), (f"lowerleg.{s}", False)):
+            # its roll at each frame, against a frame of its own that is carried along its length with no roll at all
+            ref = was = None
+            rolls = []
+            for pose in frames:
+                m = pose[bone].to_3x3()
+                way = (m @ up).normalized()
+                ref = m if ref is None else was.rotation_difference(way).to_matrix() @ ref
+                was = way
+                local = ref.inverted() @ m
+                rolls.append(math.atan2(local[0][2], local[0][0]))
+            for c, pose, d in zip(controls, frames, calm(rolls)[0]):
+                if abs(d) < 1e-6:
+                    continue
+                if hand and "grip" not in c[f"arm_{s}"]:      # a free hand is the forearm's to turn
+                    at = pose[f"wrist.{s}"].translation
+                    turn = Matrix.Translation(at) @ Matrix.Rotation(d, 4, pose[bone].to_3x3() @ up) @ Matrix.Translation(-at)
+                    for b in (f"wrist.{s}", f"hand.{s}"):
+                        pose[b] = turn @ pose[b]
+                pose[bone] = pose[bone] @ Matrix.Rotation(d, 4, "Y")
+
+    # a hand thrown across his body takes the arm round faster than a frame at a time can show: seen at the page's
+    # pace it is a pop, not a move. Each arm bone's way is held to SWING a frame (trail), from the shoulder down, and
+    # what hangs from it goes with it; then the wrist's whole turn. The hand trails its mark for the frame or two a
+    # move like that takes, and is on it again when it lands
+    for s in "lr":
+        chain = [f"upperarm.{s}", f"lowerarm.{s}", f"wrist.{s}", f"hand.{s}"]
+        for n, bone in enumerate(chain[:3]):
+            whole = n == 2
+            was = [pose[bone].to_quaternion() if whole else (pose[bone].to_3x3() @ up).normalized() for pose in frames]
+            for pose, a, b in zip(frames, was, trail(was, SWING)):
+                d = b @ a.inverted() if whole else a.rotation_difference(b)
+                if min(d.angle, TAU - d.angle) < 1e-4:
+                    continue
+                at = pose[bone].translation.copy()
+                turn = Matrix.Translation(at) @ d.to_matrix().to_4x4() @ Matrix.Translation(-at)
+                for b2 in chain[n:]:
+                    pose[b2] = turn @ pose[b2]
+    return frames
+
+
 def bake(rig, body, name):
     """Solve a clip at every frame and write it as an action."""
     fn, n, loops, _, kicks = CLIPS[name]
     count = n + 1                                   # frame n repeats frame 0 for loops, and holds the end for one-shots
     controls = [fn((f % n if loops else f) / FPS) for f in range(count)]
-    frames = [body.solve(c) for c in controls]
+    frames = [body.solve(c) for c in controls] if loops else steady(body, controls)     # the loops are steady as they are
     pin = [c.get("ears", 0.0) for c in controls]
     if loops:
         swing(body, frames[:n], True, kicks, pin)
