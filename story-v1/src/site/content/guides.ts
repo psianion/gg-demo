@@ -1,9 +1,10 @@
-// The written guides, by docs slug. A page in docs.ts with a body here is real; one without is still a
-// placeholder. Every label in quotes is the wording in the app at map-goblin d25a4d1 (21 December 2026):
-// check it against the app again when a guide is touched.
+// The written guides, by docs slug. A page in docs.ts is listed once its body is here. Every label in quotes
+// is the wording in the app at map-goblin c402ac7a (22 December 2026), and the commands are its README's:
+// check both against the product again when a guide is touched. The guides say GM; a quoted label keeps the
+// app's own word, which is still DM in places.
 
-/** a paragraph, numbered steps, or a plain list */
-export type GuideBlock = string | { steps: string[] } | { points: string[] };
+/** a paragraph, numbered steps, a plain list, or commands to copy */
+export type GuideBlock = string | { steps: string[] } | { points: string[] } | { code: string };
 
 export interface GuideSection {
   heading?: string;
@@ -11,10 +12,55 @@ export interface GuideSection {
 }
 
 export const guides: Record<string, GuideSection[]> = {
+  install: [
+    {
+      body: [
+        'Good Goblin runs in Docker on your own computer. You need Docker with Compose, which Docker Desktop includes, and Git.',
+      ],
+    },
+    {
+      heading: 'Start it',
+      body: [
+        'Open a terminal and run:',
+        { code: 'git clone https://github.com/psianion/map-goblin.git\ncd map-goblin\ndocker compose pull\ndocker compose up -d' },
+        'It runs in the background and starts again with Docker. To stop it, run this in the same folder:',
+        { code: 'docker compose stop' },
+      ],
+    },
+    {
+      heading: 'Open the tools',
+      body: [
+        {
+          points: [
+            'Canvas, the map editor: http://localhost:5621',
+            'Table, the live table: http://localhost:5622',
+            'Handouts, the card editor: http://localhost:5623',
+          ],
+        },
+        'Those addresses work on the computer that runs Docker. Other devices on your home network use that computer\'s address in place of localhost.',
+      ],
+    },
+    {
+      heading: 'Keep the admin pass',
+      body: [
+        'The first time it starts, the game server prints an admin pass in its log. You need it to host a game and to publish a map from Canvas. Read it with:',
+        { code: 'docker compose logs game-server' },
+        'Write it down. Only a scrambled copy is stored, so it cannot be shown again, and that line leaves the log when you update.',
+        'If you lose the pass, the only way back is a new one, and that costs every campaign on the server. The README on GitHub has the commands.',
+      ],
+    },
+    {
+      heading: 'Players outside your home',
+      body: [
+        'As installed, the table is for your computer and your home network. Two extras are off until you turn them on: a Cloudflare Tunnel, which lets players in from elsewhere, and Familiar, the Discord bot. The README on GitHub says what each one needs.',
+      ],
+    },
+  ],
+
   'join-a-game': [
     {
       body: [
-        'You need the invite link or the six-character invite code from your DM, and a browser. There is nothing to install.',
+        'You need the invite link or the six-character invite code from your GM, and a browser. There is nothing to install.',
       ],
     },
     {
@@ -26,13 +72,13 @@ export const guides: Record<string, GuideSection[]> = {
             'Type "Your name" and press "Take a seat".',
           ],
         },
-        'If the campaign is run from a Discord server, you are asked to "Continue with Discord" instead. That shares your Discord name and avatar, and that you are a member of that server. "Join as a guest" shows only if your DM allows guests.',
+        'If the campaign is run from a Discord server, you are asked to "Continue with Discord" instead. That shares your Discord name and avatar, and that you are a member of that server. "Join as a guest" shows only if your GM allows guests.',
       ],
     },
     {
       heading: 'Pick your character in the lobby',
       body: [
-        'You wait in the lobby until the DM starts the table.',
+        'You wait in the lobby until the GM starts the table.',
         {
           steps: [
             'Click a free character to play it. Or choose "Make your own", type "Your character\'s name" and press "Make character".',
@@ -40,23 +86,23 @@ export const guides: Record<string, GuideSection[]> = {
             'To swap, press "Choose a different character".',
           ],
         },
-        'Your DM can turn off making your own character. Then you pick one of theirs.',
+        'Your GM can turn off making your own character. Then you pick one of theirs.',
         'If you have a character on D&D Beyond, you can play from that sheet. See "Play from your D&D Beyond sheet".',
       ],
     },
     {
       heading: 'At the table',
       body: [
-        'When the DM starts, the lobby clears and the view moves to your token.',
+        'When the GM starts, the lobby clears and the view moves to your token.',
         {
           points: [
-            'Move: drag your token. The table tells you when the way is blocked, when you have not been that way yet, or when the DM has locked movement.',
+            'Move: drag your token. The table tells you when the way is blocked, when you have not been that way yet, or when the GM has locked movement.',
             'Doors: stand next to a door and double-click it.',
             'Tools: "Select", "Ping" and "Measure". Press F to find your token.',
             'Rolls: use the dice buttons on the roll bar, or press / and type a formula. Choose "Normal", "Adv" or "Dis", and "Public" or "To DM".',
-            'When the DM asks for a check or a save, a roll button appears. Press it.',
+            'When the GM asks for a check or a save, a roll button appears. Press it.',
             'On the right: "Character" for hit points and conditions, "Journal" and "Log".',
-            'Handouts from the DM pop up on your screen. "Hide for me" puts one away.',
+            'Handouts from the GM pop up on your screen. "Hide for me" puts one away.',
             'On a phone, the bar at the bottom has "Map", "Character", "Log" and "Find me".',
           ],
         },
@@ -81,7 +127,7 @@ export const guides: Record<string, GuideSection[]> = {
     {
       body: [
         'You need a running Good Goblin server and its admin pass. Hosting is in closed beta: ask on our Discord for access.',
-        'If you run the server yourself, the admin pass is printed in the game server\'s log the first time it starts. Write it down. Only a scrambled copy is stored, so it cannot be shown again.',
+        'If you run the server yourself, the admin pass is printed in the game server\'s log the first time it starts. Write it down. Only a scrambled copy is stored, so it cannot be shown again. "Install Good Goblin" has the steps.',
       ],
     },
     {
@@ -91,7 +137,7 @@ export const guides: Record<string, GuideSection[]> = {
           steps: [
             'Open the table in your browser, at the address your players will use. The invite link is built from the address in your address bar, so a table opened at "localhost" gives a link that works only on your computer.',
             'Under "Host a game", press "Use the host pass".',
-            'Type the "Admin pass" and press "Continue". It is asked for once: this browser stays signed in as DM of each campaign for 30 days.',
+            'Type the "Admin pass" and press "Continue". It is asked for once: this browser stays signed in as GM of each campaign for 30 days.',
             'Under "New campaign", type a name and press "Create campaign".',
             'If you like, press "Add a cover", place the picture and press "Save cover". Players see it on the join page and in the lobby.',
           ],
@@ -252,7 +298,7 @@ export const guides: Record<string, GuideSection[]> = {
             'Press "Publish" at the top right.',
             'The first time, type the "Admin pass" of your table server and press "Continue".',
             'Pick a campaign, or choose "Create new campaign".',
-            'When it says "Published to" and your campaign, press "Open the table". A new tab opens with you as the DM.',
+            'When it says "Published to" and your campaign, press "Open the table". A new tab opens with you as the GM.',
           ],
         },
         'To change the map later, edit it and press "Publish" again.',
@@ -291,7 +337,7 @@ export const guides: Record<string, GuideSection[]> = {
             'Reload the table. The chip now reads "Beyond20 connected".',
           ],
         },
-        'The set-up steps show only in the lobby, so do this before the DM starts.',
+        'The set-up steps show only in the lobby, so do this before the GM starts.',
       ],
     },
     {
@@ -315,13 +361,13 @@ export const guides: Record<string, GuideSection[]> = {
             'Rolls, with advantage and disadvantage, and natural 20s and 1s marked.',
             'Attacks, with the roll to hit and the damage.',
             'Spells, items and traits you send from the sheet, as cards with their description.',
-            'Hit points and armour class, on your token. You and the DM see them, unless the DM shows hit points to everyone.',
+            'Hit points and armor class, on your token. You and the GM see them, unless the GM shows hit points to everyone.',
             'Conditions, as icons on your token.',
-            'Initiative, when the DM is rolling for an encounter.',
-            'A check or save the DM asked for: roll it from your sheet and it answers the request.',
+            'Initiative, when the GM is rolling for an encounter.',
+            'A check or save the GM asked for: roll it from your sheet and it answers the request.',
           ],
         },
-        'A roll you whisper in Beyond20 goes to the DM only.',
+        'A roll you whisper in Beyond20 goes to the GM only.',
       ],
     },
     {
@@ -338,10 +384,44 @@ export const guides: Record<string, GuideSection[]> = {
       ],
     },
     {
-      heading: 'For the DM',
+      heading: 'For the GM',
       body: [
         'There is nothing to set up. Leave "Players can make their own character" on in "Lobby settings", or make each character first so the player can link a sheet to it.',
         'A linked sheet shows on the party rail, with "Open sheet". Attack rolls in the log get "Apply to…", to take the damage off a token.',
+      ],
+    },
+  ],
+
+  updating: [
+    {
+      body: ['Every change to Good Goblin is published as a new build. Updating pulls the latest one.'],
+    },
+    {
+      heading: 'Update',
+      body: [
+        'In the map-goblin folder, run:',
+        { code: 'git pull\ndocker compose pull\ndocker compose up -d' },
+      ],
+    },
+    {
+      heading: 'What is kept',
+      body: [
+        {
+          points: [
+            'Campaigns, published maps and session recordings are stored in a Docker volume. An update does not touch it.',
+            'Maps in the editor are saved in your browser, not on the server, so they stay as they are.',
+            'The admin pass stays the same. The log line that showed it is gone after an update, so write the pass down first.',
+          ],
+        },
+      ],
+    },
+    {
+      heading: 'Go back to an older build',
+      body: [
+        'Each build is also tagged with its commit: sha-1a2b3c4 is the build of commit 1a2b3c4. To run an exact build, name its tag when you start:',
+        { code: 'MAP_GOBLIN_TAG=sha-1a2b3c4 docker compose up -d' },
+        'In PowerShell, set the tag first:',
+        { code: '$env:MAP_GOBLIN_TAG = "sha-1a2b3c4"\ndocker compose up -d' },
       ],
     },
   ],

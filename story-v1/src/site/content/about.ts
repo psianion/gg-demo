@@ -1,5 +1,4 @@
-// About. The origin's dates are from the product repo's history. The sign-off is still a Sample, and a
-// production build leaves it out (listed.ts).
+// About. The origin's dates are from the product repo's history.
 
 import { listed } from './listed';
 
@@ -34,7 +33,7 @@ const allSections: AboutSection[] = [
     heading: 'How it is designed',
     paragraphs: [
       'Good Goblin is the stagehand. It looks after the light, the fog, the turn order and the sound while you run the story.',
-      'The DM keeps the last word. Clear the fog by hand, keep a roll to yourself, or undo a change in the middle of a session.',
+      'The GM keeps the last word. Clear the fog by hand, keep a roll to yourself, or undo a change in the middle of a session.',
     ],
     sample: false,
   },
@@ -47,4 +46,4 @@ const allSections: AboutSection[] = [
 ];
 export const aboutSections = allSections.filter(listed);
 
-export const signOff = { text: 'Placeholder sign-off', sample: true };
+export const signOff = { text: 'Sainayan Mahto', sample: false };
