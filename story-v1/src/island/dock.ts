@@ -178,6 +178,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
     if (!mesh.isMesh) return;
     const paper = new THREE.Mesh(mesh.geometry.clone().applyMatrix4(mesh.matrixWorld), mesh.material);
     paper.receiveShadow = true;
+    paper.renderOrder = -6; // before all that stands on it, so that the sky's low air can lie between (sky.ts)
     const m = paper.material as THREE.Material;
     m.onBeforeCompile = (shader) => {
       Object.assign(shader.uniforms, U);
@@ -265,6 +266,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
     const lines = new LineSegments2(geometry, material);
     lines.layers.set(STROKE_LAYER);
     lines.frustumCulled = false;
+    lines.renderOrder = -6; // under the low air with the sheet: its far lines are the page's colour, and would rule across it
     sheet.add(lines);
     return { lines, keys: Float32Array.from(strokes, (s) => s.key), material, shared: shared!, ink: () => {
       ink();

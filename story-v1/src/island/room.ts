@@ -62,7 +62,7 @@ interface RoomFile {
   reveal: {
     pencil: { laptop: [number, number]; table: [number, number]; rest: [number, number]; groups: Record<'laptop' | 'table' | 'rest', string[]> };
     paint: { origin: V3; direction: V3; offset: Track; softness: number };
-    background: { pencil: V3; painted: V3 };
+    background: { painted: V3 };
   };
   lamp: { node: string; light_at: V3; colour: V3; blender_watts: number; on: Track };
   folk: { name: string; file: string; at: V3; yaw: number }[];
@@ -153,11 +153,12 @@ export function createRoom(): Room {
   let lamp: THREE.PointLight | null = null;
   let bulb: THREE.MeshStandardMaterial | null = null;
   const lampColour = new THREE.Color();
-  // the walls: a wash at the far plane, paper until the paint comes, the painted room's dark where it has passed. The
+  // the walls: a wash at the far plane, nothing until the paint comes (the page's own paper shows through the canvas, its
+  // tooth and its time of day with it), the painted room's dark where it has passed. The
   // paint's share of the frame (how far its offset has run) crosses the frame the way the sweep runs on the screen
   const wall = {
     uWay: { value: new THREE.Vector2(1, 0) }, uShare: { value: 0 },
-    uPencil: { value: new THREE.Color() }, uPainted: { value: new THREE.Color() },
+    uPainted: { value: new THREE.Color() },
   };
   const backdrop = new THREE.Mesh(
     new THREE.PlaneGeometry(2, 2),
@@ -165,13 +166,13 @@ export function createRoom(): Room {
       uniforms: wall,
       vertexShader: 'varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
       fragmentShader: /* glsl */ `
-        uniform vec2 uWay; uniform float uShare; uniform vec3 uPencil; uniform vec3 uPainted;
+        uniform vec2 uWay; uniform float uShare; uniform vec3 uPainted;
         varying vec2 vNdc;
         void main() {
           float reach = abs(uWay.x) + abs(uWay.y);
           float t = (dot(vNdc, uWay) + reach) / (2.0 * reach);
           float paint = 1.0 - smoothstep(uShare - 0.03, uShare + 0.03, t);
-          gl_FragColor = vec4(mix(uPencil, uPainted, paint), 1.0);
+          gl_FragColor = vec4(uPainted * paint, paint);
         }`,
       depthWrite: false,
     }),
@@ -210,9 +211,8 @@ export function createRoom(): Room {
       Y(P.direction, shared.uRmDir.value);
       shared.uRmSoft.value = P.softness;
       const lin = (v: V3, out: THREE.Color) => out.setRGB(v[0], v[1], v[2], THREE.LinearSRGBColorSpace);
-      // the pencil's paper (blender/room.py looks: 0.86, 0.84, 0.80 linear), and the walls, as the screen shows them
+      // the pencil's paper (blender/room.py looks: 0.86, 0.84, 0.80 linear), and the painted walls, as the screen shows them
       lin([0.86, 0.84, 0.8], shared.uRmFill.value).convertLinearToSRGB();
-      lin(F.reveal.background.pencil, wall.uPencil.value).convertLinearToSRGB();
       lin(F.reveal.background.painted, wall.uPainted.value).convertLinearToSRGB();
       lin(F.lamp.colour, lampColour);
       // the two dice on the table

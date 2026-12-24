@@ -548,7 +548,7 @@ function StageScene() {
       // the sky follows the island on the screen, as wide as the island is there, and settles on the map's horizon as it
       // docks. On the homepage its left is the words'
       const reach = (5.2 * KIT_SCALE * isl.zoom) / (isl.position.length() * Math.tan((isl.fov * DEG) / 2));
-      k.sky.at(gl, { lens: isl, reach, amount: painted * painted * (3 - 2 * painted), dock: 1 - sky, words: clamp(HERO_REST.right / 0.1), map: 1 - smooth(seg(u, 8, 8.6)), dt: dt * m });
+      k.sky.at(gl, { lens: isl, reach, amount: painted * painted * (3 - 2 * painted), dock: 1 - sky, words: clamp(HERO_REST.right / 0.1), dt: dt * m });
       // haze begins at the island's near rim and thickens behind it; it clears with the sky, off the sheet
       k.fog.near = isl.position.length() - 5.2 * KIT_SCALE + (1 - sky) * 400;
       k.fog.far = k.fog.near + 40 * KIT_SCALE;

@@ -222,8 +222,11 @@ const CLOUD = {
     ${PARS}${LAID}
     void main() {
       vec4 t = texture2D(uPuffs, vUv);
-      // its base goes off into the low air, sooner the further back it is; and it is gone where the wash is
-      float there = t.r * smoothstep(0.1, mix(0.22, 0.42, vBack), vIn.y) * (1.0 - smoothstep(0.62, 0.95, outOf(vQ))) * uSky;
+      // its base goes off into the low air, sooner the further back it is and toward its two ends, which are upright there;
+      // and it is gone where the wash is, and, docked, before the map's edge can cut it
+      float base = mix(0.22, 0.42, vBack) + 0.2 * smoothstep(0.2, 0.42, abs(vIn.x - 0.5));
+      float there = t.r * smoothstep(0.1, base, vIn.y) * (1.0 - smoothstep(0.62, 0.95, outOf(vQ))) * uSky;
+      there *= mix(1.0, smoothstep(0.02, 0.13, vQ.y), uDock);
       if (there <= 0.002) discard;
       vec3 air = mix(uLow, uMid, 0.8);
       float near = exp(-dot(vQ - uSource, vQ - uSource) * 0.7) * uShine;
@@ -320,8 +323,6 @@ export interface SkyAt {
   lens: THREE.PerspectiveCamera; reach: number;
   /** how much of it is there (0 to 1, with the paint); how far the island has docked; how far the page's words have the left */
   amount: number; dock: number; words: number;
-  /** how much of the map's far end is still to be seen: the land that grows over it from u 8 has none of the low air on it */
-  map: number;
   /** seconds since the last frame (0 under reduced motion) */
   dt: number;
 }
@@ -346,7 +347,7 @@ export function createSky(gl: THREE.WebGLRenderer, scene: THREE.Scene): Sky {
   let looks: THREE.Color[][][] | null = null; // [day, night][clear, rain, snow][paint]
   const U = {
     uAt: { value: new THREE.Vector2() }, uScale: { value: new THREE.Vector2(1, 1) }, uPixel: { value: new THREE.Vector2() },
-    uReach: { value: new THREE.Vector4() }, uHeart: { value: new THREE.Vector2() }, uDock: { value: 0 }, uSource: { value: new THREE.Vector2() }, uMoon: { value: new THREE.Vector2() }, uShine: { value: 1 }, uAir: { value: 0.05 }, uDepth: { value: 1 }, uOver: { value: 0 },
+    uReach: { value: new THREE.Vector4() }, uHeart: { value: new THREE.Vector2() }, uDock: { value: 0 }, uSource: { value: new THREE.Vector2() }, uMoon: { value: new THREE.Vector2() }, uShine: { value: 1 }, uAir: { value: 0.05 }, uOver: { value: 0 },
     uSky: { value: 0 }, uCap: { value: CAP.day }, uNight: { value: 0 }, uFair: { value: 1 }, uTime: { value: 40 },
     uPaper: { value: paper }, uSheet: { value: new THREE.Vector3(0, 0, 1) }, uTooth: { value: TOOTH.day },
     uPuffs: { value: paintClouds(gl) }, uTints: { value: [raw('#fff1dc'), raw('#f4f6ff'), raw('#cfdcff')] },
@@ -360,20 +361,24 @@ export function createSky(gl: THREE.WebGLRenderer, scene: THREE.Scene): Sky {
     scene.add(m);
     return m;
   };
-  // two pieces: over the map's edge at the far plane, under it only as far off as the low air is (each point: across, up its
-  // piece, which piece), so that the air lies over the map's end and behind all that stands nearer
-  const pieces = [0, 1].flatMap((low) => [[-1, 0], [1, 0], [1, 1], [-1, 0], [1, 1], [-1, 1]].flatMap(([x, t]) => [x, t, low]));
-  add(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pieces, 3)), -5, {
-    vertexShader: /* glsl */ `
-      uniform vec2 uAt, uScale; uniform float uDepth, uOver; varying vec2 vQ;
-      void main() {
-        float edge = clamp(uAt.y + uOver, -1.0, 1.0); // (a little over it, since the map's corners stand higher than its middle)
-        vec2 at = vec2(position.x, position.z > 0.5 ? mix(-1.0, edge, position.y) : mix(edge, 1.0, position.y));
-        vQ = (at - uAt) / uScale;
-        gl_Position = vec4(at, position.z > 0.5 ? uDepth : 1.0, 1.0);
-      }`,
-    fragmentShader: WASH,
-  });
+  // two pieces that meet at the map's edge, one paint: over it at the far plane; under it straight after the map itself
+  // (dock.ts) and before all else that is solid, so that the low air lies on the map's end and on nothing that stands or
+  // grows over it
+  const piece = (low: boolean, how: THREE.ShaderMaterialParameters) =>
+    add(new THREE.PlaneGeometry(2, 1).translate(0, 0.5, 0), -5, {
+      vertexShader: /* glsl */ `
+        uniform vec2 uAt, uScale; uniform float uDock, uAir, uOver; varying vec2 vQ;
+        void main() {
+          float edge = clamp(uAt.y + uOver, -1.0, 1.0); // (a little over it, since the map's corners stand higher than its middle)
+          float foot = uDock < 1.0 ? -1.0 : clamp(uAt.y - uAir * uScale.y, -1.0, edge); // (docked, there is none under the low air)
+          vec2 at = vec2(position.x, ${low ? 'mix(foot, edge, position.y)' : 'mix(edge, 1.0, position.y)'});
+          vQ = (at - uAt) / uScale;
+          gl_Position = vec4(at, 1.0, 1.0);
+        }`,
+      fragmentShader: WASH, ...how,
+    });
+  piece(false, {});
+  piece(true, { transparent: false, depthTest: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor });
 
   // ---- the stars: a few bright, many faint; loosely gathered, as chance gathers them
   const N = 180, r = dice(7), stars = new Float32Array(N * 4);
@@ -403,7 +408,7 @@ export function createSky(gl: THREE.WebGLRenderer, scene: THREE.Scene): Sky {
     paint(file) {
       looks = (['day', 'night'] as const).map((light) => (['clear', 'rain', 'snow'] as const).map((wx) => PAINT.map((k) => raw(file[light][wx].sky[k]))));
     },
-    at(gl, { lens, reach, amount, dock, words, map, dt }) {
+    at(gl, { lens, reach, amount, dock, words, dt }) {
       // ---- the look, which is the page's
       const { night, rain, snow } = pageLook(), wet = Math.min(1, rain + snow);
       U.uNight.value = night;
@@ -422,16 +427,17 @@ export function createSky(gl: THREE.WebGLRenderer, scene: THREE.Scene): Sky {
       // ---- where it lies: round the island, then over the far edge of the map it docks on (dock.ts)
       v.set(0, 0, 0).project(lens);
       const x = v.x, y = v.y;
+      const air = lens.getWorldDirection(v).setY(0).setLength(AIR).setY(EDGE.y).project(lens).y;
       lens.getWorldDirection(v).setY(0).setLength(EDGE.far).setY(EDGE.y).project(lens);
       const wide = lens.aspect, size = lerp(reach, 1.02 * (reach / 2) ** 0.35, dock);
       const { uAt, uScale } = U;
       U.uAt.value.set(lerp(x, x * 0.3, dock), dock > 0 ? lerp(y, v.y, dock) : y);
       U.uScale.value.set(size / wide, size);
       U.uDock.value = dock;
-      lens.getWorldDirection(v).setY(0).setLength(AIR).setY(EDGE.y).project(lens);
-      U.uAir.value = Math.max(1e-3, ((uAt.value.y - v.y) / size) * map);
-      U.uDepth.value = lerp(1, v.z, dock);
-      U.uOver.value = 0.05 * dock * map;
+      // (from the map's edge itself and not from `uAt`, which is still on its way there while the island docks: measured from
+      // that the low air has no depth, and the wash ends in a ruled line)
+      U.uAir.value = Math.max(1e-3, (v.y - air) / size);
+      U.uOver.value = 0.05 * dock;
       // it thins out inside the window's own edges, if they are nearer than it would reach
       const [l, rt, d, u] = two(two(REACH.film, REACH.page, words), REACH.dock, dock);
       U.uReach.value.set(

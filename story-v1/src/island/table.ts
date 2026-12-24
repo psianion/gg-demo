@@ -1065,6 +1065,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
           landed = true;
         }
       }
+      // (it comes and goes over a moment, in after(); with nothing moving there are no moments: it is there or it is not)
+      if (reduced) dieHere = landed ? 1 : 0;
       asked = false;
       prevU = tu;
       bridge.pill = tu < C.pill.appear ? 'turn' : throwT >= 0 ? 'rolling' : landed ? (p >= C.strike.impact ? 'hit' : p >= C.pill.shows_20 ? 'twenty' : 'one') : 'roll';
