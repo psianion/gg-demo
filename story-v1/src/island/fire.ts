@@ -1,20 +1,24 @@
 import * as THREE from 'three';
-import { flare, gust, LIFE, tongues, WIND } from './life';
+import { PENCIL_LEAD } from '../hero/film/pencil.ts';
+import { COORD, FRONT } from './blockout';
+import { flare, gust, LIFE, random, SKY, tongues, WIND } from './life';
 
 // THE FIRE'S BREATH. What the campfire gives off, and the light it throws. Embers are small faceted shards
 // that leave the flames' feet, ride up on the heat, wander in the turbulence, drift downwind and cool as they
 // go, white-yellow to orange to a dark fleck, before they wink out; now and then a log cracks and throws a
 // spray of quick sparks. Above them a little smoke, a few faceted puffs swelling and thinning as they rise.
+// In the rain it gives off fewer, and hisses: steam in quick white puffs, and spits; under snow it is down to its embers.
 // The campfire's lamp and the lantern's flicker with the flames (the campfire's follows its tongues' flaring,
 // the same numbers the shader licks them with, life.ts).
 //
 // All of it lives in the kit's space, so it rides the island's bob. Fixed pools, nothing allocated per frame.
 
-const EMBERS = 128, PUFFS = 20;
+const EMBERS = 128, PUFFS = 52;
 
 // what an ember looks like as it cools, hottest first, as the screen shows them
-const COOL = ['#fff3d1', '#ffd45e', '#ff9c2b', '#f25a14', '#9c260d', '#3d1c13', '#1f1613'].map((c) => new THREE.Color(c));
+export const COOL = ['#fff3d1', '#ffd45e', '#ff9c2b', '#f25a14', '#9c260d', '#3d1c13', '#1f1613'].map((c) => new THREE.Color(c));
 const SMOKE = { low: new THREE.Color('#6e6058'), high: new THREE.Color('#ddd3c9'), glow: new THREE.Color('#c8743c') };
+const STEAM = { day: new THREE.Color('#f1f4f7'), night: new THREE.Color('#8d99b3') };
 
 const smoothstep = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
@@ -23,9 +27,10 @@ const smoothstep = (a: number, b: number, x: number) => {
 
 /** Flat-coloured shards, each facet shaded by which way it faces, so a tumbling shard glints. Fogged like the island.
  *  In Beat 3's freeze they are drawn in its pencil (table.ts shares its uniforms into the `uPencil` three): paper where
- *  a facet faces the light, lead where it turns away. */
-function shardMaterial(shade: number, smoke: boolean) {
-  return new THREE.ShaderMaterial({
+ *  a facet faces the light, lead where it turns away. While the island is still a drawing (blockout.ts), one that is over
+ *  ground the paint has not reached is lead too. */
+export function shardMaterial(shade: number, smoke: boolean) {
+  const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
       { uShade: { value: shade }, uPencil: { value: 0 }, uPaper: { value: new THREE.Color() }, uLead: { value: new THREE.Color() } },
@@ -34,9 +39,12 @@ function shardMaterial(shade: number, smoke: boolean) {
       attribute vec4 tint;
       varying vec4 vTint;
       varying vec3 vView;
+      varying float vPainted;
+      ${COORD}
       #include <fog_pars_vertex>
       void main() {
         vTint = tint;
+        vPainted = step(uFront, rvCoord(instanceMatrix[3].xyz));
         vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
         vView = mvPosition.xyz;
         gl_Position = projectionMatrix * mvPosition;
@@ -45,7 +53,8 @@ function shardMaterial(shade: number, smoke: boolean) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uShade;
-      uniform float uPencil; uniform vec3 uPaper; uniform vec3 uLead;
+      uniform float uPencil; uniform vec3 uPaper; uniform vec3 uLead; uniform vec3 uDrawLead;
+      varying float vPainted;
       varying vec4 vTint;
       varying vec3 vView;
       #include <fog_pars_fragment>
@@ -56,16 +65,19 @@ function shardMaterial(shade: number, smoke: boolean) {
         #include <colorspace_fragment>
         #include <fog_fragment>
         gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uPaper, uLead, (1.0 - step(0.3, facet)) * 0.6), uPencil);
+        gl_FragColor.rgb = mix(uDrawLead, gl_FragColor.rgb, vPainted);
       }
     `,
     fog: true,
     transparent: smoke,
     depthWrite: !smoke,
   });
+  Object.assign(material.uniforms, FRONT, { uDrawLead: PENCIL_LEAD });
+  return material;
 }
 
 /** A fixed pool of particles: where each is, how it moves, how old it is and how long it has, and how it tumbles. */
-class Pool {
+export class Pool {
   live: Uint8Array; p: Float32Array; v: Float32Array; age: Float32Array; life: Float32Array; size: Float32Array;
   seed: Float32Array; shape: Float32Array; axis: Float32Array; turn: Float32Array; spin: Float32Array;
   mesh: THREE.InstancedMesh; tint: THREE.InstancedBufferAttribute; n: number;
@@ -102,12 +114,12 @@ class Pool {
     this.live[i] = 1;
     this.age[i] = 0;
     this.size[i] = size;
-    this.seed[i] = Math.random();
+    this.seed[i] = random();
     // a shard is not a ball: each is drawn out a little along its own axes
-    put3(this.shape, i, 0.65 + 0.6 * Math.random(), 0.85 + 0.9 * Math.random(), 0.55 + 0.5 * Math.random());
-    a.randomDirection();
+    put3(this.shape, i, 0.65 + 0.6 * random(), 0.85 + 0.9 * random(), 0.55 + 0.5 * random());
+    a.set(random() - 0.5, random() - 0.5, random() - 0.5).normalize();
     put3(this.axis, i, a.x, a.y, a.z);
-    this.turn[i] = Math.random() * Math.PI * 2;
+    this.turn[i] = random() * Math.PI * 2;
     this.spin[i] = spin;
     return i;
   }
@@ -126,7 +138,7 @@ class Pool {
   }
 }
 
-const put3 = (to: Float32Array, i: number, x: number, y: number, z: number) => {
+export const put3 = (to: Float32Array, i: number, x: number, y: number, z: number) => {
   to[i * 3] = x;
   to[i * 3 + 1] = y;
   to[i * 3 + 2] = z;
@@ -174,26 +186,38 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
   group.add(embers.mesh, puffs.mesh);
   root.add(group);
 
-  let owed = 0, smokeOwed = 0, crack = 2.5;
+  let owed = 0, smokeOwed = 0, steamOwed = 0, crack = 2.5, hiss = 0.4;
+  const steam = new Uint8Array(PUFFS); // which of the puffs are steam
 
   const ember = (fast: boolean) => {
-    const i = embers.take(fast ? 0.011 + 0.01 * Math.random() : 0.016 + 0.03 * Math.random() ** 2 + (Math.random() < 0.08 ? 0.025 : 0), 3 + 9 * Math.random());
+    const i = embers.take(fast ? 0.011 + 0.01 * random() : 0.016 + 0.03 * random() ** 2 + (random() < 0.08 ? 0.025 : 0), 3 + 9 * random());
     if (i < 0) return;
     // from the feet of the flames, a little out from the middle
-    const r = (fast ? 0.1 : 0.2) * Math.sqrt(Math.random()), at = Math.random() * Math.PI * 2;
-    const out = fast ? 0.4 + 0.5 * Math.random() : 0.15 * Math.random();
-    const up = fast ? 1.5 + 1.1 * Math.random() : 0.45 + 0.6 * Math.random();
-    put3(embers.p, i, base.x + r * Math.cos(at), base.y + 0.12 + 0.22 * Math.random(), base.z + r * Math.sin(at));
+    const r = (fast ? 0.1 : 0.2) * Math.sqrt(random()), at = random() * Math.PI * 2;
+    const out = fast ? 0.4 + 0.5 * random() : 0.15 * random();
+    const up = fast ? 1.5 + 1.1 * random() : 0.45 + 0.6 * random();
+    put3(embers.p, i, base.x + r * Math.cos(at), base.y + 0.12 + 0.22 * random(), base.z + r * Math.sin(at));
     put3(embers.v, i, Math.cos(at) * out, up, Math.sin(at) * out);
-    embers.life[i] = fast ? 0.55 + 0.5 * Math.random() : Math.random() < 0.12 ? 2.6 + 1.2 * Math.random() : 1.0 + 1.6 * Math.random() ** 1.5;
+    embers.life[i] = fast ? 0.55 + 0.5 * random() : random() < 0.12 ? 2.6 + 1.2 * random() : 1.0 + 1.6 * random() ** 1.5;
   };
   const puff = () => {
-    const i = puffs.take(0.06 + 0.035 * Math.random(),(0.15 + 0.35 * Math.random()) * (Math.random() < 0.5 ? -1 : 1));
+    const i = puffs.take(0.06 + 0.035 * random(),(0.15 + 0.35 * random()) * (random() < 0.5 ? -1 : 1));
     if (i < 0) return;
-    const r = 0.12 * Math.sqrt(Math.random()), at = Math.random() * Math.PI * 2;
-    put3(puffs.p, i, base.x + r * Math.cos(at), base.y + 0.72 + 0.12 * Math.random(), base.z + r * Math.sin(at));
-    put3(puffs.v, i, (Math.random() - 0.5) * 0.08, 0.32 + 0.12 * Math.random(), (Math.random() - 0.5) * 0.08);
-    puffs.life[i] = 3.6 + 1.6 * Math.random();
+    const r = 0.12 * Math.sqrt(random()), at = random() * Math.PI * 2;
+    put3(puffs.p, i, base.x + r * Math.cos(at), base.y + 0.72 + 0.12 * random(), base.z + r * Math.sin(at));
+    put3(puffs.v, i, (random() - 0.5) * 0.08, 0.32 + 0.12 * random(), (random() - 0.5) * 0.08);
+    puffs.life[i] = 3.6 + 1.6 * random();
+    steam[i] = 0;
+  };
+  // a drop on the coals: a small white puff off the stones or the logs, up at once and soon gone
+  const spit = (hard: number) => {
+    const i = puffs.take(0.03 + 0.03 * random(), 0.4 + 0.8 * random());
+    if (i < 0) return;
+    const r = 0.12 + 0.3 * Math.sqrt(random()), at = random() * Math.PI * 2;
+    put3(puffs.p, i, base.x + r * Math.cos(at), base.y + 0.14 + 0.16 * random(), base.z + r * Math.sin(at));
+    put3(puffs.v, i, Math.cos(at) * 0.12 * hard, (0.55 + 0.4 * random()) * hard, Math.sin(at) * 0.12 * hard);
+    puffs.life[i] = 1.1 + 0.9 * random();
+    steam[i] = 1;
   };
 
   return {
@@ -228,15 +252,28 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
       for (const pane of panes) pane.material.emissiveIntensity = pane.full * steady * lanternLit;
 
       // embers come off it steadily, more as it flares; a log cracks every few seconds and throws sparks
-      owed += 15 * (1 + 0.6 * f) * lit * dt;
+      const low = 1 - 0.55 * Math.max(SKY.rain, SKY.snow);
+      owed += 15 * (1 + 0.6 * f) * low * lit * dt;
       for (; owed >= 1; owed--) ember(false);
       crack -= dt;
       if (crack <= 0) {
-        crack = 1.6 + 4 * Math.random();
-        if (lit > 0.9) for (let n = 6 + Math.floor(7 * Math.random()); n > 0; n--) ember(true);
+        crack = 1.6 + 4 * random();
+        if (lit > 0.9 && SKY.snow < 0.5) for (let n = 6 + Math.floor(7 * random()); n > 0; n--) ember(true);
       }
       smokeOwed += 2.2 * lit * dt;
       for (; smokeOwed >= 1; smokeOwed--) puff();
+      // the rain on it: steam all the while, and every so often a gust of it with a spark or two; a little off the snow
+      steamOwed += (9 * SKY.rain + 2.5 * SKY.snow) * lit * dt;
+      for (; steamOwed >= 1; steamOwed--) spit(1);
+      hiss -= dt * SKY.rain;
+      if (hiss <= 0) {
+        hiss = 0.7 + 1.6 * random();
+        if (lit > 0.9) {
+          for (let n = 5; n > 0; n--) spit(1.5);
+          ember(true);
+          ember(true);
+        }
+      }
 
       const drag = Math.exp(-1.3 * dt), drift = Math.exp(-0.6 * dt);
       for (let i = 0; i < EMBERS; i++) {
@@ -296,7 +333,8 @@ export function createFire(root: THREE.Group, popped: (x: number, z: number) => 
         // swells as it goes, and thins in and out
         puffs.put(i, puffs.size[i] * (1 + 1.9 * k) * smoothstep(0, 0.1, k));
         c.copy(SMOKE.low).lerp(SMOKE.high, smoothstep(0, 0.6, k)).lerp(SMOKE.glow, 0.5 * (1 - smoothstep(0, 0.14, k)));
-        puffs.tint.setXYZW(i, c.r, c.g, c.b, 0.26 * smoothstep(0, 0.15, k) * (1 - smoothstep(0.35, 1, k)));
+        if (steam[i]) c.copy(STEAM.day).lerp(STEAM.night, SKY.night);
+        puffs.tint.setXYZW(i, c.r, c.g, c.b, (steam[i] ? 0.5 : 0.26) * smoothstep(0, 0.15, k) * (1 - smoothstep(0.35, 1, k)));
       }
 
       embers.mesh.instanceMatrix.needsUpdate = puffs.mesh.instanceMatrix.needsUpdate = true;

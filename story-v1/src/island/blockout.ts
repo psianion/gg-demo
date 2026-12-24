@@ -2,12 +2,12 @@ import * as THREE from 'three';
 import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
-import type { Plan } from './kit';
+import { handDrawn, PENCIL_LEAD, sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
+import type { FloorPlan, Plan } from './kit';
 import { LIFE, LIFE_FRAG, LIFE_FRAG_PARS, LIFE_PARS, lifeVertex } from './life';
 
 // THE BLOCKOUT. The hero's entrance, and the page's loading screen: the island arrives as a pencil blockout
-// (a cone for the pine, balls on a stick for a tree, a box for a crate, a faceted slab for the island itself),
+// (a cone for the pine, balls on a stick for a tree, a box for a crate; the island itself is its own floor, ruled in tiles),
 // and is then painted into the finished map, the colour crossing it from one side while each piece pops out
 // of its stand-in as the paint reaches it.
 //
@@ -56,7 +56,7 @@ const EDGE = REACH - 1;
 const coord = (x: number, z: number) =>
   Math.min(EDGE, Math.max(-EDGE, x - 0.45 * z + 0.55 * Math.sin(z * 0.9 + 1.3) + 0.3 * Math.sin(x * 1.7 - z * 1.1)));
 
-const COORD = /* glsl */ `
+export const COORD = /* glsl */ `
   uniform float uFront; // painted: every coordinate above this
   uniform float uDrawn; // drawn: every coordinate below this
   float rvCoord(vec3 p) {
@@ -99,6 +99,8 @@ const GROUND = /* glsl */ `
 `;
 
 type Uniforms = Record<'uFront' | 'uDrawn', THREE.IUniform>;
+/** where the paint and the pencil are, for whatever else is on the island while it is drawn (chips.ts, fire.ts) */
+export const FRONT: Uniforms = { uFront: { value: REACH }, uDrawn: { value: -REACH - LINGER } };
 
 const LIFE_VERTEX = lifeVertex(POP);
 
@@ -120,13 +122,13 @@ function reveal(material: THREE.Material, U: Uniforms) {
 
 // ---- the stand-ins: a few plain solids per piece, sized from the bounds its manifest entry carries
 
-type Kind = 'box' | 'drum' | 'pine' | 'tree' | 'dome' | 'blob' | 'post' | 'fire' | 'island';
+type Kind = 'box' | 'drum' | 'pine' | 'tree' | 'dome' | 'cloud' | 'blob' | 'post' | 'fire' | 'island';
 // what a slot is blocked out as; anything unlisted is a box, and null is too small or too flat to block out
 const KIND: Record<string, Kind | null> = {
-  grass: null, flowers: null, mushroom: null, path_stones: null, d20: null,
-  island: 'island', hero_tree: 'tree', pine: 'pine', bush: 'dome', cloud: 'dome',
+  grass: null, flowers: null, mushroom: null, path_stones: null, d20: null, pebbles: null, tools: null,
+  island: 'island', hero_tree: 'tree', pine: 'pine', bush: 'dome', cloud: 'cloud',
   rock_large: 'blob', rock_medium: 'blob', rock_small: 'blob', rubble: 'blob',
-  barrel: 'drum', campfire: 'fire', lantern_post: 'post', signpost: 'post', banner: 'post',
+  barrel: 'drum', bucket: 'drum', campfire: 'fire', lantern_post: 'post', signpost: 'post', banner: 'post',
 };
 
 /** bounds are Blender's (Z up): min x, y, z then max x, y, z. The solids come back in the piece's own space, Y up. */
@@ -138,12 +140,6 @@ function standIn(kind: Kind, b: number[]): THREE.BufferGeometry[] {
   const ball = (rad: number, x: number, y: number, z: number, sy = 1) =>
     new THREE.IcosahedronGeometry(1, 0).scale(rad, rad * sy, rad).translate(x, y, z);
   switch (kind) {
-    case 'island': {
-      // a faceted slab: flat on top, a band of lip, then rock closing to a point
-      const deep = b[2];
-      const side = [[0.001, deep], [0.5, deep * 0.8], [0.86, deep * 0.5], [0.99, deep * 0.2], [1, 0], [0.001, 0]];
-      return [new THREE.LatheGeometry(side.map(([x, y]) => new THREE.Vector2(x, y)), 14).scale(w / 2, 1, d / 2).translate(cx, 0, cz)];
-    }
     case 'drum':
       return [new THREE.CylinderGeometry(r, r, h, 8).translate(cx, y0 + h / 2, cz)];
     case 'fire':
@@ -165,6 +161,8 @@ function standIn(kind: Kind, b: number[]): THREE.BufferGeometry[] {
       ];
     case 'dome':
       return [new THREE.IcosahedronGeometry(1, 0).scale(w / 2, h, d / 2).translate(cx, y0, cz)];
+    case 'cloud': // three puffs, the tallest where the painted one's is (blender/sky_v5.py)
+      return [ball(h * 0.6, cx - w * 0.1, y0 + h * 0.44, cz), ball(h * 0.42, cx + w * 0.23, y0 + h * 0.3, cz), ball(h * 0.33, cx - w * 0.34, y0 + h * 0.24, cz)];
     case 'blob':
       return [new THREE.IcosahedronGeometry(1, 0).scale(w / 2, h * 0.6, d / 2).translate(cx, y0 + h * 0.4, cz)];
     case 'post':
@@ -175,6 +173,66 @@ function standIn(kind: Kind, b: number[]): THREE.BufferGeometry[] {
     default:
       return [new THREE.BoxGeometry(w, h, d).translate(cx, y0 + h / 2, cz)];
   }
+}
+
+/** THE ISLAND, from the floor's plan in the manifest: its tiles at the heights they lie at, a skirt of earth round the stepped rim, and the
+ *  rock under it. The floor is drawn by its own lines (`userData.ruled`), a joint once, not by its edges: the painted floor lies in
+ *  the same places, so the paint finds each tile where the pencil left it. */
+function floorIn(p: FloorPlan): THREE.BufferGeometry[] {
+  const [ox, oy] = p.origin, q = p.cell / 2, DEEP = -0.34;
+  const solid = (at: number[]) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  const inRim = (x: number, y: number) => {
+    let on = false;
+    p.rim.forEach(([x0, y0], i) => {
+      const [x1, y1] = p.rim[(i + 1) % p.rim.length];
+      if (y0 > y !== y1 > y && x < ((x1 - x0) * (y - y0)) / (y1 - y0) + x0) on = !on;
+    });
+    return on;
+  };
+  // the quarters of the tiles that are there: a tile at the rim may have lost some of its own
+  const high = new Map<string, number>();
+  for (const [i, j, h] of [...p.grass, ...p.court, ...p.half])
+    for (const [a, c] of [[0, 0], [1, 0], [0, 1], [1, 1]])
+      if (inRim(ox + (2 * i + a + 0.5) * q, oy + (2 * j + c + 0.5) * q)) high.set(`${2 * i + a}|${2 * j + c}`, h);
+  const faces: number[] = [], lines: number[] = [];
+  const corners = new Map<string, { along: boolean; h: number }>();
+  const quad = (a: number[], b: number[], c: number[], d: number[]) => faces.push(...a, ...b, ...c, ...a, ...c, ...d);
+  for (const [key, h] of high) {
+    const [i, j] = key.split('|').map(Number);
+    const x0 = ox + i * q, x1 = x0 + q, z0 = -(oy + j * q), z1 = z0 - q; // Blender's y is the page's -z
+    quad([x0, h, z0], [x1, h, z0], [x1, h, z1], [x0, h, z1]);
+    const sides: [number, number, number, number, number, number][] = [[0, -1, x0, z0, x1, z0], [1, 0, x1, z0, x1, z1], [0, 1, x1, z1, x0, z1], [-1, 0, x0, z1, x0, z0]];
+    for (const [a, c, ax, az, bx, bz] of sides) {
+      const by = high.get(`${i + a}|${j + c}`);
+      if (by === undefined) {
+        quad([ax, DEEP, az], [bx, DEEP, bz], [bx, h, bz], [ax, h, az]);
+        lines.push(ax, h, az, bx, h, bz, ax, DEEP, az, bx, DEEP, bz);
+        for (const [x, z] of [[ax, az], [bx, bz]]) {
+          const at = `${x.toFixed(3)}|${z.toFixed(3)}`, was = corners.get(at);
+          if (!was) corners.set(at, { along: a !== 0, h });
+          else if (was.along !== (a !== 0)) lines.push(x, was.h, z, x, DEEP, z); // the rim turns here
+        }
+      } else if (a + c > 0 && (a ? i : j) % 2 !== 0) lines.push(ax, (h + by) / 2, az, bx, (h + by) / 2, bz); // a joint, from one of its two sides
+    }
+  }
+  for (const [x, y, s] of p.slab) {
+    const h = (high.get(`${Math.floor((x - ox) / q)}|${Math.floor((y - oy) / q)}`) ?? 0) + 0.01, k = s * 0.8;
+    const c = [[x - s, y - k], [x + s, y - k], [x + s, y + k], [x - s, y + k]];
+    c.forEach(([ax, ay], n) => lines.push(ax, h, -ay, c[(n + 1) % 4][0], h, -c[(n + 1) % 4][1]));
+  }
+  const floor = solid(faces);
+  floor.userData.ruled = solid(lines);
+  // the rock: from under the skirt down through its rings to its lowest point
+  const rock: number[] = [], [first] = p.under.rings, [tx, ty, tz] = p.under.tip;
+  const rings = [{ ...first, z: DEEP + 0.04 }, ...p.under.rings].map((r) =>
+    r.r.map((far, n) => { const a = (n / r.r.length) * Math.PI * 2; return [r.at[0] + Math.cos(a) * far, r.z, -(r.at[1] + Math.sin(a) * far)]; }));
+  rings.slice(1).forEach((low, k) => low.forEach((c, n) => {
+    const m = (n + 1) % low.length, up = rings[k];
+    rock.push(...c, ...low[m], ...up[m], ...c, ...up[m], ...up[n]);
+  }));
+  const last = rings[rings.length - 1];
+  last.forEach((c, n) => rock.push(tx, tz, -ty, ...last[(n + 1) % last.length], ...c));
+  return [floor, solid(rock)];
 }
 
 // what a piece on the ground may be rolled as
@@ -204,18 +262,21 @@ function other(kind: Kind, b: number[], scale: number, floats: boolean, turn: nu
   return [next, [-w / 2, -d / 2, 0, w / 2, d / 2, h]];
 }
 
-/** The island's slab with another coastline: pushed out and pulled in round its rim, and deeper or shallower. */
-function coast(slab: THREE.BufferGeometry, b: number[], r: () => number) {
+/** Another coastline for the island: pushed out and pulled in round its rim, and deeper or shallower. Everything of one drawing goes
+ *  through the same. */
+function coast(b: number[], r: () => number) {
   const cx = (b[0] + b[3]) / 2, cz = -(b[1] + b[4]) / 2, w = (b[3] - b[0]) / 2, d = (b[4] - b[1]) / 2;
   const waves = [2, 3, 5].map((n) => ({ n, by: 0.05 + 0.06 * r(), from: r() * Math.PI * 2 }));
   const wide = 0.94 + 0.1 * r(), deep = 0.7 + 0.5 * r();
-  const at = slab.getAttribute('position');
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i) - cx, z = at.getZ(i) - cz;
-    const round = Math.atan2(z / d, x / w);
-    const f = wide + waves.reduce((sum, v) => sum + v.by * Math.sin(v.n * round + v.from), 0);
-    at.setXYZ(i, cx + x * f, at.getY(i) * deep, cz + z * f);
-  }
+  return (part: THREE.BufferGeometry) => {
+    const at = part.getAttribute('position');
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i) - cx, z = at.getZ(i) - cz;
+      const round = Math.atan2(z / d, x / w);
+      const f = wide + waves.reduce((sum, v) => sum + v.by * Math.sin(v.n * round + v.from), 0);
+      at.setXYZ(i, cx + x * f, at.getY(i) * deep, cz + z * f);
+    }
+  };
 }
 
 /** A solid's edges as the old film's hand drew them: wobbling, overshooting the corners. Six numbers a stroke. */
@@ -249,6 +310,8 @@ export interface Blockout {
   group: THREE.Group;
   /** the models have loaded: they learn to pop and be painted, and the lamps and the goblin wait their turn */
   attach(root: THREE.Group): void;
+  /** a piece the plan has not got (the storm cloud), drawn from its own `solid`, which stands at `placed` */
+  add(solid: THREE.BufferGeometry, placed: THREE.Matrix4): void;
   /** `draw` seconds on the pencil's clock, `paint` on the paint's (Infinity: over). Returns how far the paint has got, 0 to 1. */
   at(draw: number, paint: number): number;
   /** how far a piece standing at (x, z), in the kit's space, has popped: 0 before the paint reaches it, 1 once in */
@@ -257,12 +320,14 @@ export interface Blockout {
 
 /** `size` is the scale the kit is shown at, so the pencil's hand comes out the size it was drawn for. */
 export function createBlockout(plan: Plan, size: number): Blockout {
-  const U: Uniforms = { uFront: { value: REACH }, uDrawn: { value: -REACH - LINGER } };
+  const U = FRONT;
+  U.uFront.value = REACH;
+  U.uDrawn.value = -REACH - LINGER;
 
   // any stroke from the old hand carries the shared pencil material, kept at the right weight on resize
   const pencil = sketch(new THREE.BoxGeometry(1, 1, 1)).material;
   const tone = new THREE.ShaderMaterial({
-    uniforms: U,
+    uniforms: { ...U, uDrawLead: PENCIL_LEAD },
     vertexShader: /* glsl */ `
       attribute vec4 anchor;
       varying vec3 vP;
@@ -282,6 +347,7 @@ export function createBlockout(plan: Plan, size: number): Blockout {
       varying vec3 vP;
       varying vec3 vN;
       varying float vGround;
+      uniform vec3 uDrawLead;
       ${COORD}
       ${EDGE_GLSL}
       ${TONE}
@@ -290,7 +356,7 @@ export function createBlockout(plan: Plan, size: number): Blockout {
         if (vGround > 0.5 && (rvCoord(vP) > uDrawn || rvEdge(vP) >= 0.0)) discard;
         // pencil on the page itself: where there is no lead the canvas is left clear and the page's own paper
         // shows (the surface is opaque, so this alpha is written as it stands, premultiplied like the canvas)
-        gl_FragColor = vec4(vec3(0.3), 1.0) * rvTone(vP, vN) * 0.6;
+        gl_FragColor = vec4(uDrawLead, 1.0) * rvTone(vP, vN) * 0.6;
       }
     `,
     polygonOffset: true,
@@ -302,11 +368,13 @@ export function createBlockout(plan: Plan, size: number): Blockout {
   // order the pencil makes them. Each piece has its true take first, then the others it is rolled through.
   type Take = { fill: THREE.Mesh; lines: LineSegments2; keys: Float32Array };
   const group = new THREE.Group();
-  const take = (kind: Kind, bounds: number[], placed: THREE.Matrix4, stands: THREE.Vector3, reshape?: (g: THREE.BufferGeometry) => void): Take => {
+  const take = (kind: Kind, bounds: number[] | THREE.BufferGeometry | FloorPlan, placed: THREE.Matrix4, stands: THREE.Vector3, reshape?: (g: THREE.BufferGeometry) => void): Take => {
     const solids: THREE.BufferGeometry[] = [];
     const strokes: { key: number; at: Float32Array; i: number }[] = [];
-    for (const part of standIn(kind, bounds)) {
+    for (const part of Array.isArray(bounds) ? standIn(kind, bounds) : 'rim' in bounds ? floorIn(bounds) : [bounds.clone()]) {
+      const ruled = part.userData.ruled as THREE.BufferGeometry | undefined;
       reshape?.(part);
+      if (ruled) reshape?.(ruled);
       const solid = (part.index ? part.toNonIndexed() : part.clone()).applyMatrix4(placed);
       part.dispose();
       solid.deleteAttribute('uv');
@@ -316,7 +384,10 @@ export function createBlockout(plan: Plan, size: number): Blockout {
       for (let i = 0; i < anchor.length; i += 4) anchor.set([stands.x, stands.y, stands.z, kind === 'island' ? 0 : 1], i);
       solid.setAttribute('anchor', new THREE.BufferAttribute(anchor, 4));
       solids.push(solid);
-      const at = strokesOf(solid, 25, size);
+      // the hand's wobble is sized for what the lens sees (strokesOf)
+      const at = ruled
+        ? Float32Array.from(handDrawn(ruled.applyMatrix4(placed).scale(size, size, size).getAttribute('position').array as Float32Array), (v) => v / size)
+        : strokesOf(solid, 25, size);
       // the island's lines are drawn and painted over where each one lies; a piece's simply in the order made
       for (let i = 0; i < at.length; i += 6)
         strokes.push({ key: kind === 'island' ? coord((at[i] + at[i + 3]) / 2, (at[i + 2] + at[i + 5]) / 2) - LEAD : strokes.length, at, i });
@@ -359,8 +430,10 @@ export function createBlockout(plan: Plan, size: number): Blockout {
     grown.setScalar(inst.scale ?? 1);
     matrix.compose(stands, turn.setFromAxisAngle(up, THREE.MathUtils.degToRad(inst.yaw ?? 0)), grown);
     if (kind === 'island') {
-      ground.push(take(kind, bounds, matrix, stands));
-      for (let n = 0; n < ROLL.others; n++) ground.push(take(kind, bounds, matrix, stands, (slab) => coast(slab, bounds, r)));
+      const floor = slot.variants[inst.variant ?? slot.default].plan;
+      if (!floor) continue;
+      ground.push(take(kind, floor, matrix, stands));
+      for (let n = 0; n < ROLL.others; n++) ground.push(take(kind, floor, matrix, stands, coast(bounds, r)));
       continue;
     }
     const takes = [take(kind, bounds, matrix, stands)];
@@ -390,7 +463,8 @@ export function createBlockout(plan: Plan, size: number): Blockout {
   const show = (takes: Take[], now: number, count: number) =>
     takes.forEach((t, k) => {
       t.lines.visible = k === now && count > 0;
-      t.fill.visible = t.lines.visible && count > t.keys.length * 0.6;
+      // (the floor's from its first line, or the rock under it shows through: it is there only where the pencil has been)
+      t.fill.visible = t.lines.visible && (takes === ground || count > t.keys.length * 0.6);
       if (t.lines.visible) t.lines.geometry.instanceCount = Math.min(count, t.keys.length);
     });
 
@@ -403,10 +477,17 @@ export function createBlockout(plan: Plan, size: number): Blockout {
   // the fire, and the goblin steps in as the paint reaches where he stands
   const lamps: { light: THREE.Light; full: number; key: number }[] = [];
   let goblin: THREE.Object3D | undefined;
-  let goblinAt = 0, goblinSize = 1;
+  let goblinAt = 0, goblinSize = 1, unseen = true;
 
   return {
     group,
+    add(solid, placed) {
+      const stands = new THREE.Vector3().setFromMatrixPosition(placed);
+      // it is rolled as the plan's clouds are: itself, a little wider or taller
+      const takes = [take('dome', solid, placed, stands)];
+      for (let n = 0; n < ROLL.others; n++) takes.push(take('dome', solid, placed, stands, (g) => g.scale(0.85 + 0.3 * r(), 0.85 + 0.3 * r(), 0.85 + 0.3 * r())));
+      pieces.push({ c: coord(stands.x, stands.z), takes, stays: ROLL.stays[1], from: 0 });
+    },
     attach(root) {
       root.updateMatrixWorld(true);
       // pieces pop, the ground is painted, and what has not popped casts no shadow
@@ -417,11 +498,13 @@ export function createBlockout(plan: Plan, size: number): Blockout {
           .replace('#include <common>', `#include <common>\nattribute vec4 anchor;\n${COORD}${LIFE_PARS}`)
           .replace('#include <begin_vertex>', `#include <begin_vertex>\n${POP_GLSL}${LIFE_VERTEX}`);
       };
+      const cut = depth.clone(); // a plant's shadow is cut out by its picture (three hands it over): one shader cannot do both
+      cut.onBeforeCompile = depth.onBeforeCompile;
       root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh || !mesh.geometry.getAttribute('anchor')) return;
         reveal(mesh.material as THREE.Material, U);
-        mesh.customDepthMaterial = depth;
+        mesh.customDepthMaterial = (mesh.material as THREE.Material).name.startsWith('plant_') ? cut : depth;
       });
       for (const piece of root.children)
         piece.traverse((o) => {
@@ -466,8 +549,11 @@ export function createBlockout(plan: Plan, size: number): Blockout {
       for (const lamp of lamps) lamp.light.intensity = lamp.full * ease((lamp.key - U.uFront.value) / POP);
       if (goblin) {
         const k = Math.min(1, Math.max(0, (goblinAt - U.uFront.value) / POP)) - 1;
-        goblin.visible = k > -1;
-        goblin.scale.setScalar(goblinSize * (1 + 2.6 * k * k * k + 1.6 * k * k)); // the same spring as the pieces
+        // (he is drawn on the island's first frame too, far too small to see, so that his figure's shaders and maps are
+        // on the card before the paint reaches him)
+        goblin.visible = k > -1 || unseen;
+        goblin.scale.setScalar(goblinSize * Math.max(1e-3, 1 + 2.6 * k * k * k + 1.6 * k * k)); // the same spring as the pieces
+        if (goblin.parent?.parent) unseen = false;
       }
       return painted;
     },

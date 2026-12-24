@@ -13,7 +13,8 @@ import './overlay.css';
 // The DOM over the canvas. Everything here is shown, hidden and moved by u in ONE
 // frame hook that runs inside the canvas loop, so type and picture can't disagree.
 
-// `cue`: the span is table.json's (cues.captions, that index) once the island has read it; a and b are the old film's
+// `cue`: it tells of something that is done, so it waits for the performance (island/act.ts) as well as the scroll; the
+// span is table.json's (cues.captions, that index) once the island has read it; a and b are the old film's
 interface Cap { a: number; b: number; text: string; small?: boolean; cue?: number }
 const CAPTIONS: Cap[] = [
   { a: 0.9, b: 2.05, text: 'Every world needs a stagehand.' }, // whole by 1.2, as the goblin hauls
@@ -26,6 +27,9 @@ const CAPTIONS: Cap[] = [
   { a: 15.1, b: 16.15, text: 'They never see me. That’s the job.' },
 ];
 const ROOM_U = 13; // captions from here are over the room (island/room.ts)
+// the scroll gone on by itself takes the table's words away here, said or not (past it the performance may be put at
+// its end: act.ts FAST.lost)
+const LEFT: [number, number] = [ROOM_U, ROOM_U + 0.05];
 
 const CHIPS: { id: Chip; label: string; seg: [number, number] }[] = [
   { id: 'light', label: 'Light', seg: [2, 4] },
@@ -64,7 +68,7 @@ export default function Overlay() {
     const dim = q('.product-dim');
     const card = q('.card-stack');
     let lastWx = '';
-    let last = -1;
+    let last = -1, lastP = -1;
     // this is the story's DOM: a visit to it starts here, and what is clicked in it holds only till it ends
     storyVisit(true);
 
@@ -85,17 +89,19 @@ export default function Overlay() {
         c.classList.toggle('on', on);
         c.classList.toggle('working', !!eff?.busy[CHIPS[i].id]);
       });
+      // how far the story has got: as far as the scroll, and what is acted no further than it has been
+      const p = table.p ?? u, told = Math.min(u, p), left = 1 - smooth(seg(u, LEFT[0], LEFT[1]));
       // the turn pill follows the die (island/table.ts), the names and the number follow the figures: all of them
       // change while u stands still. Without the kit island the old film's timings stand
-      const st = table.roll ? table.pill : u < 11.6 ? 'turn' : u < 12.24 ? 'one' : 'twenty';
-      const face = st === 'one' ? 1 : st === 'twenty' ? 2 : 0;
+      const st = table.roll ? table.pill : u < 11.6 ? 'turn' : u < 12.24 ? 'one' : 'hit';
+      const face = st === 'one' ? 1 : st === 'twenty' ? 2 : st === 'hit' ? 3 : 0;
       pillTexts.forEach((t, i) => t.classList.toggle('on', i === face));
-      pill.classList.toggle('crit', st === 'twenty');
+      pill.classList.toggle('crit', st === 'hit');
       roll.classList.toggle('on', st === 'roll' || st === 'rolling');
       roll.disabled = st !== 'roll';
       plates.forEach((p, i) => {
         const to = table.plates[i];
-        let k = to?.k ?? 0;
+        let k = (to?.k ?? 0) * left;
         const D = table.die;
         if (to && D) {
           // a name gives way to the die: its box (centred under its figure's feet, 10 px down: `at`) against the
@@ -116,16 +122,18 @@ export default function Overlay() {
       const hit = table.damage;
       damage.style.visibility = hit ? 'visible' : 'hidden';
       if (hit) {
-        damage.style.opacity = String(window01(hit.k, 0, 1, 0.25));
+        damage.style.opacity = String(window01(hit.k, 0, 1, 0.25) * left);
         at(hit, damage, -48 * smooth(hit.k) - 30);
       }
-      if (Math.abs(u - last) < 1e-5) return;
+      if (Math.abs(u - last) < 1e-5 && Math.abs(p - lastP) < 1e-5) return;
       last = u;
+      lastP = p;
 
       CAPTIONS.forEach((c, i) => {
         const [a, b] = (c.cue !== undefined && table.captions?.[c.cue]?.show) || [c.a, c.b];
-        const o = window01(u, a, b, 0.14);
-        const draw = smooth(seg(u, a, a + 0.3));
+        const at = c.cue === undefined ? u : told;
+        const o = window01(at, a, b, 0.14) * (c.cue === undefined ? 1 : left);
+        const draw = smooth(seg(at, a, a + 0.3));
         caps[i].style.opacity = String(o);
         caps[i].style.visibility = o > 0.001 ? 'visible' : 'hidden';
         // over the room the caption turns pale on a dark glow as the paint crosses the wall behind it: the paint's
@@ -138,7 +146,7 @@ export default function Overlay() {
           caps[i].style.setProperty('--dark', k.toFixed(3));
         }
         caps[i].style.clipPath = `inset(-20% ${(1 - draw) * 100}% -20% 0)`;
-        caps[i].style.transform = `translate(-50%, ${lerp(8, 0, smooth(seg(u, a, a + 0.25)))}px)`;
+        caps[i].style.transform = `translate(-50%, ${lerp(8, 0, smooth(seg(at, a, a + 0.25)))}px)`;
       });
 
       const ro = window01(u, 1.85, 8.2, 0.2);
@@ -146,7 +154,7 @@ export default function Overlay() {
       rail.style.visibility = ro > 0.001 ? 'visible' : 'hidden';
       rail.style.setProperty('--slide', `${(1 - smooth(seg(u, 1.85, 2.1))) * 24 - smooth(seg(u, 7.95, 8.2)) * 24}px`);
 
-      const po = window01(u, 8.55, 12.98, 0.15);
+      const po = window01(told, 8.55, 12.98, 0.15) * left;
       pill.style.opacity = String(po);
       pill.style.visibility = po > 0.001 ? 'visible' : 'hidden';
 
@@ -225,6 +233,9 @@ export default function Overlay() {
         </span>
         <span>
           Rook rolled <D20 n={1} />
+        </span>
+        <span>
+          Rook rolled <D20 n={20} />
         </span>
         <span>
           <D20 n={20} /> Critical hit!

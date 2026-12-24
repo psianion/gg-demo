@@ -2,19 +2,24 @@ import { useEffect, useMemo, useRef } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HERO_FOV, ISLAND_RX, HERO_REST } from '../hero/film/stages/hero.ts';
-import { build as buildKit, readPlan, type Plan } from '../island/kit';
+import { build as buildKit, readPlan, upload, type Plan } from '../island/kit';
 import { createBlockout, clocks, DRAWN, type Blockout } from '../island/blockout';
 import { LIFE, stepLife } from '../island/life';
+import { tread } from '../island/meadow';
 import { createFire, type Fire } from '../island/fire';
 import { createDock, type Dock, type DockAt } from '../island/dock';
-import { createChips, type Chips, type ChipsLook } from '../island/chips';
-import { apartOf, createTable, readTable, type Table } from '../island/table';
+import { createChips, createFall, readChips, readStorm, type Chips, type ChipsLook, type Fall } from '../island/chips';
+import { apartOf, createTable, LAND, readTable, type Table } from '../island/table';
 import { createRoom, type Room } from '../island/room';
-import { setPencilResolution, STROKE_LAYER } from '../hero/film/pencil.ts';
+import { createSky, type Sky } from '../island/sky';
+import { createAct, type Act } from '../island/act';
+import { createFeet, type Feet } from '../island/feet';
+import { pencilNight, setPencilResolution, STROKE_LAYER } from '../hero/film/pencil.ts';
 import { clock, stepClock } from './clock';
 import { clamp, lerp, seg, smooth } from './ease';
-import { heroPose, frameDock, placeCamera, type Pose } from './camera';
+import { closer, heroPose, frameDock, placeCamera, type Pose } from './camera';
 import { frameHooks, stats, prm, sceneOut, live as bus, nav } from './bus';
+import { actions, chipOf, saved } from './state';
 
 const DEG = Math.PI / 180;
 const HERO_DOLLY = { amp: 0.012, periodS: 13 }; // the hero camera's slow breath, plus or minus 1.2%
@@ -45,22 +50,25 @@ interface KitHero {
   // the camera's way in (blender/hero_dolly.py): where it is, frame by frame, relative to where it rests.
   // While the page loads it only creeps along the start of the move; the rest is run with the paint
   move: Dolly;
-  // the wash of sky round the island: how far in it is (0 to 1, with the paint), its middle and reach on screen, and
-  // its colours (the night turns them)
-  sky: {
-    uSky: THREE.IUniform<number>; uCentre: THREE.IUniform<THREE.Vector2>; uReach: THREE.IUniform<THREE.Vector2>;
-    uLow: THREE.IUniform<THREE.Color>; uMid: THREE.IUniform<THREE.Color>; uHigh: THREE.IUniform<THREE.Color>;
-  };
+  // the sky painted round it (sky.ts)
+  sky: Sky;
   fog: THREE.Fog;
   // the campfire's embers, smoke and flicker (fire.ts), once the models are in
   fire: Fire | null;
   // the island's own space, and the docking in it (dock.ts), once the models are in
   turn: THREE.Group; dock: Dock | null;
+  // the rain and the snow (chips.ts createFall), which fall on the drawing before the models are in
+  fall: Fall | null;
   // the chips after it (chips.ts, u 2 to 8), and the lights the night and the weather turn
   chips: Chips | null; lights: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight };
   // Beat 3 (table.ts, u 8 to 13): set up with the chips, its figures and land loaded once the entrance is over; the
   // room of Beats 4 and 5 (room.ts, u 13 to 18) with them
   table: Table | null; tableAsked: boolean; room: Room | null;
+  // the performance's clock over all three (act.ts): where what is acted is, which goes after the scroll in its own time
+  act: Act | null;
+  // how far under it the sheet was a frame ago (dock.ts)
+  lift: number;
+  feet: Feet;
   // a page that comes back mid-beat is not shown the entrance: the island is there, painted
   skip: boolean;
 }
@@ -94,52 +102,19 @@ function moved(drawing: number, painting: number) {
   return creep(began) + slow * painting + (RUN.rate - slow) * gathered;
 }
 
-// The island hangs in its own pocket of warm, hazy sky (blender/out/look/island_sky.png): a wash round it, peach
-// under it and pale blue over it, thinning to the bare page well before the page's edge. The colours are written
-// as the screen shows them.
 const HAZE = '#f3dcc0';
-const SKY = /* glsl */ `
-  uniform float uSky;
-  uniform vec2 uCentre;
-  uniform vec2 uReach;
-  uniform vec3 uLow, uMid, uHigh; // by day (0.961, 0.824, 0.651), (0.973, 0.918, 0.824), (0.914, 0.937, 0.941); chips.ts turns them by night
-  varying vec2 vNdc;
-  void main() {
-    vec2 q = (vNdc - uCentre) / uReach; // 1 at the island's rim
-    vec3 low = uLow, mid = uMid, high = uHigh;
-    float t = clamp(0.5 + q.y * 0.22, 0.0, 1.0);
-    vec3 c = t < 0.5 ? mix(low, mid, t * 2.0) : mix(mid, high, t * 2.0 - 1.0);
-    float a = uSky * (1.0 - smoothstep(1.0, 2.3, length(q))) * (1.0 - smoothstep(0.75, 1.0, abs(vNdc.y)));
-    gl_FragColor = vec4(c * a, a);
-  }
-`;
 
-function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
+function kitHeroScene(gl: THREE.WebGLRenderer, plan: Plan, move: Dolly, since: number): KitHero {
   const draw = createBlockout(plan, KIT_SCALE);
   const root = new THREE.Group(); // the drawing now, and the models beside it when they arrive
   root.add(draw.group);
   const scene = new THREE.Scene();
   const fog = new THREE.Fog(HAZE, 1, 100);
   scene.fog = fog;
-  const sky = {
-    uSky: { value: 0 }, uCentre: { value: new THREE.Vector2() }, uReach: { value: new THREE.Vector2(1, 1) },
-    uLow: { value: new THREE.Color(0.961, 0.824, 0.651) }, uMid: { value: new THREE.Color(0.973, 0.918, 0.824) }, uHigh: { value: new THREE.Color(0.914, 0.937, 0.941) },
-  };
-  const backdrop = new THREE.Mesh(
-    new THREE.PlaneGeometry(2, 2),
-    new THREE.ShaderMaterial({
-      uniforms: sky,
-      vertexShader: 'varying vec2 vNdc; void main() { vNdc = position.xy; gl_Position = vec4(position.xy, 1.0, 1.0); }',
-      fragmentShader: SKY,
-      // drawn at the far plane after everything solid, so it fills only what the island and clouds left empty
-      transparent: true, premultipliedAlpha: true, depthWrite: false,
-    }),
-  );
-  backdrop.frustumCulled = false;
-  scene.add(backdrop);
-  const hemi = new THREE.HemisphereLight('#e6ecff', '#7a6650', 1.15);
+  const sky = createSky(gl, scene);
+  const hemi = new THREE.HemisphereLight('#e6eeff', '#8a6f4e', 1.12);
   scene.add(hemi);
-  const key = new THREE.DirectionalLight('#ffd9a8', 1.75);
+  const key = new THREE.DirectionalLight('#ffd7a0', 1.9);
   key.position.set(0.52, 0.74, -0.42).multiplyScalar(22);
   key.castShadow = true;
   key.shadow.mapSize.set(2048, 2048);
@@ -161,7 +136,7 @@ function kitHeroScene(plan: Plan, move: Dolly, since: number): KitHero {
   scene.add(key, key.target, fill, turn);
   return {
     scene, float, root, mixers: [], draw, since, loaded: false, ready: false, paintAt: null, move, sky, fog, fire: null, turn, dock: null,
-    chips: null, lights: { hemi, key }, skip: false, table: null, tableAsked: false, room: null,
+    fall: null, chips: null, lights: { hemi, key }, skip: false, table: null, tableAsked: false, room: null, act: null, lift: 0, feet: createFeet(),
   };
 }
 
@@ -176,6 +151,8 @@ function StageScene() {
     t: 0,
     hover: { yaw: 0, pitch: 0, vy: 0, vp: 0, ty: 0, tp: 0 },
     drag: null as null | { x: number; y: number; ty: number; tp: number },
+    // how free the camera is to go in on the acts, and to drift with a clicked take
+    ease: { near: 1, vn: 0, drift: 0, vd: 0 },
   });
 
   // ---- mount: the rail reads the toggles off the kit island's chips, once they are in
@@ -198,31 +175,61 @@ function StageScene() {
     const made = Promise.all([readPlan(), fetch('/models/kit/hero_dolly.json').then((r) => r.json() as Promise<Dolly>)])
       .then(([plan, move]) => {
         if (!on) return;
-        const k = kitHeroScene(plan, move, live.current.t);
+        const k = kitHeroScene(gl, plan, move, live.current.t);
         kit.current = k;
         if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__kit = k;
+        const falling = readChips().then((file) => {
+          k.sky.paint(file.looks);
+          k.root.add((k.fall = createFall(file)).group);
+          return { file, fall: k.fall };
+        });
+        // with rain or snow saved the storm cloud is drawn with the rest of the island. (What falls is waited for below)
+        const { weather } = saved;
+        falling
+          .then(({ file }) => (weather === 'clear' ? null : readStorm(file, weather)))
+          .then((storm) => {
+            if (on && storm) k.draw.add(storm.solid, storm.placed);
+          })
+          .catch(() => {});
         // Beat 3's file first: what of the island it changes is merged apart (table.ts)
         return readTable()
-          .then((file) => buildKit(mixers, plan, apartOf(file)).then((built) => Promise.all([built, createDock(built, KIT_SCALE), file])))
-          .then(([built, dock, file]) => {
+          .then((file) => buildKit(mixers, plan, apartOf(file)).then((built) => Promise.all([built, createDock(built, KIT_SCALE), file, falling])))
+          .then(([built, dock, file, chipsFile]) => {
             // the blockout learns the island first, so the chips' weather goes on over its pop and paint
             k.draw.attach(built.root);
-            const S = k.sky;
             return Promise.all([built, dock, createChips(built, dock, {
-              scene: k.scene, lights: k.lights, sky: { low: S.uLow.value, mid: S.uMid.value, high: S.uHigh.value }, fog: k.fog, mixers,
-              popped: k.draw.popped,
-            }), file]);
+              scene: k.scene, lights: k.lights, sky: k.sky, fog: k.fog, mixers,
+              popped: k.draw.popped, fall: chipsFile.fall,
+            }, chipsFile.file), file]);
           })
-          .then(([built, dock, chips, file]) => {
+          .then(async ([built, dock, chips, file]) => {
             if (!on) return;
-            k.root.add(built.root);
+            // what falls is the island's for the freeze's pencil (table.ts) and for the shaders built below
+            if (k.fall) built.root.add(k.fall.group);
             k.fire = createFire(built.root, k.draw.popped);
             k.table = createTable(built, chips, file, plan, KIT_SCALE, mixers);
+            k.act = createAct(
+              [{ from: 0, secs: dock.secs, least: dock.least }, { from: 2, secs: chips.secs, least: chips.least }, { from: 8, secs: k.table.secs, least: k.table.least }],
+              chips.goblin,
+            );
+            // a bound kicks up the turf where he leaves it, and more where he comes down
+            k.act.step = (at, landing) => chips.fx.dust(at.setY(at.y + 0.01), landing ? 10 : 6, landing ? 0.075 : 0.06, 0, 0);
             k.room = createRoom();
             k.turn.add(dock.sheet);
             k.dock = dock;
             k.chips = chips;
             k.mixers = mixers;
+            // the island's shaders are built as they are once the goblin is in, with the taper he carries: his lamp
+            // counts in every one of them, and they were all built over on the frame he first showed
+            const him = built.goblin.node;
+            him.visible = true;
+            const warm = gl.compileAsync(built.root, cam, k.scene);
+            if (k.fall) k.root.add(k.fall.group); // (seen on the drawing till the island is)
+            upload(gl, him);
+            await warm.catch(() => {});
+            if (!on) return;
+            k.root.add(built.root);
+            if (k.fall) built.root.add(k.fall.group);
             k.loaded = true;
           });
       })
@@ -244,7 +251,7 @@ function StageScene() {
       kitTried.current = false;
       window.removeEventListener('gg-ready', begin);
     };
-  }, [loading, cam]);
+  }, [loading, cam, gl]);
 
   // ---- pointer: the island leans toward the mouse (the heavy spring in tick eases it), and back to rest
   // when the mouse leaves the window; touch drags it instead. Under reduced motion tick zeroes it (hw)
@@ -363,10 +370,14 @@ function StageScene() {
     p.az = KIT_VIEW.az;
     p.el = KIT_VIEW.el;
     const hero = kit.current;
+    // where the performance is (act.ts): what is acted is read there; the camera and the page stay with u
+    const act = hero?.act ?? null;
+    const pu = act && hero?.table && hero.chips ? act.at(u, dt, actions.story && !reduced, hero.table.gate(), hero.chips.passed()) : u;
+    const ip = Math.min(pu, ROOM_U);
     if (hero) {
-      docked = hero.dock?.at(u) ?? null;
+      docked = hero.dock?.at(u, pu, act) ?? null;
       // the chips (u 2 to 8, and a click at any u): the goblin, the props, the night and the weather
-      look = hero.chips?.at(u, dt, reduced) ?? null;
+      look = hero.chips?.at(u, dt, reduced, act) ?? null;
       const end = kitDock.current;
       if (docked && end) {
         p.look.lerp(end.look, docked.glide);
@@ -374,15 +385,27 @@ function StageScene() {
         p.el = lerp(p.el, end.el, docked.turn);
         p.d = Math.exp(lerp(Math.log(p.d), Math.log(end.d), docked.dolly));
       }
-      // the small drift toward his climb (blender/chips.py): the look point up, the camera with it, and in a little
+      // the camera follows u, but for a click: it stays back while he is off on something that is another beat's, and
+      // drifts a little toward his climb (blender/chips.py): the look point up, the camera with it, and in
+      const E = L.ease, run = actions.running;
+      const off = run && chipOf(run) !== (u < 4 ? 'light' : u < 6 ? 'weather' : 'encounters');
+      for (const [k, v, to] of [['near', 'vn', off ? 0 : 1], ['drift', 'vd', run ? 1 : 0]] as const) {
+        const x0 = E[k] - to, e = Math.exp(-3 * dt), kk = E[v] + 3 * x0;
+        E[k] = to + (x0 + kk * dt) * e;
+        E[v] = (E[v] - 3 * kk * dt) * e;
+      }
       if (look) {
-        p.look.y += look.up * KIT_SCALE;
-        p.d *= 1 - look.into;
+        p.look.y += look.up * KIT_SCALE * E.drift;
+        p.d *= 1 - look.into * E.drift;
       }
       // Beat 3 (u 8 to 13): the party, the land and the die over what the chips left at u 8, and its camera on
       // from that dock framing; held at 13 after it
-      hero.table?.at(iu, dt, reduced);
+      hero.table?.at(iu, dt, reduced, ip, act);
       if (hero.table && u > 8) hero.table.camera(iu, p, cam.aspect, p);
+      // then in on each act and back out (camera.ts)
+      closer(iu, p, cam.aspect, KIT_SCALE, E.near);
+      // everyone has posed him for this frame: his bound over whatever the performance skipped
+      act?.settle(dt, actions.story && !reduced);
       // the way in gives way to the scroll
       const w = 1 - smooth(seg(u, 0, 0.06));
       if (hero.paintAt === null && !hero.skip && hero.loaded && hero.ready && L.t - hero.since >= DRAWN) {
@@ -440,7 +463,7 @@ function StageScene() {
       sceneOut.snow = look.snow;
     }
     sceneOut.island = !!look;
-    sceneOut.freeze = look && kit.current?.table ? kit.current.table.grey(u) : 0;
+    sceneOut.freeze = look && kit.current?.table ? kit.current.table.grey(ip) : 0;
 
     // ---- render (nothing to draw once the page has carried the stage away)
     const W = size.width, Hh = size.height;
@@ -459,32 +482,54 @@ function StageScene() {
       if (kitTried.current) sceneOut.painted = 1;
     } else {
       // the hero: the kit island afloat (a slow bob and drift, held still under reduced motion), the goblin idling;
-      // then docking, which settles the bob, lifts the sky and clouds away and brings the sheet in under it.
+      // then docking, which settles the bob, lifts the near clouds away, lets the sky down onto the horizon and brings the
+      // sheet in under it.
       // His clips were set for this u with the camera above, before his mixer runs here
       const m = reduced ? 0 : 1;
       // Beat 3's figures and land load once the entrance is over (or skipped, or the scroll has begun)
       if (k.loaded && k.table && !k.tableAsked && (k.skip || u > 0.3 || (k.paintAt !== null && L.t - k.paintAt > 4))) {
         k.tableAsked = true;
-        k.table.load(gl, k.scene, cam).catch(() => {});
+        // (the party's own paces are known once it is in: act.ts)
+        k.table.load(gl, k.scene, cam).then(() => k.act?.lay()).catch(() => {});
         k.room?.load(gl, k.scene).catch(() => {});
       }
       // in Beat 3's freeze nothing lives but the goblin and the die (table.ts)
-      const run = k.table?.still(iu) ? 0 : 1;
+      const run = k.table?.still(ip) ? 0 : 1;
       // from u 13 the island is drawn through the room's lens, into the laptop's screen
       const isl = inside ? inside.lens : cam;
+      k.feet.undo();
       for (const mixer of k.mixers) mixer.update(dt * m);
+      // no figure's limb outruns the frame, whatever its clips ask of it (act.ts SLEW)
+      if (k.act && k.table) {
+        for (const o of k.table.figures()) k.act.watch(o);
+        for (const s of k.chips?.monsters ?? []) k.act.watch(s.holder);
+        k.act.come(dt * m, !reduced);
+        // what each does of itself, over its clips (alive.ts)
+        k.table.alive(ip, dt * m * run, !reduced, look, isl);
+        k.chips?.alive(dt * m, !reduced, isl);
+        k.act.calm(dt * m, !reduced);
+        // and a foot that is down stays put (feet.ts), but not on a bound
+        if (k.chips) k.feet.watch(k.chips.goblin.node);
+        for (const o of k.table.figures()) k.feet.watch(o);
+        const him = k.chips?.goblin.node, act = k.act;
+        k.feet.plant(dt * m, reduced || act.jumped, (o) => o === him && (act.bounding || k.chips!.leaping()));
+      }
       const bob = (docked?.bob ?? 1) * m;
       k.float.position.y = (Math.sin(L.t * 0.9) * 0.13 + Math.sin(L.t * 0.37) * 0.05) * bob;
       k.float.rotation.y = Math.sin(L.t * 0.27) * 0.1 * bob;
-      // the page opens as paper: the sky comes in behind the island as the paint crosses it, and goes again as
-      // the island docks
+      // the page opens as paper: the sky comes in behind the island as the paint crosses it
       const painted = reduced || k.skip
         ? k.draw.at(Infinity, k.loaded ? Infinity : -1)
         : k.draw.at(L.t - k.since, k.paintAt === null ? -1 : L.t - k.paintAt);
       sceneOut.painted = painted;
+      // by night the drawing is in a light line, turned over the middle of the dusk as the page's own ink is (site/theme.ts);
+      // once it is painted the pencil is the room's
+      pencilNight(painted < 1 ? smooth(seg(look?.night ?? saved.night, 0.45, 0.75)) : 0);
+      if (!k.chips) k.fall?.at(dt * m, m, saved.weather === 'rain' ? 1 : 0, saved.weather === 'snow' ? 1 : 0);
       // what lives on it once painted (life.ts, fire.ts): wind in the trees, drifting clouds, the fire. After
       // the entrance has set the lamps, since the fire's flicker rides on them
       stepLife(dt * run, m);
+      if (k.chips && k.table) tread(dt * run, m, k.root, [k.chips.goblin.node, ...k.table.figures(), ...k.chips.monsters.map((s) => s.holder)], LAND.uLandS.value);
       LIFE.uAway.value = docked?.away ?? 0;
       k.fire?.update(dt * m * run, m, look?.lantern ?? 0);
       if (k.dock) k.dock.rope.visible = k.draw.popped(k.dock.lip[0], k.dock.lip[1]) > 0.5;
@@ -500,20 +545,27 @@ function StageScene() {
         cam.clearViewOffset();
       }
       const sky = docked?.sky ?? 1;
-      k.sky.uSky.value = painted * painted * (3 - 2 * painted) * sky;
-      // the wash follows the island on the screen, and reaches as far as the island is wide there
+      // the sky follows the island on the screen, as wide as the island is there, and settles on the map's horizon as it
+      // docks. On the homepage its left is the words'
       const reach = (5.2 * KIT_SCALE * isl.zoom) / (isl.position.length() * Math.tan((isl.fov * DEG) / 2));
-      tmpPos.set(0, 0, 0).project(isl);
-      k.sky.uCentre.value.set(tmpPos.x, tmpPos.y);
-      k.sky.uReach.value.set(reach / isl.aspect, reach);
+      k.sky.at(gl, { lens: isl, reach, amount: painted * painted * (3 - 2 * painted), dock: 1 - sky, words: clamp(HERO_REST.right / 0.1), dt: dt * m });
       // haze begins at the island's near rim and thickens behind it; it clears with the sky, off the sheet
       k.fog.near = isl.position.length() - 5.2 * KIT_SCALE + (1 - sky) * 400;
       k.fog.far = k.fog.near + 40 * KIT_SCALE;
       // the night's and the weather's lights over the lamps the blockout has set, his brim, the taper's flame, the
-      // line, the stars behind the island (all after his mixer has run and the lens has its last turn)
-      k.chips?.after(dt * m * run, m, isl);
+      // line (all after his mixer has run and the lens has its last turn)
+      k.chips?.after(dt * m * run, m, isl, dt * m);
+      // the island comes down on its sheet: dust off the paper all round its rim
+      if (k.dock && k.chips && docked) {
+        if (m && actions.story && !act?.jumped && k.lift > 0.06 && docked.lift <= 0.06)
+          for (let i = 0; i < 26; i++) {
+            const a = (i / 26) * Math.PI * 2;
+            k.chips.fx.dust(tmpPos.set(Math.cos(a) * 4.7, k.dock.ground + 0.05, Math.sin(a) * 4.7), 2, 0.15, Math.cos(a) * 0.7, Math.sin(a) * 0.7);
+          }
+        k.lift = docked.lift;
+      }
       // Beat 3 over that: the goblin in or out of the sack, the die, the fire's light in the freeze, the names
-      k.table?.after(iu, look, isl);
+      k.table?.after(ip, look, isl, dt * m, act);
       if (inside)
         inside.render(gl, cam, (target) => {
           gl.setRenderTarget(target);
