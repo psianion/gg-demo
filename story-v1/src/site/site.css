@@ -673,83 +673,151 @@ a:hover .mount img,
   }
 }
 
-/* ---- footer: the links, then the name across the whole container ------------------------ */
+/* ---- footer: one more row of the homepage's index. Under a dark rule the name, fitted to its four columns, over
+   the tagline, with the license line at the foot of them; from column 6 the site's links set large, and in the
+   corner under them a row of the island's drawn rings: Light, Weather, GitHub, Discord ----------------------- */
 .site-footer {
   margin-top: var(--section);
-  padding-top: 64px;
-  box-shadow: inset 0 1px 0 var(--rule);
-  overflow: hidden;
+  padding-bottom: clamp(28px, 3vw, 40px);
 }
-.foot-top {
+/* the homepage's last section brings its own space */
+.home-main + div > .site-footer {
+  margin-top: 0;
+}
+.foot {
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   column-gap: var(--col-gap);
-  row-gap: 40px;
+  row-gap: 20px;
+  padding-top: clamp(28px, 3.2vw, 44px);
+  border-top: 1px solid var(--ink);
 }
-.foot-brand {
-  grid-column: 1 / 6;
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: 20px;
+.foot-id {
+  grid-column: 1 / span 4;
+  container-type: inline-size;
 }
-.foot-brand p {
-  margin: 0;
+/* the name fills its columns: its size is their width over the width of the name's ink in ems (4.905 at this
+   weight and spacing), and it starts a left bearing (0.029em) early. Measured at the display cut (opsz 96), which
+   it is held to so the fit is the same at any size */
+.foot-mark {
+  margin: 0 0 0 -0.029em;
   font-family: var(--font-display);
-  font-weight: 500;
-  font-size: clamp(1.5rem, 2.2vw, 1.875rem);
-  line-height: 1.2;
-}
-.foot-nav {
-  grid-column: 8 / 13;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 24px;
-}
-.foot-h {
-  margin: 0 0 14px;
-  font-family: var(--font-ui);
   font-weight: 600;
-  font-size: 0.9375rem;
+  font-variation-settings: 'opsz' 96;
+  font-size: min(20.38cqi, 6rem);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  user-select: none;
+}
+.foot-line {
+  max-width: 24em;
+  margin: 14px 0 0;
+  font-style: italic;
+  font-size: 1.125rem;
+  line-height: 1.4;
   color: var(--quiet);
 }
-.foot-nav ul {
-  display: grid;
-  justify-items: start;
-  gap: 10px;
+.foot-licence {
+  grid-column: 1 / span 4;
+  grid-row: 2;
+  align-self: end;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+/* a sentence of it goes to the next line whole */
+.foot-licence > span {
+  display: inline-block;
+}
+.foot-index {
+  grid-column: 6 / -1;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 28px;
+}
+/* the links: a line for each group, in the display face */
+.foot-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 30px;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-.foot-nav .sample {
-  margin: 10px 0 0;
-}
-.foot-licence {
-  margin: 56px 0 0;
-  font-size: 0.9375rem;
-  color: var(--quiet);
-}
-/* the name, sized to the container's width (container query units) */
-.foot-mark {
-  container-type: inline-size;
-  margin-top: clamp(24px, 4vw, 48px);
-  user-select: none;
-}
-.foot-mark span {
-  display: block;
   font-family: var(--font-display);
-  font-weight: 600;
-  font-size: 15.2cqi;
-  line-height: 0.86;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  color: var(--ink);
-  padding-bottom: 0.06em;
+  font-weight: 500;
+  font-size: clamp(1.5rem, 2.1vw, 1.75rem);
+  line-height: 1.35;
+  letter-spacing: -0.015em;
 }
-@media (max-width: 760px) {
-  .foot-brand,
-  .foot-nav {
+/* the rings are the homepage chips' (home.css .home-chip-ring), smaller: a drawn double line, and a gold band on
+   a switch that is on. The two that leave the site stand a little apart */
+.foot-chips {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 14px;
+}
+.foot-chip {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent);
+  color: var(--line);
+  cursor: pointer;
+  transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease), color var(--fast) var(--ease);
+}
+.foot-chip:hover {
+  transform: scale(1.06);
+}
+.foot-chip:focus-visible {
+  outline-offset: 7px;
+}
+.foot-chip[aria-pressed='true'] {
+  box-shadow: 0 0 0 1.5px var(--line), 0 0 0 4px #b0913f, 0 0 0 5.5px var(--line);
+}
+.foot-chip .glyph {
+  width: 24px;
+  height: 24px;
+}
+.foot-away {
+  margin-left: 14px;
+}
+a.foot-chip:hover {
+  color: var(--pine);
+}
+@media (prefers-reduced-motion: reduce) {
+  .foot-chip:hover {
+    transform: none;
+  }
+}
+/* a narrower window: the links start a column earlier */
+@media (max-width: 1099.98px) {
+  .foot-index {
+    grid-column: 5 / -1;
+  }
+}
+/* as the homepage's rows do at this width, it stacks: the name, the links, the rings, then the license */
+@media (max-width: 900px) {
+  .foot {
+    row-gap: 28px;
+  }
+  .foot-id,
+  .foot-index,
+  .foot-licence {
     grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .foot-chips {
+    justify-content: flex-start;
   }
 }
 
