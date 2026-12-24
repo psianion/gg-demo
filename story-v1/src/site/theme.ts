@@ -1,5 +1,6 @@
 import { Color } from 'three';
 import { saved } from '../stage/state';
+import { theme } from '../stage/bus';
 
 // THE SITE'S THEME IS THE ISLAND'S LOOK. Two switches, six looks: Light (day, night) and Weather (clear, rain, snow).
 // Day is white paper, night dark grey; rain a cooler, greyer tint of whichever is on; snow a frost-blue one. The six end
@@ -182,3 +183,5 @@ export function themeSettle() {
   const to = start();
   turnTo(to.night, to.rain, to.snow);
 }
+// the footer's switches ask for it through the bus (Site.tsx)
+theme.settle = themeSettle;

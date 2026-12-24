@@ -18,6 +18,7 @@ import { JoinDiscord, reducedMotion, scroller, useMarker } from './ui';
 import { licence, links } from './content/links';
 import * as foot from './content/footer';
 import { persistLight, persistWeather, saved, state, type Weather } from '../stage/state';
+import { theme } from '../stage/bus';
 import { Glyph } from '../ui/Glyph';
 import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
@@ -145,28 +146,31 @@ function useLook() {
 }
 
 // A choice in the footer is a click on the island's own toggle (stage/state.ts): it is the visitor's, it is saved,
-// and on the homepage the island turns to it at once, with no take played. The old look dissolves into the new one
-// where the browser has view transitions.
+// and on the homepage the island turns to it at once, with no take played. Once the island's code is in, the page
+// keeps its own record of the look and turns to the choice in its own time (theme.ts, asked through the bus). On a
+// visit that has not loaded it the classes alone hold the look, and the old one dissolves into the new where the
+// browser has view transitions.
 function chooseLook(next: Partial<Look>) {
+  if (next.night !== undefined) {
+    const night = next.night ? 1 : 0;
+    Object.assign(state.light, { clicked: true, night });
+    saved.night = night;
+    persistLight(next.night);
+  }
+  if (next.weather) {
+    const kind = next.weather;
+    const wet = kind === 'clear' ? 0 : 1;
+    Object.assign(state.weather, { clicked: true, kind, rain: kind === 'rain' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, cloud: wet });
+    if (wet) state.weather.lastWet = kind;
+    saved.weather = kind;
+    persistWeather(kind);
+  }
+  if (theme.settle) return theme.settle();
   const root = document.documentElement.classList;
   const turn = () => {
-    if (next.night !== undefined) {
-      const night = next.night ? 1 : 0;
-      Object.assign(state.light, { clicked: true, night });
-      saved.night = night;
-      persistLight(next.night);
-      root.toggle('night', next.night);
-    }
-    if (next.weather) {
-      const kind = next.weather;
-      const wet = kind === 'clear' ? 0 : 1;
-      Object.assign(state.weather, { clicked: true, kind, rain: kind === 'rain' ? 1 : 0, snow: kind === 'snow' ? 1 : 0, cloud: wet });
-      if (wet) state.weather.lastWet = kind;
-      saved.weather = kind;
-      persistWeather(kind);
-      root.toggle('rain', kind === 'rain');
-      root.toggle('snow', kind === 'snow');
-    }
+    root.toggle('night', saved.night > 0.5);
+    root.toggle('rain', saved.weather === 'rain');
+    root.toggle('snow', saved.weather === 'snow');
   };
   if ('startViewTransition' in document && !reducedMotion()) document.startViewTransition(turn);
   else turn();

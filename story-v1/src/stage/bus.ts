@@ -19,6 +19,9 @@ export const nav = {
 export const live = {
   effective: null as null | ((u: number) => import('./state').Effective | null),
 };
+/** the page's turn to the look the visitor chose, for the footer's switches (site/theme.ts sets it; null till the
+ *  island's code is in: the theme brings three with it, which the site's other pages never load) */
+export const theme = { settle: null as null | (() => void) };
 // painted: how far the hero island's paint has crossed it (0 to 1), for the page's words to follow; night, rain and
 // snow: the island's look, which the site's palette follows; island: the kit island is the one on screen
 export const sceneOut = { night: 0, rain: 0, snow: 0, island: false, freeze: 0, painted: 0 };
