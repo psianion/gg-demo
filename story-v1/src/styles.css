@@ -1,14 +1,15 @@
 :root {
-  --paper: #f7f5f0;
+  --paper: #ffffff;
   --line: #222222;
   --quiet: #4a4844;
+  --tooth: 0.2;
   --sky: var(--paper);
   --font-quiet: 'Schibsted Grotesk Variable', system-ui, sans-serif;
   color-scheme: light;
 }
 /* The site's theme is the island's look (site/theme.ts, which holds the same numbers and blends between them while
-   the story turns the island): night is the dark palette, rain a cooler, greyer tint of whichever is on, snow a
-   paler, frost-blue one. index.html puts the visitor's saved choice on the root before first paint. */
+   the story turns the island): day is white paper and night dark grey, rain a cooler, greyer tint of whichever is
+   on, snow a frost-blue one. index.html puts the visitor's saved choice on the root before first paint. */
 :root.rain {
   --paper: #eceef0;
   --paper-2: #e3e6ea;
@@ -17,41 +18,44 @@
   --quiet: #4a4f57;
 }
 :root.snow {
-  --paper: #f4f8fc;
-  --paper-2: #eaf0f7;
-  --paper-3: #dfe7f1;
-  --line: #1f2530;
-  --quiet: #47505e;
+  --paper: #f1f6fb;
+  --paper-2: #e6eef7;
+  --paper-3: #d9e4f0;
+  --line: #1c2431;
+  --quiet: #445062;
+  --pine: #25664a;
+  --pine-deep: #1b4f39;
 }
 :root.night {
   color-scheme: dark;
-  --paper: #161b2b;
-  --paper-2: #1d2336;
-  --paper-3: #252c42;
-  --line: #eee8da;
-  --quiet: #b9b6c4;
-  --pine: #8cc79a;
-  --pine-deep: #a9d8b4;
+  --paper: #2b2b2e;
+  --paper-2: #333337;
+  --paper-3: #3d3d42;
+  --line: #f0e9da;
+  --quiet: #bcb9c8;
+  --pine: #5fae74;
+  --pine-deep: #86c998;
+  --tooth: 0.17;
   --warm: 0 0 0;
   --highlight: inset 0 1px 0 rgb(255 255 255 / 0.06);
 }
 :root.night.rain {
-  --paper: #1a1f28;
-  --paper-2: #212732;
-  --paper-3: #29303c;
+  --paper: #27292d;
+  --paper-2: #2f3237;
+  --paper-3: #393c42;
   --line: #e4e6ea;
-  --quiet: #b3b7c0;
+  --quiet: #b3b8c2;
+  --pine: #5aa673;
+  --pine-deep: #81c096;
 }
 :root.night.snow {
-  --paper: #1b2234;
-  --paper-2: #232b40;
-  --paper-3: #2c354c;
-  --line: #eef2f8;
-  --quiet: #bcc3d2;
-}
-:root.night body::before {
-  mix-blend-mode: screen;
-  opacity: 0.04;
+  --paper: #2a2e36;
+  --paper-2: #323741;
+  --paper-3: #3d434f;
+  --line: #eef3fa;
+  --quiet: #bdc6d6;
+  --pine: #5cab7c;
+  --pine-deep: #85c79f;
 }
 
 * {
@@ -71,16 +75,19 @@ html {
   color: var(--line);
 }
 
-/* paper tooth, fixed so it never slides under the stage */
+/* the paper itself: one baked tile (mockups/paper/bake.mjs), mid-grey where the sheet is level, so that laid over the
+   page colour its tooth shades white paper and catches the light on dark, as strongly
+   as --tooth says (site/theme.ts takes that from day's to night's with the colours). Fixed, so it never slides under
+   the stage */
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  opacity: 0.1;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23t)'/%3E%3C/svg%3E");
+  opacity: var(--tooth);
+  mix-blend-mode: hard-light;
+  background: url('/art/paper.webp') 0 0 / 512px;
 }
 
 /* the pinned stage: fixed, moved up only by the unpin ramp (App.tsx) */

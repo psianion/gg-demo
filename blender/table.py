@@ -1,6 +1,9 @@
 """Beat 3, the table (plan step 5, part 5a), stop 1 re-blocked (the arrival rewritten, 2026-12-04): the size sheet and
 five staging stills, nothing keyed.
 
+ORDER: this writes table.json whole, with the land and its pieces as they were before the tiled floor. After any run that
+writes it, run `sh out/v4/py floor_place_v5.py kit`, or the page's land (table.ts) has the wrong pieces.
+
 The island stands as the Encounters chip leaves it at u 8 (encounters_chip.Stage: the Light chip done, day, the three
 skeletons idle in their row). He hears the party, startles and dives into the sack the skeletons came out of, and stays
 in it until the freeze. The four (party_lp.py's, kept for this beat in out/lib/party_lp.blend) run in at 0.85 of built
@@ -3685,7 +3688,7 @@ def write_keyed():
                          "grey_out): nothing but the goblin, the sack he climbs from and the die changes from grey_in[1] to grey_out[0]. The fire's "
                          "flicker is the page's to hold"),
         pill=dict(appear=11.2, throw=11.5, shows_1="at the end of the throw", shows_20=KU["roll"][1], critical=KU["roll"][1], spent_after="the throw",
-                  reset_below=11.2, note="the throw plays on click from 11.2, or by itself when u passes 11.5; scrolling back above 11.2 resets it"),
+                  reset_below=11.2, note="the throw plays on click from 11.2 and the story waits at 11.5 for it; scrolling back above 11.2 resets it"),
         damage=dict(show=[round(impact, 3), 12.9], text="20", anchor=[round(skel[0], 3), round(skel[1], 3), round(skel[2] + 1.9, 3)]),
         captions=[dict(text="Your players sit down. The table’s already set.", show=[DIVE_U, 10.1]),      # (cleanup pass) the run-in's caption
                   dict(text="Critical hit!", show=[KU["roll"][1], KU["cam"][0]]), dict(text="You're welcome.", show=[KU["cam"][0], END])],

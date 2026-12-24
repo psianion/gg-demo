@@ -4,14 +4,18 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
 import { strokesOf } from './blockout';
+import { createAlive, type Alive, type Spot } from './alive';
+import { figure, upload } from './kit';
 import { lerp, seg, smoother } from '../stage/ease';
-import { room as bridge } from '../stage/bus';
+import { room as bridge, sceneOut, table } from '../stage/bus';
 
 // THE ROOM (Beats 4 and 5, u 13 to 18). The island was on the DM's laptop all along: the camera comes back out of its
 // screen, the laptop, the table and then the people round it are drawn in pencil, the paint crosses the room, the
 // lamp comes up, and the camera goes back into the screen, where the end card waits (Overlay.tsx). All of it is
 // keyed in Blender (blender/room.py) and written to room.json, sampled along u; at(u) reads it. The island on the
 // screen is drawn live into a picture (Stage.tsx draws it, with `lens`, the island's camera as Beat 3 leaves it).
+// The five at the table are figures with files of their own (folk__*.glb, blender/room_v4.py says who sits where): each
+// lives in a resting clip of their own length, in time and not along u, and plays an act when the story calls (CUES).
 //
 // room.json is in Blender's axes (x right as the DM sits, y across the table, z up); the GLB and this scene are Y-up:
 // (x, y, z) there is (x, z, -y) here.
@@ -35,9 +39,21 @@ const CREASE = 40;
 // by chips.ts's ratio for Blender's units over a sphere
 const LIGHT = { world: 0.45, fill: 1.0, lamp: 0.875 / (4 * Math.PI) };
 
+// What they do, and when. The hit has just landed on the island as the paint shows them (u 14.7 to 15.4): the GM's hand
+// goes over the trackpad, the players lean in over the dice, then it is told and they cheer. After that the bard's and
+// the monk's players have a word, the fighter's reaches for the bowl, and the GM turns back to the island before the
+// camera does. `wait`: seconds after the act before it in their own list, or after the cue; two names play it together.
+const FADE = 0.35;
+const CUES: { at: number; acts: [who: string, act: string, wait: number][] }[] = [
+  { at: 14.9, acts: [['gm', 'trackpad', 0], ['p4', 'lean_in', 0.2], ['p2', 'lean_in', 0.45], ['p1', 'lean_in', 0.7], ['p3', 'lean_in', 0.9],
+    ['gm', 'cheer', 0.9], ['p4', 'cheer', 0], ['p2', 'cheer', 0.1], ['p1', 'cheer', 0], ['p3', 'cheer', 0.05]] },
+  { at: 15.75, acts: [['p2 p3', 'aside', 0.8], ['p4', 'snack', 0.6], ['gm', 'tell', 0.4]] },
+  { at: 16.3, acts: [['gm', 'trackpad', 0]] },
+];
+
 type Track = number[];
 type V3 = [number, number, number];
-interface PoseDef { dir: V3; look: V3; distance?: 'cover'; distance_by_aspect?: [number, number][] }
+interface PoseDef { dir: V3; look: V3; from?: V3; distance?: 'cover'; distance_by_aspect?: [number, number][] }
 interface RoomFile {
   per_u: number; span: [number, number];
   files: { room: string; die: string };
@@ -49,7 +65,10 @@ interface RoomFile {
     background: { pencil: V3; painted: V3 };
   };
   lamp: { node: string; light_at: V3; colour: V3; blender_watts: number; on: Track };
-  busts: { nodes: Record<string, { root: string; head: string }>; tracks: Record<string, { yaw: Track; pitch: Track; lean: Track }> };
+  folk: { name: string; file: string; at: V3; yaw: number }[];
+  /** what somebody holds: a piece of the room's file, made in the axes of the bone it hangs on; with a clip and its
+   *  frames, it is there only then */
+  held: { node: string; who: string; bone: string; clip?: string; frames?: [number, number] }[];
   dice: { file: string; at: V3; yaw: number; scale: number }[];
 }
 
@@ -59,7 +78,7 @@ export interface Room {
   scene: THREE.Scene;
   /** the island's camera for the laptop's screen: Stage.tsx places it where Beat 3 leaves the camera (u 13) */
   lens: THREE.PerspectiveCamera;
-  /** the room, the busts, the lamp and the window's camera at u (13 to 18) */
+  /** the room, the people, the lamp and the window's camera at u (13 to 18) */
   at(u: number, reduced: boolean, cam: THREE.PerspectiveCamera): void;
   /** the island into the screen's picture (`island` draws it with `lens`), then the room */
   render(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, island: (target: THREE.WebGLRenderTarget) => void): void;
@@ -85,6 +104,20 @@ const REVEAL = /* glsl */ `
   }
 `;
 
+// a smooth figure has no creases for the pencil's lines to follow: it is drawn from its own turn (kit.ts figure). Lead
+// where it turns away from the eye, where its colour changes and where it is dark, and a few strokes on its shaded side
+const REVEAL_FIGURE = REVEAL.replace('mix(uRmFill,', 'mix(rmDrawn,').replace('float rmPaint', /* glsl */ `
+    vec3 rmN = inverseTransformDirection(nonPerturbedNormal, viewMatrix);
+    float rmTone = sqrt(dot(diffuseColor.rgb, vec3(0.3333)));
+    float rmInk = 0.95 * (1.0 - smoothstep(0.16, 0.34, abs(dot(nonPerturbedNormal, normalize(vViewPosition)))));
+    rmInk = max(rmInk, 0.75 * smoothstep(0.05, 0.13, fwidth(rmTone)));
+    rmInk = max(rmInk, 0.62 * (1.0 - smoothstep(0.10, 0.34, rmTone)));
+    float rmV = dot(vRmW, vec3(0.62, 0.74, 0.26)) * 85.0;
+    float rmStroke = 1.0 - smoothstep(0.45, 1.1, abs(fract(rmV) - 0.5) / max(fwidth(rmV), 1e-4));
+    rmInk = max(rmInk, 0.30 * rmStroke * (1.0 - step(0.1, dot(rmN, normalize(vec3(-0.6, 0.7, 0.3))))));
+    vec3 rmDrawn = mix(uRmFill, vec3(0.17), rmInk);
+    float rmPaint`);
+
 const lerpAt = (tr: Track, f: number) => {
   const i = Math.min(Math.floor(f), tr.length - 2), k = f - i;
   return tr[i] + (tr[i + 1] - tr[i]) * k;
@@ -108,7 +141,15 @@ export function createRoom(): Room {
     rest: { uRmDraw: { value: 1e3 }, keys: [Infinity, -Infinity] },
   };
   const lines: { lines: LineSegments2; keys: Float32Array; group: Group }[] = [];
-  const busts: { root: THREE.Object3D; rest: THREE.Quaternion; head: THREE.Object3D; name: string }[] = [];
+  type Act = { act: string; wait: number; who: string[] };
+  type Person = { mixer: THREE.AnimationMixer; acts: Map<string, THREE.AnimationAction>; rest: THREE.AnimationAction; now: THREE.AnimationAction | null; next: Act[]; alive: Alive };
+  const folk = new Map<string, Person>();
+  const dice: Spot[] = [];
+  const held: { node: THREE.Object3D; act: THREE.AnimationAction; frames: [number, number] }[] = [];
+  let cued = 0; // how many of CUES are behind
+  let island = ''; // the island as the GM last saw it
+  let last = -1; // when the room was last seen, in seconds
+  let settling = 0; // under reduced motion: seconds left of an act's way back to the rest
   let lamp: THREE.PointLight | null = null;
   let bulb: THREE.MeshStandardMaterial | null = null;
   const lampColour = new THREE.Color();
@@ -159,7 +200,7 @@ export function createRoom(): Room {
       const loader = new GLTFLoader();
       file = (await fetch(`${KIT}room.json`).then((r) => r.json())) as RoomFile;
       const F = file;
-      const [roomFile, dieFile] = await Promise.all([loader.loadAsync(KIT + F.files.room), loader.loadAsync(KIT + F.files.die)]);
+      const [roomFile, dieFile, ...people] = await Promise.all([F.files.room, F.files.die, ...F.folk.map((f) => f.file)].map((f) => loader.loadAsync(KIT + f)));
       const root = roomFile.scene;
       scene.add(root);
       Y(F.screen.centre, S.C);
@@ -182,7 +223,35 @@ export function createRoom(): Room {
         die.scale.setScalar(d.scale);
         die.name = 'dice';
         root.add(die);
+        dice.push(die);
       }
+      // the people in their seats, and what they hold in their hands
+      F.folk.forEach((f, i) => {
+        const body = people[i].scene, seat = new THREE.Group();
+        figure(body);
+        seat.name = f.name;
+        Y(f.at, seat.position);
+        seat.rotation.y = f.yaw * DEG;
+        seat.add(body);
+        root.add(seat);
+        const mixer = new THREE.AnimationMixer(body);
+        const acts = new Map(people[i].animations.map((c) => [c.name, mixer.clipAction(c)]));
+        for (const a of acts.values()) {
+          a.setLoop(THREE.LoopOnce, 1);
+          a.clampWhenFinished = true;
+        }
+        const rest = acts.get('rest')!;
+        rest.setLoop(THREE.LoopRepeat, Infinity).play();
+        mixer.update(0);
+        folk.set(f.name, { mixer, acts, rest, now: null, next: [], alive: createAlive(f.name, f.name === 'p1' ? 'propped' : 'seated', seat, people[i].animations) });
+        for (const h of F.held) {
+          const node = h.who === f.name && root.getObjectByName(h.node);
+          if (!node) continue;
+          body.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(h.bone))?.add(node);
+          node.visible = !h.clip;
+          if (h.clip) held.push({ node, act: acts.get(h.clip)!, frames: h.frames! });
+        }
+      });
       root.updateMatrixWorld(true);
 
       // which group each piece is drawn with
@@ -193,17 +262,11 @@ export function createRoom(): Room {
         while (top.parent && top.parent !== root) top = top.parent;
         return rules.find(([re]) => re.test(top.name))?.[1] ?? 'rest';
       };
-      // what moves on its own: each bust (it leans) and its head (it turns); the rest of the room stands still
-      const B = F.busts.nodes;
+      // what moves on its own: what is held; the rest of the room stands still
       const owners = new Set<THREE.Object3D>([root]);
-      for (const [name, n] of Object.entries(B)) {
-        const r = root.getObjectByName(n.root), h = root.getObjectByName(n.head);
-        if (!r || !h) continue;
-        owners.add(r).add(h);
-        busts.push({ root: r, rest: r.quaternion.clone(), head: h, name });
-      }
+      for (const h of F.held) owners.add(root.getObjectByName(h.node)!);
       const ownerOf = (o: THREE.Object3D) => {
-        for (let p: THREE.Object3D | null = o.parent; p; p = p.parent) if (owners.has(p)) return p;
+        for (let p: THREE.Object3D | null = o; p; p = p.parent) if (owners.has(p)) return p;
         return root;
       };
 
@@ -214,6 +277,8 @@ export function createRoom(): Room {
         if (patched.has(key)) return patched.get(key)!;
         const c = m.clone() as THREE.MeshStandardMaterial;
         if (glow) bulb = c;
+        const smooth = !!m.userData.figure;
+        if (smooth) c.metalness = 0.4; // (nothing here for metal to mirror: at its full value a zip is black)
         c.onBeforeCompile = (shader) => {
           Object.assign(shader.uniforms, shared, drawn[g]);
           shader.vertexShader = shader.vertexShader
@@ -221,9 +286,9 @@ export function createRoom(): Room {
             .replace('#include <project_vertex>', '#include <project_vertex>\nvRmW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
           shader.fragmentShader = shader.fragmentShader
             .replace('#include <common>', `#include <common>\n${REVEAL_PARS}`)
-            .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${REVEAL}`);
+            .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${smooth ? REVEAL_FIGURE : REVEAL}`);
         };
-        c.customProgramCacheKey = () => `room-${glow}`;
+        c.customProgramCacheKey = () => `room-${smooth ? 'figure' : glow}`;
         patched.set(key, c);
         return c;
       };
@@ -244,8 +309,9 @@ export function createRoom(): Room {
         const g = groupOf(mesh);
         mesh.material = reveal(mesh.material as THREE.Material, g, mesh.name === F.lamp.node);
         const owner = ownerOf(mesh);
+        const lined = !(mesh as THREE.SkinnedMesh).isSkinnedMesh;
         const geo = mesh.geometry.clone().applyMatrix4(local.copy(owner.matrixWorld).invert().multiply(mesh.matrixWorld));
-        const at = strokesOf(geo, CREASE, HAND);
+        const at = lined ? strokesOf(geo, CREASE, HAND) : new Float32Array(0);
         geo.dispose();
         // where the group reaches along the sweep, for drawing it on
         const box = new THREE.Box3().setFromObject(mesh);
@@ -283,6 +349,7 @@ export function createRoom(): Room {
       fill.position.set(-0.6, 2.4, 1.4);
       fill.target.position.set(0, 0.75, -0.2);
 
+      upload(gl, root);
       // build the room's shaders now, and the island's for a picture (they differ from the window's), not at u 13
       gl.setRenderTarget(target);
       gl.compile(island, lens);
@@ -307,14 +374,15 @@ export function createRoom(): Room {
       const f = (Math.min(Math.max(u, F.span[0]), F.span[1]) - F.span[0]) * F.per_u;
       const R = (tr: Track) => lerpAt(tr, f);
 
-      // ---- the camera: from the screen's centre along a direction, at a distance, looking at a point; F covers the
+      // ---- the camera: from the screen's centre (R1, R2: from where it stood when they were set) along a direction, at a distance, looking at a point; F covers the
       // window with the screen, R1 and R2 come from the aspect table (portrait ones when taller than wide)
       const aspect = cam.aspect, portrait = aspect < 1;
-      const pose = (name: string, out: { dir: THREE.Vector3; look: THREE.Vector3; d: number }) => {
+      const pose = (name: string, out: { from: THREE.Vector3; dir: THREE.Vector3; look: THREE.Vector3; d: number }) => {
         const key = (portrait && name !== 'F' ? `${name}_portrait` : name) as keyof RoomFile['camera']['poses'];
         const p = F.camera.poses[key];
         Y(p.dir, out.dir);
         Y(p.look, out.look);
+        Y(p.from ?? F.screen.centre, out.from);
         if (p.distance === 'cover') out.d = (grid.wide ? S.w / 2 / (TAN * aspect) : S.h / 2 / TAN) * grid.over;
         else {
           const t = p.distance_by_aspect!;
@@ -334,7 +402,7 @@ export function createRoom(): Room {
       pose(a, A);
       pose(b, Bp);
       v.lerpVectors(A.dir, Bp.dir, t).normalize();
-      cam.position.copy(S.C).addScaledVector(v, Math.exp(lerp(Math.log(A.d), Math.log(Bp.d), t)));
+      cam.position.lerpVectors(A.from, Bp.from, t).addScaledVector(v, Math.exp(lerp(Math.log(A.d), Math.log(Bp.d), t)));
       cam.up.set(0, 1, 0);
       cam.lookAt(v.lerpVectors(A.look, Bp.look, t));
       cam.updateMatrixWorld();
@@ -371,13 +439,77 @@ export function createRoom(): Room {
       hemi.intensity = LIGHT.world;
       fill.intensity = LIGHT.fill;
 
-      // ---- the busts: heads turn and nod about their pivots, a bust leans from its base
-      for (const bu of busts) {
-        const T = F.busts.tracks[bu.name];
-        if (!T) continue;
-        bu.head.rotation.set(R(T.pitch) * DEG, R(T.yaw) * DEG, 0, 'YXZ');
-        bu.root.quaternion.copy(bu.rest).multiply(q.setFromAxisAngle(X, R(T.lean) * DEG));
+      // ---- the people. Coming in, whatever was cued before is behind; back up the page the cues are set again
+      const now = performance.now() / 1000, dt = Math.min(0.1, now - last);
+      const passed = CUES.filter((c) => u >= c.at).length;
+      const seen = `${sceneOut.night > 0.5} ${sceneOut.rain > 0.5} ${sceneOut.snow > 0.5} ${table.pill}`;
+      const came = last < 0 || now - last > 1;
+      for (const p of folk.values()) {
+        p.alive.undo();
+        if (came) p.alive.reset();
       }
+      if (came) {
+        cued = passed;
+        island = seen;
+      }
+      last = now;
+      if (reduced) {
+        // whoever is in the middle of an act goes back to the rest, and all hold still
+        for (const p of folk.values()) {
+          p.next.length = 0;
+          if (!p.now) continue;
+          p.rest.reset().play().crossFadeFrom(p.now, FADE, false);
+          p.now = null;
+          settling = FADE + 0.1;
+        }
+        if (settling > 0) for (const p of folk.values()) p.mixer.update(dt);
+        settling -= dt;
+        for (const h of held) h.node.visible = false;
+        cued = passed;
+        island = seen;
+        return;
+      }
+      if (passed < cued) for (const p of folk.values()) p.next.length = 0;
+      else
+        for (const c of CUES.slice(cued, passed)) for (const [who, act, wait] of c.acts) {
+          const a = { act, wait, who: who.split(' ') };
+          for (const w of a.who) folk.get(w)?.next.push(a);
+        }
+      cued = passed;
+      // something has changed on the island: it was his doing
+      const gm = folk.get('gm');
+      if (gm && seen !== island && !gm.now && !gm.next.length) gm.next.push({ act: 'trackpad', wait: 0, who: ['gm'] });
+      island = seen;
+      for (const p of folk.values()) {
+        // an act ends where the rest begins
+        if (p.now && !p.now.isRunning()) {
+          p.now.stop();
+          p.rest.reset().play();
+          p.now = null;
+        }
+      }
+      for (const [name, p] of folk) {
+        const a = p.next[0];
+        if (!a || p.now) continue;
+        a.wait -= a.who[0] === name ? dt : 0;
+        const all = a.who.map((w) => folk.get(w)!);
+        if (a.wait > 0 || all.some((o) => o.now || o.next[0] !== a)) continue;
+        for (const o of all) {
+          o.next.shift();
+          const act = o.acts.get(a.act);
+          if (!act) continue;
+          act.reset().play().crossFadeFrom(o.rest, FADE, false);
+          o.now = act;
+        }
+      }
+      for (const p of folk.values()) p.mixer.update(dt);
+      // and what each does of itself (alive.ts): whoever is not at something looks to whoever is
+      const busy = [...folk.values()].filter((p) => p.now), key = `${passed}|${busy.length}`;
+      for (const p of folk.values()) {
+        const others = (busy.length ? busy : [...folk.values()]).filter((o) => o !== p).map((o) => o.alive.head);
+        p.alive.at(dt, { key, loose: p.now ? 0 : 1, looks: p.now ? [] : busy.length ? [...others, ...dice] : [...dice, ...others], must: busy.length > 0 });
+      }
+      for (const h of held) h.node.visible = h.act.isRunning() && h.act.time * 24 >= h.frames[0] && h.act.time * 24 <= h.frames[1];
     },
 
     render(gl, cam, island) {
@@ -424,9 +556,9 @@ export function createRoom(): Room {
       gl.render(scene, cam);
     },
   };
-  const A = { dir: new THREE.Vector3(), look: new THREE.Vector3(), d: 1 };
-  const Bp = { dir: new THREE.Vector3(), look: new THREE.Vector3(), d: 1 };
-  const v = new THREE.Vector3(), q = new THREE.Quaternion(), X = new THREE.Vector3(1, 0, 0);
+  const A = { from: new THREE.Vector3(), dir: new THREE.Vector3(), look: new THREE.Vector3(), d: 1 };
+  const Bp = { from: new THREE.Vector3(), dir: new THREE.Vector3(), look: new THREE.Vector3(), d: 1 };
+  const v = new THREE.Vector3();
   const buf = new THREE.Vector2();
   return room;
 }

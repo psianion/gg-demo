@@ -320,6 +320,18 @@
       "use": "A quick eager trot, low and bouncy, ears up; stepped by distance (SCURRY_SPEED). Beat 4."
     },
     {
+      "name": "leap",
+      "first": 0,
+      "last": 28,
+      "seconds": 1.17,
+      "loop": false,
+      "use": "A bound in place: crouch, spring, knees up and arms ahead in the air, a squashed landing; whoever plays it carries him along the arc (LEAP).",
+      "cues": {
+        "off": 6,
+        "on": 16
+      }
+    },
+    {
       "name": "drag_sack",
       "first": 0,
       "last": 18,

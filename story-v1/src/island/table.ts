@@ -1,7 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { batch, place, type Apart, type Built, type Plan } from './kit';
+import { batch, figure, painted, place, plant, sown, upload, type Apart, type Built, type Plan } from './kit';
 import { GLOW, MON_CLIPS, type Chips } from './chips';
+import { worth, type Act } from './act';
+import { Cues } from './fx';
+import { createAlive, own, type Alive, type Spot } from './alive';
+import { face, mend, reaches, strain, travel, type Of } from './pace';
 import { LIFE, LIFE_PARS, lifeVertex } from './life';
 import { LINE } from '../hero/film/pencil.ts';
 import { pageColour } from '../site/theme';
@@ -11,7 +15,7 @@ import { lerp, seg, smooth, smoother } from '../stage/ease';
 import type { Pose } from '../stage/camera';
 
 // THE TABLE (Beat 3, u 8 to 13). The party runs in as the goblin dives into the sack the skeletons came from; the
-// island's own land grows outward until it fills the frame; the leader steps up; the visitor rolls the die (the Roll
+// land rises out of the map round the island, tile by tile, until it fills the frame; the leader steps up; the visitor rolls the die (the Roll
 // button in the turn pill, or it throws itself past u 11.5): a 1. Everything freezes into the entrance's pencil but
 // the goblin and the die; he climbs out, shoves the die over face by face to 20 and ducks back in as the colour
 // returns, and the fighter's
@@ -26,8 +30,6 @@ const DEG = Math.PI / 180;
 const WHO = ['fighter', 'warlock', 'monk', 'bard'] as const;
 // the old film's names for them; the fighter leads, and is Rook in the turn pill
 export const NAMES: Record<(typeof WHO)[number], string> = { fighter: 'Rook', warlock: 'Mira', monk: 'Bram', bard: 'Tess' };
-// the island's own ground, which the grown land stands in for from u 8 (its edge stones stay)
-const GROUND = /^(turf|crag|boulder|fringe)/;
 // the throw leaves the button and has joined its baked path by this many seconds in
 const JOIN = 0.45;
 // the camera keeps the party, the die and the sack this far inside the frame's edge (a part of half the frame) on a
@@ -64,8 +66,9 @@ export interface TableFile {
     // the shove's tumble: the die's pose every 0.002 of u through `span` (scroll.die has it 100 a unit)
     die: { roll: { span: [number, number]; samples: { u: number; at: V3; q: Q4 }[] } };
     land: {
-      keys: number[];
-      pieces: { slot: string; variant: string; at: V3; yaw: number; scale: number; pop: [number, number] }[];
+      pieces: { slot: string; variant: string; at: V3; yaw: number; scale: number; pop: [number, number]; tint?: V3 }[];
+      /** its grass and flowers, a line each (kit.ts sown): readTable puts them with the pieces */
+      meadow?: string[];
       cleared: { slot: string; variant: string; at: V3 }[];
       cleared_shrink: [number, number];
     };
@@ -80,21 +83,35 @@ export interface TableFile {
   };
 }
 
-export const readTable = () => fetch(`${KIT}table.json`).then((r) => r.json()) as Promise<TableFile>;
+export const readTable = async () => {
+  const file = (await fetch(`${KIT}table.json`).then((r) => r.json())) as TableFile;
+  file.table.land.pieces.push(...sown(file.table.land.meadow));
+  return file;
+};
 
-/** What the kit must merge apart for the beat (kit.ts batch): the island's own ground, and the pieces the land clears. */
+/** What the kit must merge apart for the beat (kit.ts batch): the pieces the land clears. */
 export function apartOf(file: TableFile): Apart {
   const cleared = file.table.land.cleared;
-  return (piece, mesh) => {
-    if (piece.userData.slot === 'island') return GROUND.test(mesh.name) ? 'ground' : '';
+  return (piece) => {
     const x = piece.position.x, y = -piece.position.z;
     return cleared.some((c) => c.slot === piece.userData.slot && Math.abs(c.at[0] - x) < 0.01 && Math.abs(c.at[1] - y) < 0.01) ? 'cleared' : '';
   };
 }
 
 export interface Table {
-  /** the party, the skeletons, the sack, the goblin (after chips.at has set him), the land and the die's throw at u */
-  at(u: number, dt: number, reduced: boolean): void;
+  /** the party, the skeletons, the sack, the goblin (after chips.at has set him), the land and the die's throw at u.
+   *  `p`: where the performance is (act.ts): everyone acted is read there, the land at the further on of the two.
+   *  The beat's other calls (still, grey, after) are given p. `play`: its clock. Where it has put p somewhere without
+   *  playing there, whoever is on the table hops over, and the die is not thrown for it: it has been */
+  at(u: number, dt: number, reduced: boolean, p?: number, play?: Act | null): void;
+  /** the performance may not pass this u yet: the die is still to be thrown */
+  gate(): number;
+  /** the party, once loaded: figures act.ts keeps from snapping */
+  figures(): THREE.Object3D[];
+  /** the seconds of playing each sample of the beat is worth, from u 8 (act.ts) */
+  secs: Float32Array;
+  /** the least each can be gone through in (pace.ts); the party's part of it is known once it has loaded */
+  least: Float32Array;
   /** the camera from the dock framing the page ended Beat 2 on (`from`) into the beat's own track, kept wide enough
    *  for the window; written into `out` */
   camera(u: number, from: Pose, aspect: number, out: Pose): void;
@@ -104,7 +121,10 @@ export interface Table {
   grey(u: number): number;
   /** after the blockout and the chips have had the frame, and the camera its last turn: the goblin's visibility, the
    *  die, the fire's light, the pencil's paper, where the names and the number go */
-  after(u: number, look: { night: number; rain: number; snow: number } | null, cam: THREE.PerspectiveCamera): void;
+  after(u: number, look: { night: number; rain: number; snow: number } | null, cam: THREE.PerspectiveCamera, dt?: number, play?: Act | null): void;
+  /** between the mixers and act.ts's last word on their bones: what the party does of itself (alive.ts), and what there is to
+   *  see for the goblin and the skeletons (chips.ts) */
+  alive(u: number, dt: number, on: boolean, look: { rain: number; snow: number } | null, cam: THREE.Camera): void;
   /** the pencil's own lines, over the frame just drawn (the freeze only) */
   ink(gl: THREE.WebGLRenderer, cam: THREE.Camera): void;
   /** the party, the land, its dressing and the die: loaded once, after the entrance; their shaders warmed */
@@ -151,6 +171,14 @@ const PENCIL_FRAGMENT = /* glsl */ `
     gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uPaper, uLead, pcInk * 0.6), uPencil);
   }
 `;
+// (a smooth figure's own turn, not its small triangles': kit.ts figure)
+const PENCIL_SMOOTH = PENCIL_FRAGMENT.replace('normalize(cross(dFdx(vPcW), dFdy(vPcW)))', 'inverseTransformDirection(nonPerturbedNormal, viewMatrix)');
+// (the skeletons: their sockets and the hollows between their bones are painted, so the darker the paint the more lead)
+const boned = (m: THREE.Material) => !!m.userData.figure && m.name.startsWith('skeleton');
+const PENCIL_BONED = PENCIL_SMOOTH.replace('pcInk * 0.6', 'max(pcInk * 0.6, 1.0 - smoothstep(0.02, 0.16, dot(diffuseColor.rgb, vec3(0.333))))');
+// (the grass and the flowers: paper cut to their shape, with lead where they are painted dark)
+const leafy = (m: THREE.Material) => m.name.startsWith('plant_');
+const PENCIL_LEAFY = 'if (uPencil > 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(uPaper, uLead, 0.5 * (1.0 - smoothstep(0.03, 0.22, dot(diffuseColor.rgb, vec3(0.333))))), uPencil);';
 const pencilled = new WeakSet<THREE.Material>();
 function pencilOn(m: THREE.Material) {
   const any = m as THREE.MeshStandardMaterial & { isMeshBasicMaterial?: boolean; isMeshLambertMaterial?: boolean; isMeshPhongMaterial?: boolean };
@@ -165,18 +193,18 @@ function pencilOn(m: THREE.Material) {
       .replace('#include <project_vertex>', `#include <project_vertex>\n${PENCIL_VERTEX}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${PENCIL_PARS}`)
-      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${PENCIL_FRAGMENT}`);
+      .replace('#include <dithering_fragment>', `#include <dithering_fragment>\n${leafy(m) ? PENCIL_LEAFY : boned(m) ? PENCIL_BONED : m.userData.figure ? PENCIL_SMOOTH : PENCIL_FRAGMENT}`);
   };
-  m.customProgramCacheKey = () => `${key.call(m)}|pencil`;
+  m.customProgramCacheKey = () => `${key.call(m)}|pencil${leafy(m) ? '-leafy' : boned(m) ? '-boned' : m.userData.figure ? '-smooth' : ''}`;
   m.needsUpdate = true;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // the land's dressing: one merged mesh a material (kit.ts batch), each vertex knowing its piece's place (`anchor`),
-// its life (life.ts: the wind) and its pop range in the outline's scale (`pop`), so the shader grows every piece as
+// its life (life.ts: the wind) and its pop range in how far the land has grown (`pop`), so the shader grows every piece as
 // the ground reaches it. Pieces of the land have nothing to paint: they are always past the entrance's front
 
-const LAND = { uLandS: { value: 1 } };
+export const LAND = { uLandS: { value: 1 } };
 const GROW = /* glsl */ `
   {
     float grS = pop.y > pop.x ? smoothstep(pop.x, pop.y, uLandS) : 1.0;
@@ -184,6 +212,7 @@ const GROW = /* glsl */ `
   }
 `;
 const GROW_PARS = /* glsl */ `
+  #define LAND_GROWS
   attribute vec4 anchor;
   attribute vec2 pop;
   uniform float uLandS;
@@ -200,31 +229,54 @@ function growOn(m: THREE.Material) {
   };
   m.customProgramCacheKey = () => 'grow';
 }
+// the land itself is tiles (blender/floor_v5.py): each lies under the map till the land has grown as far as it (_rise.x), then
+// comes up its way (_rise.z, metres) and is there by _rise.y. One that has not started is folded into a point, for the map pales
+// out far behind the camp and would show it lying there
+const RISE = /* glsl */ `
+  transformed.y -= _rise.z * (1.0 - smoothstep(_rise.x, _rise.y, uLandS));
+  transformed *= step(_rise.x, uLandS);
+`;
+const RISE_PARS = /* glsl */ `
+  attribute vec3 _rise;
+  uniform float uLandS;
+`;
+function riseOn(m: THREE.Material) {
+  m.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, LAND);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\n${RISE_PARS}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n${RISE}`);
+  };
+  m.customProgramCacheKey = () => 'rise';
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // the pencil's lines: the island drawn once more in its facets' turns and its depth (the goblin and the die marked),
 // then a line wherever the turn breaks by more than about 25 degrees (blockout's sketch threshold) or the depth
-// steps; the goblin and the die get an outline but none across them
+// steps; the goblin and the die get an outline but none across them, nor the skeletons, whose bones are no wider than
+// the lines
 
-// as the mesh moves in its own shader: the dressing grows and sways, the island's merged pieces sway (kit.ts gives
-// them `life`), the rest only skin and morph; the goblin and the die are the mask
-type InkKind = 'grow' | 'life' | 'plain' | 'mask';
-function inkMaterial(kind: InkKind) {
-  const m = new THREE.MeshNormalMaterial({ flatShading: true });
-  const moves = kind === 'grow' ? `${GROW}${LIFE_VERTEX}` : kind === 'life' ? LIFE_VERTEX : '';
-  const pars = kind === 'grow' ? `${GROW_PARS}${LIFE_PARS}` : kind === 'life' ? `attribute vec4 anchor;\nconst float uFront = -100.0;\nfloat rvCoord(vec3 p) { return 0.0; }\n${LIFE_PARS}` : '';
+// as the mesh moves in its own shader: the land rises, its dressing grows and sways, the island's merged pieces sway (kit.ts gives
+// them `life`), the rest only skin and morph, a smooth figure in its own turns; the goblin and the die are the mask
+type InkKind = 'rise' | 'grow' | 'life' | 'plain' | 'smooth' | 'mask';
+/** `cut`: the picture a plant's cards are cut out by */
+function inkMaterial(kind: InkKind, cut?: THREE.Texture) {
+  const m = new THREE.MeshNormalMaterial({ flatShading: kind !== 'smooth' && !cut, side: cut ? THREE.DoubleSide : THREE.FrontSide });
+  const moves = kind === 'rise' ? RISE : kind === 'grow' ? `${GROW}${LIFE_VERTEX}` : kind === 'life' ? LIFE_VERTEX : '';
+  const pars = kind === 'rise' ? RISE_PARS : kind === 'grow' ? `${GROW_PARS}${LIFE_PARS}` : kind === 'life' ? `attribute vec4 anchor;\nconst float uFront = -100.0;\nfloat rvCoord(vec3 p) { return 0.0; }\n${LIFE_PARS}` : '';
   m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, LAND, LIFE);
+    Object.assign(shader.uniforms, LAND, LIFE, cut && { tCut: { value: cut } });
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${pars}\nvarying float vInkZ;`)
+      .replace('#include <common>', `#include <common>\n${pars}\nvarying float vInkZ;${cut ? '\nvarying vec2 vInkUv;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${moves}`)
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvInkZ = -mvPosition.z;');
-    shader.fragmentShader = `varying float vInkZ;\n${shader.fragmentShader}`.replace(
+      .replace('#include <project_vertex>', `#include <project_vertex>\nvInkZ = -mvPosition.z;${cut ? '\nvInkUv = uv;' : ''}`);
+    if (cut) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal);'); // as chips.ts lights them
+    shader.fragmentShader = `varying float vInkZ;${cut ? '\nvarying vec2 vInkUv;\nuniform sampler2D tCut;' : ''}\n${shader.fragmentShader}`.replace(
         'gl_FragColor = vec4( normalize( normal ) * 0.5 + 0.5, diffuseColor.a );',
-        `gl_FragColor = vec4(${kind === 'mask' ? 'vec3(0.0)' : 'normalize(normal) * 0.5 + 0.5'}, 1.0 / (1.0 + vInkZ));\nreturn;`,
+        `${cut ? 'if (texture2D(tCut, vInkUv).a < 0.5) discard;\n' : ''}gl_FragColor = vec4(${kind === 'mask' ? 'vec3(0.0)' : 'normalize(normal) * 0.5 + 0.5'}, 1.0 / (1.0 + vInkZ));\nreturn;`,
       );
   };
-  m.customProgramCacheKey = () => `ink-${kind}`;
+  m.customProgramCacheKey = () => `ink-${kind}${cut ? '-cut' : ''}`;
   return m;
 }
 const INK_FRAGMENT = /* glsl */ `
@@ -286,13 +338,23 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     return loop ? ((t % long) + long) % long : Math.min(Math.max(t, 0), long - 1e-4);
   };
   const S = file.scroll;
+  // what each sample is worth in seconds of playing (act.ts): the most any clip of anyone's moves on over it, at
+  // ACTING times the speed it was keyed at
+  const ACTING = 1.15;
+  const secs = new Float32Array(S.goblin.x.length - 1), least = new Float32Array(secs.length);
+  // (mended before anything is read off them: pace.ts)
+  for (const c of [S.clips, ...WHO.map((w) => S.party[w].clips), ...S.monsters.map((m) => m.clips)]) mend(c);
+  face(S.goblin, S.clips, ['scurry']);
+  travel(S.goblin, least);
+  for (const w of WHO) travel(S.party[w], least);
+  const paced = (idle: string) => (name: string) => (name === idle ? 0 : 1 / ACTING);
+  worth(S.clips, secs, paced('idle_alive'));
+  for (const who of WHO) worth(S.party[who].clips, secs, paced('idle'));
+  for (const m of S.monsters) worth(m.clips, secs, paced('idle'));
 
-  // ---- what of the island the beat changes: its own ground (hidden from u 8, the land stands in for it) and the
-  // pieces the land clears (shrinking into their feet), each merged apart by kit.ts
-  const ground: THREE.Object3D[] = [];
+  // ---- what of the island the beat changes: the pieces the land clears (shrinking into their feet), merged apart by kit.ts
   const cleared: { mesh: THREE.Mesh; was: Float32Array; anchor: THREE.BufferAttribute }[] = [];
   root.traverse((o) => {
-    if (o.userData.apart === 'ground') ground.push(o);
     if (o.userData.apart === 'cleared') {
       const mesh = o as THREE.Mesh, p = mesh.geometry.getAttribute('position') as THREE.BufferAttribute;
       cleared.push({ mesh, was: Float32Array.from(p.array as Float32Array), anchor: mesh.geometry.getAttribute('anchor') as THREE.BufferAttribute });
@@ -326,7 +388,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     const meshes: THREE.Mesh[] = [];
     root.traverse((o) => {
       const m = o as THREE.Mesh;
-      if (m.isMesh && m.geometry.getAttribute('anchor') && m.userData.apart !== 'cleared' && m.userData.apart !== 'ground') meshes.push(m);
+      if (m.isMesh && m.geometry.getAttribute('anchor') && m.userData.apart !== 'cleared') meshes.push(m);
     });
     if (meshes.length !== tuckSeen) {
       // the land's dressing has come in since: put back what was moved, and look again
@@ -367,6 +429,15 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
   // chips.ts gives it (its own clock on top), so the hand-over at u 8 does not jump
   const { node: goblin, mixer: goblinMixer, clips: rigClips } = built.goblin;
   const goblinActs = rigClips.map((c) => ({ name: c.name, a: goblinMixer.clipAction(c) }));
+  strain(S.clips, (name) => {
+    const clip = rigClips.find((c) => c.name === name);
+    return clip && { clip, rate: 1 };
+  }, least);
+  const theirs: Of = (name) => {
+    const clip = chips.monsters[0]?.acts[MON_CLIPS.indexOf(name as (typeof MON_CLIPS)[number])]?.getClip();
+    return clip && { clip, rate: 1 };
+  };
+  for (const m of S.monsters) strain(m.clips, theirs, least);
   const goblinLoops = new Set(['idle_alive', 'walk', 'haul_rope', 'walk_shield', 'climb', 'haul_cloud', 'scurry', 'drag_sack']);
   const sack = root.children.find((o) => o.userData.slot === 'sack');
   const sackShapes: THREE.Mesh[] = [];
@@ -401,16 +472,22 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
   });
 
   // ---- loaded later: the party, the land and its dressing, the die
-  type Member = { who: (typeof WHO)[number]; holder: THREE.Group; acts: { name: string; a: THREE.AnimationAction; loop: boolean }[]; plateFrom: number };
+  type Member = { who: (typeof WHO)[number]; holder: THREE.Group; acts: { name: string; a: THREE.AnimationAction; loop: boolean }[]; plateFrom: number;
+    /** how far it is there: it is set down small and grows, and goes as it came */
+    here: number;
+    alive: Alive;
+    /** seconds its idle has run on by itself, at a pace of its own and from a place of its own in it */
+    idle(): number };
   const party: Member[] = [];
+  const figures: THREE.Object3D[] = [];
   let land: THREE.Mesh | null = null;
-  const landKeys = file.table.land.keys;
   let dressing: THREE.Group | null = null;
   let firstPop = Infinity;
   let die: THREE.Group | null = null;
 
-  // ---- the throw: not a function of u. Fired once by the Roll button from u 11.2, or by passing 11.5 going
-  // forward; landed at once on a page that opens (or jumps) past 11.5 and under reduced motion; undone below 11.2
+  // ---- the throw: not a function of u. Fired once by the Roll button from u 11.2, and by nothing else: the story
+  // waits at 11.5 for it (gate). Landed at once on a page that opens (or jumps) past 11.5, when the scroll goes on
+  // into the room without it, and under reduced motion as the scroll passes 11.5; undone below 11.2
   const TH = file.throw;
   let throwT = -1, landed = false, asked = false, prevU = NaN, seenJumps = -1;
   bridge.roll = () => (asked = true);
@@ -625,10 +702,93 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
   const still = (u: number) => u > HOLD[0] && u < HOLD[1];
   let shownAt8 = true;
   let wasOn = false;
+  // how far on the land is shown, and was when the performance last skipped; whether the goblin was last on screen
+  let farNow = U0, farWas = U0, seenHim = true, dieHere = 0;
 
-  /** everything the beat added hidden, the island's own ground back: below u 8, or until it has loaded */
+  // ---- put somewhere by a skip (act.ts), a figure does not slide there: it hops, as a mini is moved on a table
+  const hops = new Map<THREE.Object3D, { p: THREE.Vector3; q: THREE.Quaternion; s: number; at: THREE.Vector3; turn: THREE.Quaternion; size: number; t: number; long: number }>();
+  const carry = (o: THREE.Object3D, dt: number, play: Act | null | undefined, hop = true) => {
+    let h = hops.get(o);
+    if (!h) hops.set(o, (h = { p: o.position.clone(), q: o.quaternion.clone(), s: o.scale.x, at: new THREE.Vector3(), turn: new THREE.Quaternion(), size: 1, t: 1, long: 1 }));
+    if (play?.jumped) h.t = h.long;
+    else if (play?.skipped) {
+      h.at.copy(h.p);
+      h.turn.copy(h.q);
+      h.size = h.s;
+      h.t = 0;
+      h.long = Math.max(0.4, 0.58 * h.at.distanceTo(o.position)); // (at most 2.6 m/s at the middle of it)
+    }
+    if (h.t < h.long) {
+      h.t += dt;
+      const k = smooth(Math.min(1, h.t / h.long)), d = h.at.distanceTo(o.position);
+      o.position.lerpVectors(h.at, o.position, k);
+      if (hop) o.position.y += Math.min(0.4, 0.5 * d) * 4 * k * (1 - k);
+      o.quaternion.slerpQuaternions(h.turn, o.quaternion, k);
+      o.scale.setScalar(lerp(h.size, o.scale.x, k));
+    }
+    h.p.copy(o.position);
+    h.q.copy(o.quaternion);
+    h.s = o.scale.x;
+  };
+
+  // ---- what the beat gives off, on the same pools as his work before it (fx.ts), hung on where along it each is done
+  const fx = chips.fx, cv = new THREE.Vector3();
+  const hisAt = (name: string, t: number, from = U0) => U0 + reaches(S.clips[name], t, Math.round((from - U0) * perU)) / perU;
+  const dust = (o: () => THREE.Object3D | null | undefined, n: number, size: number, up = 0.01) => () => {
+    const at = o();
+    if (at) fx.dust(cv.copy(at.position).setY(at.position.y + up), n, size, 0, 0);
+  };
+  const him = () => goblin, bag = () => sack, cube = () => die;
+  const cues = new Cues([
+    [hisAt('startle', 0.35), dust(him, 4, 0.05)],
+    // into the sack, his legs after him; out of it again, and down
+    [hisAt('dive_in', 0.1), dust(him, 6, 0.065)],
+    [hisAt('dive_in', 20 / 24), dust(bag, 14, 0.11, 0.1)],
+    [hisAt('dive_in', 1.35), dust(bag, 6, 0.08, 0.2)],
+    [hisAt('climb_out', 0.15, 11.6), dust(bag, 9, 0.09, 0.2)],
+    [hisAt('climb_out', 1.2, 11.6), dust(him, 7, 0.065)],
+    // the die: his shoulder to it, over it goes, and it settles on 20
+    [hisAt('shove', 0.1, 12.1), dust(him, 5, 0.06)],
+    [C.pill.shows_20 - 0.245, dust(cube, 7, 0.08)],
+    [12.33, dust(cube, 6, 0.08)],
+    [12.445, () => { dust(cube, 12, 0.11)(); chips.camp.jolt(0.6); }],
+    [hisAt('dive_in', 0.1, 12.3), dust(him, 6, 0.065)],
+    [Math.min(hisAt('dive_in', 20 / 24, 12.3) || 13, 12.6), dust(bag, 12, 0.11, 0.1)],
+    // the blow, and what it leaves of the one it lands on
+    [C.strike.impact, () => {
+      const at = chips.monsters[0]?.holder.position;
+      if (!at) return;
+      fx.flash(cv.copy(at).setY(at.y + 0.7), '#ffe2a6', 2.4, 0.4, 1);
+      fx.sparks(cv, 34, 2.8);
+      fx.dust(cv.setY(at.y + 0.01), 6, 0.08, 0.3, -0.2);
+    }],
+    [12.74, dust(() => chips.monsters[0]?.holder, 14, 0.12)],
+    // the party's feet as they run in, and each one's heels as it pulls up
+    ...WHO.flatMap((who, i): [number, () => void][] => {
+      const P = S.party[who], from = P.shown.findIndex((x) => x > 0.5), o = () => party[i]?.holder, list: [number, () => void][] = [];
+      const lap = 0.25; // (a stride of the run is half a second: a foot comes down every half of that)
+      for (let f = Math.max(from, 0); f < P.clips.run.w.length - 1; f++)
+        if (P.clips.run.w[f] > 0.5 && Math.floor(P.clips.run.t[f] / lap) !== Math.floor(P.clips.run.t[f + 1] / lap)) list.push([U0 + (f + 1) / perU, dust(o, 2, 0.05)]);
+      const pull = reaches(P.clips.pull_up, 0.12);
+      list.push([U0 + pull / perU, dust(o, 6, 0.075)], [U0 + pull / perU + 0.03, dust(o, 6, 0.085)], [U0 + pull / perU + 0.07, dust(o, 4, 0.07)]);
+      return list;
+    }),
+  ]);
+  // (the die in its throw: where its frames first bring it down to the turf, and again as it comes to rest)
+  // (and the dents it leaves in the dust: where it lay on its 1, and where it lies on its 20)
+  const thrown = (() => {
+    const list: [number, () => void][] = [], F = TH.frames;
+    F.forEach((f, i) => {
+      if (i && F[i - 1].at[2] > TH.rest.at[2] + 0.12 && f.at[2] <= TH.rest.at[2] + 0.12) {
+        list.push([i / TH.fps, () => { dust(cube, 12, 0.1)(); chips.camp.jolt(0.7); }]);
+      }
+    });
+    list.push([TH.seconds - 0.12, dust(cube, 5, 0.07)]);
+    return new Cues(list);
+  })();
+
+  /** everything the beat added hidden: below u 8, or until it has loaded */
   const off8 = () => {
-    for (const g of ground) g.visible = true;
     if (land) land.visible = false;
     if (dressing) dressing.visible = false;
     for (const m of party) m.holder.visible = false;
@@ -640,7 +800,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
 
   const inkColour = new THREE.Color(LINE);
   const ink = (() => {
-    const inks = { grow: inkMaterial('grow'), life: inkMaterial('life'), plain: inkMaterial('plain'), mask: inkMaterial('mask') };
+    const inks = { rise: inkMaterial('rise'), grow: inkMaterial('grow'), life: inkMaterial('life'), plain: inkMaterial('plain'), smooth: inkMaterial('smooth'), mask: inkMaterial('mask') };
+    const cuts = new Map<string, THREE.Material>();
     let rt: THREE.WebGLRenderTarget | null = null;
     const quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
@@ -669,8 +830,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        if ((mesh.material as THREE.ShaderMaterial).isShaderMaterial) {
-          // what draws itself has no turn or depth to give
+        if ((mesh.material as THREE.ShaderMaterial).isShaderMaterial || mesh.userData.lens || mesh.userData.apart === 'low') {
+          // what draws itself has no turn or depth to give, a lens is seen through, and the low grass outlined blade by blade is a scribble
           if (mesh.visible) hidden.push(mesh);
           mesh.visible = false;
           return;
@@ -679,7 +840,13 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         for (let p: THREE.Object3D | null = o; p && !marked; p = p.parent) marked = colour.includes(p);
         swapped.push({ mesh, material: mesh.material });
         const g = mesh.geometry;
-        mesh.material = marked ? inks.mask : g.getAttribute('pop') ? inks.grow : g.getAttribute('life') ? inks.life : inks.plain;
+        if (leafy(mesh.material as THREE.Material)) {
+          const kind = g.getAttribute('pop') ? 'grow' : 'life';
+          if (!cuts.has(kind)) cuts.set(kind, inkMaterial(kind, (mesh.material as THREE.MeshStandardMaterial).map!));
+          mesh.material = cuts.get(kind)!;
+          return;
+        }
+        mesh.material = marked || boned(mesh.material as THREE.Material) ? inks.mask : g.getAttribute('_rise') ? inks.rise : g.getAttribute('pop') ? inks.grow : g.getAttribute('life') ? inks.life : (mesh.material as THREE.Material).userData.figure ? inks.smooth : inks.plain;
       });
       const autoUpdate = gl.shadowMap.autoUpdate, autoClear = gl.autoClear, alpha = gl.getClearAlpha();
       gl.getClearColor(clear);
@@ -720,7 +887,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         ...WHO.map((w) => loader.loadAsync(KIT + file.files.party[w])),
       ]);
 
-      // the land: one mesh, the island's outline at seven times, its shapes at the smaller scales between
+      // the land: one mesh, every tile knowing when it comes up (its shadow too)
       landFile.scene.traverse((o) => {
         if ((o as THREE.Mesh).isMesh) land = o as THREE.Mesh;
       });
@@ -728,6 +895,10 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       if (landMesh) {
         landMesh.removeFromParent();
         landMesh.castShadow = landMesh.receiveShadow = true;
+        painted(landMesh);
+        riseOn(landMesh.material as THREE.Material);
+        landMesh.customDepthMaterial = new THREE.MeshDepthMaterial();
+        riseOn(landMesh.customDepthMaterial);
         chips.dress(landMesh, 'land');
         pencil(landMesh);
         landMesh.visible = false;
@@ -743,7 +914,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
           const slot = plan.manifest.slots[p.slot];
           const variant = slot?.variants[p.variant];
           if (!variant) return;
-          const node = (await sceneOf(variant.glb)).clone();
+          const from = await sceneOf(variant.glb);
+          const node = variant.node ? plant(from, variant.node, p.tint ?? [1, 1, 1]) : from.clone();
           place(node, p.at, p.yaw, p.scale);
           node.userData.slot = p.slot;
           node.userData.bounds = variant.bounds;
@@ -755,6 +927,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       const merged = batch(pieces, new Set());
       const depth = new THREE.MeshDepthMaterial();
       growOn(depth);
+      const cut = depth.clone(); // (blockout.ts attach: a plant's shadow is cut out by its picture)
+      growOn(cut);
       merged.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
@@ -763,7 +937,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         for (let i = 0; i < anchor.count; i++) pop.set(pops.get(keyOf(anchor.getX(i), anchor.getZ(i))) ?? [0, 0], i * 2);
         mesh.geometry.setAttribute('pop', new THREE.BufferAttribute(pop, 2));
         growOn(mesh.material as THREE.Material);
-        mesh.customDepthMaterial = depth;
+        mesh.customDepthMaterial = leafy(mesh.material as THREE.Material) ? cut : depth;
       });
       chips.dress(merged, 'land');
       pencil(merged);
@@ -777,12 +951,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         const holder = new THREE.Group();
         const body = gltf.scene;
         holder.add(body);
-        body.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          mesh.castShadow = mesh.receiveShadow = true;
-          mesh.frustumCulled = false; // skinned: its bounds are the bind pose's
-        });
+        figure(body);
+        body.traverse((o) => (o.frustumCulled = false));
         const mx = new THREE.AnimationMixer(body);
         const loops = loopsOf(`party_${who}`);
         const acts = gltf.animations.map((clip) => {
@@ -800,7 +970,15 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         // the name shows once they have pulled up and stand idle
         const idle = S.party[who].clips.idle.w;
         const at = idle.findIndex((w, j) => w > 0.99 && S.party[who].shown[j] > 0.5);
-        party.push({ who, holder, acts, plateFrom: U0 + Math.max(0, at) / perU });
+        party.push({
+          who, holder, acts, plateFrom: U0 + Math.max(0, at) / perU, here: 0, alive: createAlive(who, 'party', holder, gltf.animations),
+          idle: () => 2 * own(`${who} idle`) + idleClock * lerp(0.72, 1.08, own(who)),
+        });
+        strain(S.party[who].clips, (name) => {
+          const clip = gltf.animations.find((c) => c.name === name);
+          return clip && { clip, rate: 1 };
+        }, least);
+        figures.push(holder);
       });
 
       // the die, in colour throughout
@@ -817,46 +995,68 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       const fresh: THREE.Object3D[] = [merged, die, ...party.map((m) => m.holder)];
       if (landMesh) fresh.push(landMesh);
       for (const o of fresh) o.visible = true;
-      const warm = gl.compileAsync(scene, cam);
+      const warm = [gl.compileAsync(scene, cam)];
+      // and again for when he is in the sack, the taper's lamp gone with him: one lamp fewer is another shader
+      const seen = goblin.visible;
+      goblin.visible = !seen;
+      warm.push(gl.compileAsync(scene, cam));
+      goblin.visible = seen;
       for (const o of fresh) o.visible = false;
-      await warm.catch(() => {});
+      await Promise.all(warm).catch(() => {});
       // and what compiling leaves to the first frame each is drawn in (it stalled 8 to 22 ms at u 8.62, 8.72, 8.84,
       // 9.06 as the party and the dressing first showed): their textures' upload, and their shadows' programs, which
       // only a drawn frame builds (here into a pixel nobody sees)
-      for (const o of fresh)
-        o.traverse((c) => {
-          const m = (c as THREE.Mesh).material;
-          for (const mm of Array.isArray(m) ? m : m ? [m] : [])
-            for (const x of Object.values(mm)) if ((x as THREE.Texture | null)?.isTexture) gl.initTexture(x as THREE.Texture);
-        });
+      // (the skeletons with them: they wait in the island from the start, but nothing has drawn them)
+      const waiting = chips.monsters.map((m) => m.holder), shown = waiting.map((o) => o.visible);
+      for (const o of [...fresh, ...waiting]) upload(gl, o);
       const pixel = new THREE.WebGLRenderTarget(1, 1);
-      for (const o of fresh) o.visible = true;
+      for (const o of [...fresh, ...waiting]) o.visible = true;
       gl.setRenderTarget(pixel);
       gl.render(scene, cam);
       gl.setRenderTarget(null);
       for (const o of fresh) o.visible = false;
+      waiting.forEach((o, i) => (o.visible = shown[i]));
       pixel.dispose();
       t.loaded = true;
     },
 
-    at(u, dt, reduced) {
+    secs,
+    least,
+    gate: () => (landed ? Infinity : C.pill.throw),
+    figures: () => figures,
+
+    at(u, dt, reduced, p = u, play) {
+      for (const m of party) {
+        m.alive.undo();
+        if (play?.jumped) m.alive.reset();
+      }
+      if (play?.jumped) idleClock = 0;
       // ---- the throw first: it is the visitor's, and runs whether or not the rest has loaded
-      if (!Number.isFinite(prevU) || clock.jumps !== seenJumps) {
-        prevU = u;
+      // (it waits for the performance as well as the scroll: the die is not thrown into a scene still catching up)
+      const tu = Math.min(u, p);
+      const put = !Number.isFinite(prevU) || clock.jumps !== seenJumps || !!play?.jumped || !!play?.skipped;
+      if (put) {
+        prevU = tu;
         seenJumps = clock.jumps;
       }
       if (u < C.pill.reset_below) {
         throwT = -1;
         landed = false;
       } else if (throwT < 0 && !landed) {
-        const crossed = prevU < C.pill.throw && u >= C.pill.throw;
+        // it waits for the button, however long. Only a scrubbed film cannot (reduced motion): there it lands as the
+        // scroll passes
+        const crossed = reduced && prevU < C.pill.throw && tu >= C.pill.throw;
         if (asked || crossed) {
           if (reduced || nav.jumping || !t.loaded) landed = true;
           else {
             throwT = 0;
-            window.dispatchEvent(new CustomEvent('gg-die')); // the wheel is held while it rolls (App.tsx)
+            // the wheel is held while it rolls (Story.tsx), unless the scroll has already gone on to the room
+            if (clock.u < 13) window.dispatchEvent(new CustomEvent('gg-die'));
           }
-        } else if (u >= C.pill.throw) landed = true; // opened or jumped past it: it has been thrown
+        }
+        // opened or jumped past it, or the scroll has left the table and its button behind for the room (Overlay's
+        // LEFT; the page's own u, this one stops at the table's end): it has been thrown, as the room takes it to be
+        else if ((put && tu >= C.pill.throw) || clock.u >= U1 + 0.05) landed = true;
       }
       if (throwT >= 0) {
         throwT += dt;
@@ -866,42 +1066,40 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         }
       }
       asked = false;
-      prevU = u;
-      bridge.pill = u < C.pill.appear ? 'turn' : throwT >= 0 ? 'rolling' : landed ? (u >= C.pill.shows_20 ? 'twenty' : 'one') : 'roll';
+      prevU = tu;
+      bridge.pill = tu < C.pill.appear ? 'turn' : throwT >= 0 ? 'rolling' : landed ? (p >= C.strike.impact ? 'hit' : p >= C.pill.shows_20 ? 'twenty' : 'one') : 'roll';
+      bridge.p = p;
 
-      const on = t.loaded && u > U0;
+      // the land is the camera's (it grows as the view pulls back) and the party's (they run in over it): it is as
+      // far on as the further of the scroll and the performance
+      const ahead = Math.max(u, p);
+      if (play?.skipped) farWas = farNow;
+      const far = (farNow = play && play.eased < 1 ? lerp(Math.max(farWas, U0), Math.max(ahead, U0), smooth(play.eased)) : ahead);
+      const on = t.loaded && (far > U0 || party.some((m) => m.here > 0 && !play?.jumped));
       if (!on) {
         if (wasOn || !t.loaded) off8();
         wasOn = false;
         idleClock = 0;
         if (tuckK !== 0) tuck((tuckK = 0));
-        if (u <= U0) shownAt8 = chips.effective(u).shown;
+        for (const m of party) m.here = 0;
+        hops.clear();
+        if (far <= U0) shownAt8 = chips.effective(u).shown;
         return;
       }
       if (!wasOn) packed = !shownAt8;
       wasOn = true;
-      if (!reduced && !still(u)) idleClock += dt;
-      const f = fOf(u);
+      if (!reduced && !still(p)) idleClock += dt;
+      if (!reduced && !still(p)) chips.monsters.forEach((m, i) => p > U0 && (m.idle += dt * lerp(0.75, 1.2, own(`skeleton ${i}`))));
+      const f = fOf(p);
       const R = (tr: Track) => lerpAt(tr, f);
 
-      // ---- the land: its outline at s(u), the shapes either side of it; the dressing grows as it reaches each
-      // piece; the island's own ground gives way to it, and what it clears shrinks into the turf
-      const s = R(S.land.s);
-      for (const g of ground) g.visible = false;
-      if (land) {
-        land.visible = true;
-        const inf = land.morphTargetInfluences!, dict = land.morphTargetDictionary!;
-        inf.fill(0);
-        let i = 0;
-        while (i < landKeys.length - 2 && s > landKeys[i + 1]) i++;
-        const k = Math.min(1, Math.max(0, (s - landKeys[i]) / (landKeys[i + 1] - landKeys[i])));
-        const a = dict[`s${landKeys[i]}`], b = dict[`s${landKeys[i + 1]}`];
-        if (a !== undefined) inf[a] = 1 - k;
-        if (b !== undefined) inf[b] = k;
-      }
+      // ---- the land: as far out as s(u), in rims of the island; the dressing grows as it reaches each piece, and
+      // what it clears shrinks into the turf
+      const s = lerpAt(S.land.s, fOf(far));
+      if (land) land.visible = true;
       LAND.uLandS.value = s;
       if (dressing) dressing.visible = s > firstPop;
-      const ck = 1 - smooth(seg(u, file.table.land.cleared_shrink[0], file.table.land.cleared_shrink[1]));
+      const ck = 1 - smooth(seg(far, file.table.land.cleared_shrink[0], file.table.land.cleared_shrink[1]));
       if (ck !== clearedK) {
         clearedK = ck;
         for (const c of cleared) {
@@ -919,40 +1117,48 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         tuck(tk);
       }
 
+      // (with the scroll past u 8 and the performance not yet: he, the sack and the skeletons are still the chips')
+      const mine = p > U0;
+
       // ---- the goblin: from where chips.ts left him at u 8, into the sack and out again
       const G = S.goblin;
-      kit(R(G.x), R(G.y), R(G.z), goblin.position);
-      goblin.rotation.y = R(G.yaw) * DEG;
-      for (const { name, a } of goblinActs) {
-        const c = S.clips[name];
-        a.setEffectiveWeight(c ? R(c.w) : 0);
-        if (c && name !== 'idle_alive') a.time = timeOf(a, R(c.t), goblinLoops.has(name));
+      if (mine) {
+        kit(R(G.x), R(G.y), R(G.z), goblin.position);
+        goblin.rotation.y = R(G.yaw) * DEG;
+        for (const { name, a } of goblinActs) {
+          const c = S.clips[name];
+          a.setEffectiveWeight(c ? R(c.w) : 0);
+          if (c && name !== 'idle_alive') a.time = timeOf(a, R(c.t), goblinLoops.has(name));
+        }
       }
 
       // ---- the sack: where the Encounters fling left it, filled out round him while he is in it
       const K = S.sack;
-      if (sack) {
+      if (sack && mine) {
         kit(R(K.x), R(K.y), R(K.z), sack.position);
         quat(R(K.qw), R(K.qx), R(K.qy), R(K.qz), sack.quaternion);
+        carry(sack, dt, play, false);
         for (const m of sackShapes) m.morphTargetInfluences![m.morphTargetDictionary!.full] = R(K.full);
-      }
+      } else if (sack) carry(sack, dt, play, false);
 
       // ---- the skeletons: in their row whatever the visitor did with them (standing up again if they had been put
       // away), rattling and turning to face the party; the struck one folds back into its bundle
-      const grow = packed ? smooth(seg(u, U0, U0 + 0.25)) : 1;
+      const grow = packed ? smooth(seg(p, U0, U0 + 0.25)) : 1;
       chips.monsters.forEach((m, i) => {
         const M = S.monsters[i];
         if (!M) return;
+        if (!mine) return carry(m.holder, dt, play); // (as chips.ts has just set it)
         const size = R(M.size) * grow;
         m.holder.visible = size > 1e-3;
         kit(R(M.x), R(M.y), R(M.z), m.holder.position);
         quat(R(M.qw), R(M.qx), R(M.qy), R(M.qz), m.holder.quaternion);
         m.holder.scale.setScalar(Math.max(size, 1e-3));
+        carry(m.holder, dt, play);
         m.acts.forEach((a, j) => {
           if (!a) return;
           const c = M.clips[MON_CLIPS[j]];
           a.setEffectiveWeight(c ? R(c.w) : 0);
-          if (c) a.time = timeOf(a, R(c.t) + (MON_CLIPS[j] === 'idle' ? idleClock : 0), skelLoops.has(MON_CLIPS[j]));
+          if (c) a.time = timeOf(a, R(c.t) + (MON_CLIPS[j] === 'idle' ? m.idle : 0), skelLoops.has(MON_CLIPS[j]));
         });
         if (m.eyes) m.eyes.emissiveIntensity += 4 * R(M.sockets) * GLOW;
       });
@@ -960,13 +1166,19 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       // ---- the party
       for (const m of party) {
         const P = S.party[m.who];
-        m.holder.visible = R(P.shown) > 0.5;
+        const there = R(P.shown) > 0.5 && far > U0;
+        m.here = play?.jumped || reduced || !play ? (there ? 1 : 0) : Math.min(1, Math.max(0, m.here + (there ? dt : -dt) / 0.3));
+        m.holder.visible = m.here > 0;
+        m.holder.scale.setScalar(Math.max(smooth(m.here), 1e-3));
+        // (one that is going goes from where it stands)
+        if (!there) continue;
         kit(R(P.x), R(P.y), R(P.z), m.holder.position);
         m.holder.rotation.y = R(P.yaw) * DEG;
+        carry(m.holder, dt, m.here < 1 && !play?.skipped ? null : play);
         for (const { name, a, loop } of m.acts) {
           const c = P.clips[name];
           a.setEffectiveWeight(c ? R(c.w) : 0);
-          if (c) a.time = timeOf(a, R(c.t) + (name === 'idle' ? idleClock : 0), loop);
+          if (c) a.time = timeOf(a, R(c.t) + (name === 'idle' ? m.idle() : 0), loop);
         }
       }
     },
@@ -992,15 +1204,24 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     still: (u) => t.loaded && still(u),
     grey: (u) => (t.loaded ? grey(u) : 0),
 
-    after(u, look, cam) {
+    after(u, look, cam, dt = 0, play = null) {
       const on = t.loaded && u > U0;
       const g = on ? grey(u) : 0;
       PENCIL.uPencil.value = g;
       for (const o of drawsItself) o.visible = g < 0.5;
-      if (!on) return;
+      cues.at(u, on && !!play && dt > 0 && play.eased >= 1 && !play.bounding && !play.jumped);
+      thrown.at(throwT, throwT > 0 && dt > 0);
+      if (!on) {
+        seenHim = true;
+        for (let i = 0; i < 2; i++) chips.camp.dent(i, goblin.position, 1, 0);
+        return;
+      }
       const f = fOf(u), R = (tr: Track) => lerpAt(tr, f);
       // he is in the sack (the blockout shows him once its paint has passed: that is long done here)
-      goblin.visible = R(S.goblin.shown) > 0.5;
+      // (on a bound he is seen till he is down in it, or from when he leaves it)
+      const shows = R(S.goblin.shown) > 0.5;
+      goblin.visible = shows || (seenHim && !!play?.bounding);
+      seenHim = goblin.visible;
       // the fire's light goes out in the pencil
       if (fireLamp) fireLamp.intensity *= 1 - g;
       pageColour(look?.night ?? 0, look?.rain ?? 0, look?.snow ?? 0, col);
@@ -1012,7 +1233,13 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       // ---- the die: along its throw from the button, then where the scroll has it (at rest, then tipped)
       if (die) {
         const D = S.die;
-        die.visible = throwT >= 0 || landed;
+        // (taken back, it goes as it stands: small, and gone)
+        dieHere = throwT >= 0 || (landed && !(dieHere < 1 && play)) ? 1 : Math.min(1, Math.max(0, dieHere + (landed ? dt : -dt) / 0.25));
+        die.visible = dieHere > 0;
+        chips.camp.dent(0, kit(...TH.rest.at, cv), 0.95, throwT >= 0 ? smooth(seg(throwT, TH.seconds - 0.2, TH.seconds - 0.08)) : smooth(dieHere));
+        const last = D.x.length - 1;
+        chips.camp.dent(1, kit(D.x[last], D.y[last], D.z[last], cv), 0.95, landed ? smooth(seg(u, 12.43, 12.46)) : 0);
+        if (throwT < 0 && !landed) die.scale.multiplyScalar(dt > 0 && dieHere > 0 ? 0.85 : 1);
         if (throwT >= 0) {
           const at = Math.min(throwT * TH.fps, TH.frames.length - 1);
           const i = Math.min(Math.floor(at), TH.frames.length - 2), k = at - i;
@@ -1058,6 +1285,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
               die.quaternion.slerpQuaternions(q, q2, k);
             }
           }
+          carry(die, dt, play);
+          die.scale.multiplyScalar(Math.max(smooth(dieHere), 1e-3));
         }
       }
 
@@ -1091,6 +1320,26 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         root.localToWorld(kit(A[0], A[1], A[2], v)).project(cam);
         bridge.damage = { x: v.x, y: v.y, k: seg(u, d0, d1) };
       } else bridge.damage = null;
+    },
+
+    alive(u, dt, on, look, cam) {
+      chips.see(null);
+      if (!t.loaded || !on || u <= U0) return;
+      const heads: Spot[] = party.filter((m) => m.holder.visible).map((m) => m.alive.head), bones: Spot[] = chips.monsters.map((m) => m.alive.head);
+      const struck = u > 12.55 && u < 12.95, dice = !!die?.visible && u > 11.2 && !struck && u < 12.75;
+      chips.see({ his: dice ? [die!, ...heads] : heads, theirs: dice ? [die!, ...heads] : heads, up: dice ? 1 : 0, still: still(u) });
+      // running in they have eyes for the skeletons; then for the sack, each other and whoever is watching, whose roll it is
+      const roll = u >= 11.2 && !dice;
+      party.forEach((m, i) => {
+        if (!m.holder.visible) return;
+        const w = Object.fromEntries(m.acts.map((c) => [c.name, c.a.getEffectiveWeight()])), others = heads.filter((h) => h !== m.alive.head);
+        m.alive.at(dt, {
+          key: `${Math.round(u * 2)}|${dice}|${struck}|${bridge.pill}`, rain: look?.rain, snow: look?.snow,
+          loose: Math.min(1, w.idle + 0.75 * (w.look_up + w.ready + w.dismay) + (u >= U1 ? 0.6 * w.cheer : 0)), work: w.run,
+          looks: dice ? [die!, ...others] : struck ? [bones[0]] : roll ? [cam, bones[i % 3], ...others] : u > 12.9 ? [heads[0] === m.alive.head ? cam : heads[0], cam, ...others] : [bones[i % 3], ...(sack ? [sack] : []), ...others, cam],
+          must: dice || struck, flare: u >= C.strike.impact && u < C.strike.impact + 0.04 ? 1 : 0,
+        });
+      });
     },
 
     ink(gl, cam) {

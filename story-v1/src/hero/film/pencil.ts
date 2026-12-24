@@ -7,8 +7,9 @@ import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js';
 // `LineBasicMaterial.linewidth` is clamped to 1px by nearly every GL driver, so lines here are screen-space quads
 // (LineSegments2) with real width tiers, and every stroke carries baked-in wobble and corner overshoot.
 
-export const PAPER = 0xf7f5f0;
+export const PAPER = 0xffffff;
 export const LINE = 0x222222;
+export const LINE_NIGHT = 0xd1d4db;
 
 // Drawn strokes live on their own layer; the camera has to enable it to see them.
 export const STROKE_LAYER = 2;
@@ -33,6 +34,19 @@ const materials: Record<Weight, LineMaterial> = {
   form: pencilMaterial('form'),
   faint: pencilMaterial('faint'),
 };
+
+// By night the page is dark and the drawing is made in a light line: the strokes' colour and the hatching's, by day and by
+// night. PENCIL_LEAD is the hatching's now, as the screen shows it, for the shaders that draw in pencil.
+const NIB = {
+  day: { line: new THREE.Color(LINE), lead: new THREE.Color(0.3, 0.3, 0.3) },
+  night: { line: new THREE.Color(LINE_NIGHT), lead: new THREE.Color(0.62, 0.64, 0.7) },
+};
+export const PENCIL_LEAD = { value: NIB.day.lead.clone() };
+/** `night`, 0 to 1: how far the drawing has gone to its light line. The room's drawing is on paper of its own: 0 there. */
+export function pencilNight(night: number) {
+  for (const m of Object.values(materials)) m.color.lerpColors(NIB.day.line, NIB.night.line, night);
+  PENCIL_LEAD.value.lerpColors(NIB.day.lead, NIB.night.lead, night);
+}
 
 function pencilMaterial(w: Weight): LineMaterial {
   const m = new LineMaterial({
@@ -128,6 +142,9 @@ export function sketch(geom: THREE.BufferGeometry, threshold = 25): LineSegments
   edges.dispose();
   return line;
 }
+
+/** Loose lines (six numbers each) in the same hand, six numbers a stroke. */
+export const handDrawn = (lines: Float32Array): number[] => strokes(lines);
 
 // A drawn line through a run of points. Corners get the same overshoot as every other stroke, so the joins overlap
 // the way a hand's do.
