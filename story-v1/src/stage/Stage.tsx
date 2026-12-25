@@ -15,9 +15,9 @@ import { createSky, type Sky } from '../island/sky';
 import { createAct, type Act } from '../island/act';
 import { createFeet, type Feet } from '../island/feet';
 import { pencilNight, setPencilResolution, STROKE_LAYER } from '../hero/film/pencil.ts';
-import { clock, stepClock } from './clock';
+import { clock, film, stepFilm } from './clock';
 import { clamp, lerp, seg, smooth } from './ease';
-import { closer, heroPose, frameDock, placeCamera, type Pose } from './camera';
+import { closer, heroPose, frameDock, placeCamera, readPath, type Pose } from './camera';
 import { frameHooks, goblin, stats, prm, sceneOut, live as bus, nav, stage } from './bus';
 import { actions, chipOf, saved } from './state';
 
@@ -162,6 +162,7 @@ function StageScene({ hold }: { hold: Hold }) {
   useEffect(() => {
     bus.effective = (u) => kit.current?.chips?.effective(u) ?? null;
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__stage = { camera, gl, clock, prm };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__film = film;
     return () => {
       bus.effective = null;
     };
@@ -175,7 +176,7 @@ function StageScene({ hold }: { hold: Hold }) {
   useEffect(() => {
     let on = true;
     const mixers: THREE.AnimationMixer[] = [];
-    const made = Promise.all([readPlan(), fetch('/models/kit/hero_dolly.json').then((r) => r.json() as Promise<Dolly>)])
+    const made = Promise.all([readPlan(), fetch('/models/kit/hero_dolly.json').then((r) => r.json() as Promise<Dolly>), readPath()])
       .then(([plan, move]) => {
         if (!on) return;
         const k = kitHeroScene(gl, plan, move, live.current.t);
@@ -373,7 +374,7 @@ function StageScene({ hold }: { hold: Hold }) {
     const L = live.current;
     const f = F.current;
     if (!f) return;
-    stepClock(dt);
+    stepFilm(dt, kit.current);
     const u = clock.u;
     L.t += dt;
     const reduced = prm.reduced;
@@ -406,7 +407,7 @@ function StageScene({ hold }: { hold: Hold }) {
     const hero = kit.current;
     // where the performance is (act.ts): what is acted is read there; the camera and the page stay with u
     const act = hero?.act ?? null;
-    const pu = act && hero?.table && hero.chips ? act.at(u, dt, actions.story && !reduced, hero.table.gate(), hero.chips.passed()) : u;
+    const pu = act ? act.at(u, actions.story && !reduced) : u;
     const ip = Math.min(pu, ROOM_U);
     if (hero) {
       docked = hero.dock?.at(u, pu, act) ?? null;
@@ -436,7 +437,7 @@ function StageScene({ hold }: { hold: Hold }) {
       // from that dock framing; held at 13 after it
       hero.table?.at(iu, dt, reduced, ip, act);
       if (hero.table && u > 8) hero.table.camera(iu, p, cam.aspect, p);
-      // then in on each act and back out (camera.ts)
+      // then the story's own path over all of it (camera.ts)
       closer(iu, p, cam.aspect, KIT_SCALE, E.near);
       // everyone has posed him for this frame: his bound over whatever the performance skipped
       act?.settle(dt, actions.story && !reduced);

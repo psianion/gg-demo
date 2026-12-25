@@ -7,15 +7,21 @@ route, the same clips and the same cues, timed in seconds instead. He scurries w
 no more than MOST times its own speed, each row fades into the next over a stated part of a second, and the whole is
 sampled RATE times a second, so the page blends between samples a frame apart.
 
-    node live.mjs run light_take.py GG_STEPS=write                     out/kit/chips.json: takes.light_on and takes.light_off replaced, all else as it was
+    node live.mjs run light_take.py GG_STEPS=write                     out/kit/chips.json: takes.light_on and takes.light_off replaced, and their two quick ones; all else as it was
     node live.mjs run light_take.py GG_STEPS="stand render" GG_TAKE=light_on GG_T="2.9 5.0 9.9"
                                                                        the island at those seconds of a take, out/look/light_take/light_on_t2.9.png
 
 Pass every GG_ value each time: the open session remembers the last ones. Run after chips.py, weather_chip.py and
-encounters_chip.py have written chips.json (this only replaces the two takes in it), then copy chips.json to the site.
+encounters_chip.py have written chips.json (this only replaces its own four takes in it), then copy chips.json to the site.
 
 From the fire he leaps to the lantern's arm with the lit taper in his hand (goblin_anim `leap`, its frames in the air
 spread over AIR), lights it, slides down the post and drops.
+
+light_on_quick and light_off_quick are the same two for the homepage at rest, where nobody has scrolled to see him work:
+cut, not hurried. He is by the post already, where either take leaves him: the taper comes out of his belt alight, he
+springs for the arm from where he stands, hops down off it as soon as the taper is out, and there is no slide down the
+post, no hood to straighten and no long stand. (Their `slide` cue is that hop.)
+Each ends exactly as its long one does. If he stands elsewhere the page has him spring from there (`bow`, chips.ts).
 
 Each take also carries `cues`, in seconds: when the taper catches, when the lantern is lit, when he is off the ground,
 when he lands. The page hangs its sparks, its flare and its dust on what the tracks do; the cues tell it when he can
@@ -56,9 +62,20 @@ EASE = 0.18                                              # the part of a leg he 
 ARRIVE = 0.22                                            # seconds, the last of a scurry, over which he settles into the first pose of what he does next
 NIGHT, DAY = 2.2, 1.6                                    # seconds night takes to fall once the lantern is lit, and the day to come back once it is out
 SETTLE = 0.45                                            # seconds over which his feet come up onto the turf from Beat 1's height
+# the quick takes' own: each clip's pace, the seconds he is in the air, the night's fall and the day's return
+QUICK = dict(draw_taper=1.4, leap=1.15, light_lantern=1.4, blow_out=1.4)
+QUICK_AIR, QUICK_NIGHT, QUICK_DAY = 0.70, 1.2, 1.05
+HOP = 0.52                                               # and from the arm down to the turf: he hops off it where the long take slides down the post
+REACH = 0.20                                             # draw_taper's own second it is taken up at: his hand all but at his belt
+DRAWN = 0.56                                             # draw_taper's own second at which the taper is up, and alight
+PINCHED = 48                                             # the frame of light_lantern by which the taper is out: down he goes, and it is back in his belt
+AWAY = 0.17                                              # this many seconds after he lands, as his hand comes down past it
+BREATH = 0.72                                            # blow_out's own second it is taken up at: the breath half drawn
+ASIDE = 0.38                                             # metres his spring is bowed out toward the camera, for each metre further off he starts
 SPANS = dict(light_on=(2.00, 3.53), light_off=(3.55, 3.92))     # where on the scroll each starts and ends: a click holds him at the end's u
 IDLE_AT = 1.0                                            # idle_alive's own time while he stands in a take: the page runs it on from there
 OUT = "light_take"                                       # out/look/<OUT>: where this pass's pictures go
+SPANS.update(light_on_quick=SPANS["light_on"], light_off_quick=SPANS["light_off"])
 GROUND = ("rest", "scurry", "draw_taper", "dip_taper", "idle_alive", "blow_out")     # the rows where the walker has him
 
 
@@ -281,7 +298,142 @@ def cues_off():
     return dict(puff=t["puff"], out=t["out"])
 
 
-SHOTS = dict(light_on=(shot_on, plan_on, cues_on), light_off=(shot_off, plan_off, cues_off))
+# ---------------------------------------------------------------- the quick two
+def fade(rows, now):
+    """How much each clip weighs, `now` seconds in, off a take table."""
+    faded = [1.0] + [smooth((now - c) / f + 0.5) for name, start, c, f in rows[1:]] + [0.0]
+    raw = {}
+    for i, row in enumerate(rows):
+        raw[row[0]] = raw.get(row[0], 0.0) + faded[i] * (1 - faded[i + 1])
+    total = sum(raw.values()) or 1.0
+    return {name: w / total for name, w in raw.items()}
+
+
+def plan_on_quick():
+    g = ga()
+
+    def at(clip, frame):                                 # the seconds a clip takes to a frame of it
+        return frame / g.FPS / QUICK[clip]
+    t = dict(draw=0.03)
+    t["catch"] = t["draw"] + (DRAWN - REACH) / QUICK["draw_taper"]
+    t["crouch"] = t["catch"]                             # the taper is up: down he goes for the spring
+    t["off"] = t["crouch"] + at("leap", g.LEAP[0])
+    t["on"] = t["off"] + QUICK_AIR
+    t["light"] = t["on"] - at("light_lantern", JOIN)
+    t["lit"] = t["light"] + at("light_lantern", g.CUES["light_lantern"]["lit"])
+    t["pinch"] = t["light"] + at("light_lantern", g.CUES["light_lantern"]["pinch"])
+    t["hop"] = t["light"] + at("light_lantern", PINCHED)
+    t["contact"] = t["hop"] + HOP
+    t["stand"] = t["contact"] + 0.12                     # up out of the squash into his stand
+    t["end"] = math.ceil(max(t["stand"] + 0.28, t["lit"] + QUICK_NIGHT) * RATE) / RATE
+    rows = [
+        ("idle_alive", 0.0, None, None),
+        ("draw_taper", t["draw"], t["draw"] + 0.07, 0.18),
+        ("leap", t["crouch"], t["crouch"] + 0.05, 0.22),
+        ("light_lantern", t["on"] - 0.12, t["on"] - 0.05, 0.22),
+        ("leap", t["hop"], t["hop"] + 0.06, 0.20),       # its frames in the air again, on the way down
+        ("idle_alive", t["stand"], t["stand"] + 0.12, 0.30),
+    ]
+    return t, rows
+
+
+def shot_on_quick(now):
+    """Everything of light_on_quick, `now` seconds in: from where a take leaves him, up to the arm and down again."""
+    import world_assets as wa
+    g, sp = ga(), chips.spots()
+    t, rows = plan_on_quick()
+    now = clamp(now, 0.0, t["end"])
+
+    def once(clip, start):
+        return clamp((now - start) * QUICK[clip], 0.0, g.CLIPS[clip][1] / g.FPS)
+    down = now >= t["lit"]                               # the leap he is on is the one down off the arm
+    flown = seg(now, t["hop"], t["contact"]) if down else seg(now, t["off"], t["on"])
+    times = {
+        "idle_alive": IDLE_AT,
+        "draw_taper": REACH + once("draw_taper", t["draw"]),
+        "leap": (g.LEAP[0] / g.FPS if down else min(once("leap", t["crouch"]), g.LEAP[0] / g.FPS)) + flown * (g.LEAP[1] - g.LEAP[0]) / g.FPS
+        + (once("leap", t["contact"]) if down else 0.0),
+        "light_lantern": max(once("light_lantern", t["light"]), JOIN / g.FPS),
+    }
+    frame = {clip: s * g.FPS for clip, s in times.items()}
+    clip = rows[max(i for i, row in enumerate(rows) if row[1] <= now)][0]
+    weights = fade(rows, now)
+
+    top, line, stood, face = g.TOP_T * g.CLIMB_RISE, sp["line"], sp["stood"], sp["face"]
+    turf = wa.ground(*stood)
+    # the spring, as light_on's leap: a thrown thing, at the arm as it stops rising
+    rise, s = sp["foot"] + top - turf, flown * QUICK_AIR
+    flight = (chips.lerp(stood[0], line[0], flown), chips.lerp(stood[1], line[1], flown),
+              turf + (rise + 4.9 * QUICK_AIR ** 2) / QUICK_AIR * s - 4.9 * s * s, turn_to(face, g.POST_YAW, smooth(flown / 0.75)))
+    # and the hop down, straight to where he will stand: off the arm a hand's breadth up, then he falls
+    drop = (chips.lerp(line[0], stood[0], flown), chips.lerp(line[1], stood[1], flown),
+            chips.lerp(sp["foot"] + top, turf, flown) + 4.9 * HOP * HOP * flown * (1 - flown), turn_to(g.POST_YAW, face, smooth(flown)))
+    root = {"leap": drop if down else flight, "light_lantern": (*line, sp["foot"] + top, g.POST_YAW)}
+    stand_ = (*stood, turf, face)
+    x, y, z = (sum(w * root.get(name, stand_)[axis] for name, w in weights.items()) for axis in range(3))
+    if clip == "leap":
+        socket, burns = "grip.r" if now < t["contact"] + AWAY else "belt_loop", not down
+    else:
+        socket, burns = g.taper_at(clip, math.floor(frame[clip] + 1e-6))
+        burns = burns or (clip == "draw_taper" and now >= t["catch"])
+    return dict(
+        goblin=dict(x=x, y=y, z=z, yaw=root.get(clip, stand_)[3]),
+        clips={name: (w, times[name]) for name, w in weights.items()},
+        taper=dict(socket=chips.SOCKETS.index(socket), lit=int(burns)),
+        lantern=float(now >= t["lit"]),
+        night=smooth((now - t["lit"]) / QUICK_NIGHT),
+        brim=sum(w * g.CLIPS[name][0](times[name]).get("brim", 0.0) for name, w in weights.items() if w > 0),
+        camera=dict(up=0.0, into=0.0),                   # the homepage's framing holds still
+    )
+
+
+def cues_on_quick():
+    t = plan_on_quick()[0]
+    return dict(catch=t["catch"], lit=t["lit"], pinch=t["pinch"], air=[t["off"], t["on"]], post=[t["on"], t["hop"]],
+                slide=[t["hop"], t["contact"]], contact=t["contact"], landed=t["stand"])
+
+
+def plan_off_quick():
+    g = ga()
+
+    def at(frame):
+        return t["blow"] + (frame / g.FPS - BREATH) / QUICK["blow_out"]
+    t = dict(blow=0.03)
+    t["puff"], t["out"] = at(g.CUES["blow_out"]["puff"]), at(g.CUES["blow_out"]["out"])
+    t["stand"] = at(g.CLIPS["blow_out"][1])
+    t["end"] = math.ceil(max(t["stand"] + 0.28, t["out"] + QUICK_DAY) * RATE) / RATE
+    rows = [("idle_alive", 0.0, None, None), ("blow_out", t["blow"], t["blow"] + 0.08, 0.20), ("idle_alive", t["stand"], t["stand"] + 0.10, 0.30)]
+    return t, rows
+
+
+def shot_off_quick(now):
+    """Everything of light_off_quick, `now` seconds in: light_off from the breath already half drawn."""
+    import world_assets as wa
+    g, sp = ga(), chips.spots()
+    t, rows = plan_off_quick()
+    now = clamp(now, 0.0, t["end"])
+    times = {"idle_alive": IDLE_AT, "blow_out": clamp(BREATH + (now - t["blow"]) * QUICK["blow_out"], BREATH, g.CLIPS["blow_out"][1] / g.FPS)}
+    weights = fade(rows, now)
+    since = times["blow_out"] * g.FPS - g.CUES["blow_out"]["puff"]
+    at = sp["stood"]
+    return dict(
+        goblin=dict(x=at[0], y=at[1], z=wa.ground(*at), yaw=sp["face"]),
+        clips={name: (w, times[name]) for name, w in weights.items()},
+        taper=dict(socket=0, lit=0),
+        lantern=0.0 if now >= t["out"] else 1 - (1 - chips.DIP) * smooth(1 - abs(since) / 4),
+        night=1 - smooth((now - t["out"]) / QUICK_DAY),
+        brim=sum(w * g.CLIPS[name][0](times[name]).get("brim", 0.0) for name, w in weights.items() if w > 0),
+        camera=dict(up=0.0, into=0.0),
+    )
+
+
+def cues_off_quick():
+    t = plan_off_quick()[0]
+    return dict(puff=t["puff"], out=t["out"])
+
+
+SHOTS = dict(light_on=(shot_on, plan_on, cues_on), light_off=(shot_off, plan_off, cues_off),
+             light_on_quick=(shot_on_quick, plan_on_quick, cues_on_quick), light_off_quick=(shot_off_quick, plan_off_quick, cues_off_quick))
 
 
 # ---------------------------------------------------------------- the takes, as the page reads them
@@ -376,7 +528,12 @@ def write():
     start = scroll["goblin"]["yaw"][0]                   # his turn where the dock leaves him, so the take's goes on from it
     on = take("light_on", start)
     off = take("light_off", on["goblin"]["yaw"][-1])
-    for name, tk in (("light_on", on), ("light_off", off)):
+    on_quick = take("light_on_quick", on["goblin"]["yaw"][-1])
+    off_quick = take("light_off_quick", on["goblin"]["yaw"][-1])
+    # the page has him spring from wherever he stands: which way that is bowed, and how far for each metre
+    g = ga()
+    on_quick["bow"] = [round(-g.ARM.y * ASIDE, 4), round(g.ARM.x * ASIDE, 4)]
+    for name, tk in (("light_on", on), ("light_off", off), ("light_on_quick", on_quick), ("light_off_quick", off_quick)):
         report(name, tk)
     # the scroll's own Light is these two takes, lit from one's end to the other's start; what chips.py keyed there
     # (the walk, the pegs) is gone from it, and his turn runs on unbroken into the weather's
@@ -400,7 +557,7 @@ def write():
         there = {k: scroll["goblin"][k][i] for k in "x y z".split()}
         print("CHECK", name, "ends", ends, "the scroll at", SPANS[name][1], "has", there, f"{math.dist(tuple(ends.values()), tuple(there.values())):.4f} m apart")
     print("CHECK light_off starts", {k: off["goblin"][k][0] for k in "x y z yaw".split()}, "light_on ends", {k: on["goblin"][k][-1] for k in "x y z yaw".split()})
-    was["takes"]["light_on"], was["takes"]["light_off"] = on, off
+    was["takes"].update(light_on=on, light_off=off, light_on_quick=on_quick, light_off_quick=off_quick)
     with open(path, "w") as fh:
         json.dump(was, fh, separators=(",", ":"))
     print("WROTE", path, os.path.getsize(path), "bytes")

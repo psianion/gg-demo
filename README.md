@@ -1,6 +1,6 @@
 # Good Goblin site
 
-The website for Good Goblin, a free, open-source virtual tabletop: a homepage whose island hero plays a scroll-driven story, plus guides, changelog, roadmap and about pages.
+The website for Good Goblin, a free, open-source virtual tabletop: a homepage whose island hero plays a short film, plus guides, changelog, roadmap and about pages.
 
 - `story-v1/`: the site (Vite, React, three.js with react-three-fiber, GSAP ScrollTrigger, Lenis). This is the only app in the repo.
 - `blender/`: the scripts that build the island, the characters and their animation. They need Blender.
@@ -19,11 +19,11 @@ npm run dev     # http://127.0.0.1:5181
 
 In `story-v1/src/`:
 
-- `Home.tsx`: the homepage hero. `Story.tsx`: the scroll story, loaded when the visitor clicks the play mark on the goblin.
+- `Home.tsx`: the homepage hero. `Story.tsx`: the story, a film that plays in place when the visitor clicks the play mark on the goblin.
 - `island/`: the 3D island and each part of the story on it (docking, chips, table, room).
-- `stage/`: the canvas, the camera and the visitor's choices. The story runs on one scroll value, `u`, from 0 to 18.
+- `stage/`: the canvas, the camera and the visitor's choices. The film runs on one value, `u`, from 0 to 18, which `stage/clock.ts` moves on in time.
 - `hero/film/`: the pencil lines the island is drawn with, and the hero's camera framing.
-- `ui/`: the text and controls over the canvas, and the end card.
+- `ui/`: the text and controls over the canvas, the film's controls and its last frame.
 - `site/`: every other page. All page copy is in `site/content/`; anything marked `sample: true` is a placeholder.
 
 Open `/?island=1` to see the island kit on its own.

@@ -3,15 +3,14 @@ import { flushSync } from 'react-dom';
 import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUpRight } from '@phosphor-icons/react';
 import { leaveStage, takeStage } from './stage/resident';
 import { HERO_REST, compFor } from './hero/film/stages/hero';
 import { frameHooks, goblin, live, nav, prm, sceneOut, stage } from './stage/bus';
-import { clock } from './stage/clock';
+import { clock, film } from './stage/clock';
 import { seg, smooth } from './stage/ease';
 import { click, shownAs, type Weather } from './stage/state';
 import { themeSettle, themeTo } from './site/theme';
-import { Glyph } from './ui/Glyph';
+import { ArrowUpRight, LightIcon, Ring, WeatherIcon } from './ui/Drawn';
 import { usePageMeta } from './site/meta';
 import HomeSections from './site/HomeSections';
 import { Arrow, JoinDiscord, scroller } from './site/ui';
@@ -34,7 +33,7 @@ const Story = lazy(() => import('./Story'));
 //
 // The play mark on the goblin plays the story in place (Story.tsx): the words lift away, the nav goes up, and the
 // island glides from its columns to the film's framing while its canvas grows to the whole window; then
-// the story's track goes in above the sections. "Back to the page", at the very top, runs that in reverse.
+// the film plays, over a page that is held still. "Back to the page" runs that in reverse, from wherever the film is.
 
 // What the kit island takes up on the screen once settled, as shares of its rim solve width (compFor's
 // frac x the canvas width x HERO_REST.size), measured off renders at 1440x900 and 1920x911: its body
@@ -42,13 +41,11 @@ const Story = lazy(() => import('./Story'));
 // drift); the body stands 0.39 above the centre (the tree tops) and 0.31 below it (the keel), the high
 // clouds 0.57 above it and the falling rubble 0.36 below it.
 const ISLE = { body: 0.36, cloud: 0.55, up: 0.39, down: 0.31, sky: 0.57, rubble: 0.36 };
-// The play mark on the goblin, in pencil: a ring gone round twice, its ends running past where it closes, and a
-// triangle whose corners do not quite meet, shaded with a few quick strokes that do not all agree. In the order the
-// hand makes them: the stroke, its width and strength, and when it starts and how long it takes, in seconds
-const RING = 'M21.8 13.6C25.2 10.6 29.8 8.5 34.4 7.8C38.6 7.1 43.5 7.6 47.6 8.9C51.7 10.2 56.1 12.5 59.2 15.5C62.3 18.5 65.1 22.7 66.4 26.9C67.7 31.1 67.6 36.2 66.8 40.6C66 45 64.1 49.7 61.4 53.4C58.7 57.2 54.9 60.8 50.8 63C46.8 65.2 41.7 66.4 37.1 66.6C32.5 66.9 27.5 66.3 23.3 64.7C19 63.1 14.8 60.3 11.8 57C8.9 53.7 6.8 49.2 5.6 44.9C4.4 40.6 4 35.7 4.8 31.2C5.5 26.7 7.4 21.7 10.1 17.9C12.9 14.1 17 10.6 21.2 8.2C25.4 5.7 33.1 4.1 35.4 3.2';
+// The play mark on the goblin, in pencil: a ring (ui/Drawn.tsx) and in it a triangle
+// whose corners do not quite meet, shaded with a few quick strokes that do not all agree. The ring is drawn first
+// (home.css), then these, in the order the hand makes them: the stroke, its width and strength, and when it starts and
+// how long it takes, in seconds
 const PENCIL: [d: string, width: number, strength: number, at: number, takes: number][] = [
-  [RING, 2.2, 1, 0, 0.26],
-  ['M49.3 3.5C51.3 4.9 58.2 8.2 61.3 11.6C64.5 15.1 66.8 19.7 68.2 24.1C69.6 28.5 70.2 33.5 69.7 38C69.2 42.6 67.6 47.4 65.2 51.3C62.8 55.1 59.1 58.5 55.3 60.9C51.5 63.4 46.9 65.3 42.4 66C37.9 66.7 32.8 66.4 28.5 65C24.2 63.7 20 60.9 16.7 57.8C13.4 54.7 10.4 50.7 8.7 46.5C7 42.4 6 37.3 6.3 32.9C6.6 28.4 8.3 23.6 10.5 19.7C12.8 15.8 16 12 19.7 9.5C23.3 6.9 28 5 32.3 4.4C36.6 3.8 41.5 4.5 45.5 5.9C49.6 7.2 54.8 11.3 56.7 12.4', 1.4, 0.5, 0.08, 0.24],
   ['M27.6 21.2C27 30.6 27.9 41.2 27.3 52', 2.2, 1, 0.32, 0.08],
   ['M29.4 20.9C37 25.7 45.4 30.6 54.6 35.6', 2.2, 1, 0.39, 0.08],
   ['M54.4 37.6C46.4 41.8 37.2 47 28.9 52.4', 2.2, 1, 0.46, 0.08],
@@ -119,7 +116,7 @@ const until = (ok: () => boolean, ms: number) =>
     look();
   });
 
-// back to the top of the page first, if it has scrolled (both ways in and out start there). A wheel turned
+// back to the top of the page first, if it has scrolled (the way in starts there). A wheel turned
 // during the ease takes it over, so the top is made sure of at the end either way
 const toTop = () =>
   new Promise<void>((done) => {
@@ -139,6 +136,19 @@ const toTop = () =>
     const late = setTimeout(end, 800);
     lenis.scrollTo(0, { duration: 0.5, force: true, onComplete: end });
   });
+
+// the page is held still under the story: no taller than the window (styles.css), its smooth scroll stopped, and nothing
+// on it to be reached with the keyboard
+const holdPage = (on: boolean) => {
+  document.documentElement.classList.toggle('film-held', on);
+  document.querySelectorAll<HTMLElement>('.site-header, .home-sections, .site-footer').forEach((e) => (e.inert = on));
+  const { lenis } = scroller;
+  if (on) lenis?.stop();
+  else {
+    lenis?.start();
+    lenis?.resize();
+  }
+};
 
 let leftStory = false; // the visitor left the homepage while the story was on
 
@@ -367,7 +377,10 @@ export default function Home() {
       window.scrollTo(0, 0);
     }
     return () => {
-      if (phase.current !== 'rest') leftStory = true;
+      if (phase.current !== 'rest') {
+        leftStory = true;
+        holdPage(false);
+      }
       glideOff.current();
       gsap.killTweensOf([lift.current, curtain.current]);
       document.documentElement.classList.remove('story', 'story-pinned');
@@ -435,6 +448,7 @@ export default function Home() {
     // the curtain's scrub catches up with the top, then lets go of the island and the words
     await until(() => scrubs.current.every((t) => t.progress() < 1e-3), 1500);
     scrubs.current.forEach((t) => t.scrollTrigger?.disable(false));
+    holdPage(true);
     text.current!.inert = true;
     root.classList.add('story', 'story-pinned');
     const mount = () => {
@@ -462,9 +476,10 @@ export default function Home() {
 
   // the ordinary page again, once the island's box is back in its place
   const end = () => {
+    holdPage(false);
     place.current();
     text.current!.inert = false;
-    document.documentElement.classList.remove('story');
+    document.documentElement.classList.remove('story', 'story-pinned');
     scrubs.current.forEach((t) => t.scrollTrigger?.enable());
     nav.stageVisible = true;
     phase.current = 'rest';
@@ -483,7 +498,7 @@ export default function Home() {
       if (!g) return;
       const s = stageAt.current;
       b.style.transform = `translate(${s.x + ((g.x + 1) / 2) * s.w}px, ${s.y + ((1 - g.y) / 2) * s.h}px)`;
-      const fit = Math.round(clamp(1.3 * g.tall * s.h, 56, 104));
+      const fit = Math.round(clamp(0.8 * g.tall * s.h, 44, 60));
       if (fit !== size && !b.classList.contains('on')) b.style.setProperty('--size', `${(size = fit)}px`);
       // he has walked out from under a mouse that has not moved, which the browser may not say
       if (mouse.current) {
@@ -538,16 +553,16 @@ export default function Home() {
   }, [playOn]);
   useEffect(() => () => clearTimeout(away.current), []);
 
-  // "Back to the page", at the very top: the story goes (its track, its trigger, u back to 0), then the
-  // way in runs in reverse
+  // "Back to the page", from anywhere in the film: it goes back to its first picture under the paper, the story goes, then
+  // the way in runs in reverse
   const back = async () => {
     if (phase.current !== 'story') return;
     phase.current = 'moving';
     const root = document.documentElement;
     const h = hero.current!;
     const box = island.current!;
-    await toTop();
-    await until(() => clock.u === 0, 1000);
+    film.leave(true);
+    await until(() => !film.hidden && film.veil === 0, 3000);
     setStory(false);
     root.classList.remove('story-pinned');
     // where the island rests in its columns: the layout is put back for a moment to measure it, and
@@ -572,29 +587,26 @@ export default function Home() {
     glide(from, () => rest, 0.9, () => h.classList.remove('story'), end);
   };
 
-  // The story folds away once its stage has left the top of the window: it goes, its track with it, and the hero is
-  // back at rest above, so the way up from the sections is the ordinary page's. All of it happens between two
-  // frames: the sections are held where they are in the window, and the wheel's ease runs on
+  // The story folds away once "Skip to the site" has brought the sections to the top of the window: it goes, and the hero
+  // is back at rest above, so the way up from the sections is the ordinary page's. All of it happens between two
+  // frames: the sections are held where they are in the window
   const fold = () => {
     if (phase.current !== 'story') return;
     const h = hero.current!;
     const sections = document.querySelector('.home-sections')!;
     const lenis = scroller.lenis;
     const top = sections.getBoundingClientRect().top;
-    const ease = lenis?.isScrolling === 'smooth' ? lenis.targetScroll - lenis.animatedScroll : 0;
-    // at once, its cleanup too: nothing below can be measured while the track is still there
+    // at once, its cleanup too
     flushSync(() => setStory(false));
     h.classList.remove('story');
     gsap.set(lift.current, { clearProps: 'transform,opacity' });
     end();
     ScrollTrigger.refresh();
     lenis?.resize();
-    // what is left to put right: the browser may have moved the page itself when the track went
+    // the hero may be another height at rest than under the story
     const y = window.scrollY + sections.getBoundingClientRect().top - top;
-    if (lenis) {
-      lenis.scrollTo(y, { immediate: true, force: true });
-      if (ease) lenis.scrollTo(y + ease, { programmatic: false, lerp: lenis.options.lerp });
-    } else window.scrollTo(0, y);
+    if (lenis) lenis.scrollTo(y, { immediate: true, force: true });
+    else window.scrollTo(0, y);
     // the curtain is drawn already: its scrub does not run there from the top
     ScrollTrigger.update();
     scrubs.current.forEach((t) => t.scrollTrigger?.getTween()?.progress(1));
@@ -611,6 +623,8 @@ export default function Home() {
               to be there; this empty one stands in for it while the film's page furniture is off */}
           <div id="hero-gridghost" hidden />
         </div>
+        {/* the page's rain and snow, where they fall in front of the island (site/fall.ts) */}
+        <div className="home-fall" aria-hidden="true" />
         <div className="home-chips" ref={chipRow} role="group" aria-label="The island's light and weather">
           {(['light', 'weather'] as const).map((id) => (
             <button
@@ -622,7 +636,7 @@ export default function Home() {
               onClick={() => press(id)}
             >
               <span className="home-chip-ring">
-                <Glyph name={id === 'weather' ? `weather-${wx}` : id} />
+                {id === 'light' ? <LightIcon /> : <WeatherIcon now={wx} />}
               </span>
               <span className="home-chip-label">{id === 'light' ? 'Light' : 'Weather'}</span>
             </button>
@@ -641,7 +655,7 @@ export default function Home() {
                     <Link to={t.to} className="home-tool">
                       <span className="home-tool-name">
                         {t.name}
-                        <ArrowUpRight weight="regular" aria-hidden="true" />
+                        <ArrowUpRight />
                       </span>{' '}
                       <span className="home-tool-use">{t.use}</span>
                     </Link>
@@ -678,8 +692,8 @@ export default function Home() {
             onBlur={() => setPlayOn(false)}
             onClick={pressPlay}
           >
+            <Ring />
             <svg viewBox="0 0 72 72" aria-hidden="true">
-              <path className="home-play-paper" d={RING} />
               {PENCIL.map(([d, width, strength, at, takes]) => (
                 <path
                   key={d}
@@ -697,7 +711,7 @@ export default function Home() {
       </section>
       {story && (
         <Suspense fallback={null}>
-          <Story home={hero} island={island} ready={ready} onBack={back} onPast={fold} />
+          <Story island={island} ready={ready} onBack={back} release={() => holdPage(false)} onPast={fold} />
         </Suspense>
       )}
       <HomeSections />

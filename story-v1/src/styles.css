@@ -113,12 +113,6 @@ body::before {
   touch-action: pan-y; /* vertical drags scroll the page, horizontal ones turn the island */
 }
 
-.hint-wrap {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 10;
-}
 #hero-dom {
   position: absolute;
   inset: 0;
@@ -158,10 +152,13 @@ body::before {
   }
 }
 
-/* the load gate: no scroll, no hint, until the stage says gg-ready (review 2) */
-html.gg-loading {
-  overflow: hidden;
+/* the page is held still while the story's film is open (Home.tsx): it is no taller than the window, so nothing can move
+   it, and the scrollbar keeps its place, so nothing on it changes width */
+html.film-held {
+  height: 100% !important; /* (over Lenis's own, site.css) */
+  overflow-y: scroll !important;
 }
-html.gg-loading #hero-hint {
-  visibility: hidden;
+html.film-held body {
+  height: 100% !important;
+  overflow: clip;
 }

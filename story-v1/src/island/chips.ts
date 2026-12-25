@@ -15,6 +15,7 @@ import type { SkyPaint } from './sky';
 import { PENCIL_LEAD } from '../hero/film/pencil.ts';
 import { COORD, FRONT } from './blockout';
 import { actions, saved, settled, state, type ActionKind, type Chip, type Effective, type Weather } from '../stage/state';
+import { wind } from '../stage/wind';
 
 // THE CHIPS (Beat 2, u 2 to 8). The goblin acts out the three settings on the kit island: Light (he lights the
 // lantern with a taper and night falls, then blows it out), Weather (he lassoes a passing cloud and hauls it down: it
@@ -64,6 +65,8 @@ interface Group {
 }
 interface Take extends Group {
   seconds: number; rate: number; u: Track | null; cues?: Record<string, number | number[]>;
+  /** which way his spring is bowed when he is not at the take's own start, metres for each metre off it (light_take.py) */
+  bow?: [number, number];
   /** the seconds its walk to where the work starts takes (weather_chip.py, encounters_chip.py) */
   walking?: number; to_sack?: number;
 }
@@ -211,7 +214,13 @@ type Readers = ReturnType<typeof readers>;
 const TAKE_OF: Record<ActionKind, string> = {
   lightOn: 'light_on', lightOff: 'light_off', rain: 'rain_on', snow: 'snow_on', clear: 'clear', monsters: 'monsters_on', swap: 'monsters_off',
 };
+// on the homepage at rest the Light's two are the quick ones, cut from the same clips (blender/light_take.py): each ends
+// just as its long one does. The story has the long ones, by the scroll and by a click in its rail
+const QUICK: Partial<Record<ActionKind, string>> = { lightOn: 'light_on_quick', lightOff: 'light_off_quick' };
+const isQuick = (name: string) => Object.values(QUICK).includes(name);
+const takeOf = (kind: ActionKind) => (!actions.story && QUICK[kind]) || TAKE_OF[kind];
 const CHIP_OF: Record<string, Chip> = {
+  light_on_quick: 'light', light_off_quick: 'light',
   light_on: 'light', light_off: 'light', rain_on: 'weather', snow_on: 'weather', clear: 'weather', monsters_on: 'encounters', monsters_off: 'encounters',
 };
 const SEGMENT: Record<Chip, [number, number]> = { light: [2, 4], weather: [4, 6], encounters: [6, 8] };
@@ -222,16 +231,23 @@ const TROT = { speed: 1.2, clip: 0.913, turn: 7, fade: 0.2, settle: 0.35, stand:
 // (blender/light_take.py paces them itself), the rest at PACE times the speed their clips were keyed at. A take that
 // opens with a walk to where the work is (rain_on, monsters_on) is taken up past it, `lead` seconds on: the trot has
 // brought him there
-const PACE: Record<string, number> = { light_on: 1, light_off: 1 };
+const PACE: Record<string, number> = { light_on: 1, light_off: 1, light_on_quick: 1, light_off_quick: 1 };
 const PACED = 1.25;
 const LEAD = 0.08;
+// A quick take has no time for a trot. The one that lights the lantern he plays from wherever he is: he springs for the arm
+// from there. For the one that puts it out he has to be under it: from further off than `near` he gets there in one bound,
+// `pace` times the leap clip's own speed on the ground and `air` seconds off it, `lift` metres up at the least, and is
+// at work `land` seconds after. Either way he is out of what he was doing over `fade`. For the spring and for the bound:
+// he goes `over` metres higher for each metre there is to go, clear of the flames, and is bowed toward the camera, round the
+// lantern, `late` on the way (1 is evenly), so that he is by the fire before he swings out
+const SPRING = { near: 0.3, pace: 1.5, air: 0.52, land: 0.08, fade: 0.2, lift: 0.06, over: [0.25, 0.13], late: [1.15, 2.5] };
 // the scroll's walks (to the weather's spot) are scurried, as the dock's are (dock.ts SCURRIED)
 const WALKS = { stride: 0.3286 / 0.913, pace: 1.3 };
 // the story starts from the visitor's saved look and eases to its own over the first stretch of scroll (and back)
 const SAVED_U = 0.5;
 // the island's three looks, each driven by a take of its own chip only
 const LOOK_OF = { l: 'light', w: 'weather', e: 'encounters' } as const;
-// rain falls at 4 to 5.5 m/s (its streaks lean as they fall, rain.slant), flakes at 0.4 to 0.7 m/s, each swaying a
+// rain falls at 4 to 5.5 m/s, leaning with the wind (stage/wind.ts), flakes at 0.4 to 0.7 m/s, each swaying a
 // little on its own (amp metres, at hz)
 /** how much of the light a cloud's shadow takes, at noon on a clear day */
 const SHADED = 0.12;
@@ -299,18 +315,41 @@ export interface Fall {
   group: THREE.Group;
   /** the models are in: each comes down to the turf under it, going on from where it is */
   land(turfAt: (x: number, y: number) => number): void;
-  /** `rain` and `snow`, 0 to 1; `on` is 0 under reduced motion */
-  at(dt: number, on: number, rain: number, snow: number): void;
+  /** `rain` and `snow`, 0 to 1; `on` is 0 under reduced motion; `cam` is whoever is watching, and without one the last
+   *  it was drawn for */
+  at(dt: number, on: number, rain: number, snow: number, cam?: THREE.Camera): void;
 }
 
 /** The rain's streaks and the snow's flakes: each falls from its top to the turf under it and round again, at a speed
- *  of its own, keeping its own x and y (a streak drifts by its slant as it falls). At time 0 each is at its written
- *  point, which is where they stand under reduced motion. They need only the chips' file, so they fall on the drawing
- *  while the models load. */
+ *  of its own, and comes down on its own x and y. On the way it is carried across the screen by the wind the page's own
+ *  rain and snow go by (stage/wind.ts), however the island is turned. At time 0 each is at its written height, which is
+ *  where they stand under reduced motion. They need only the chips' file, so they fall on the drawing while the models
+ *  load. */
 export function createFall(file: ChipsFile): Fall {
   const WX = file.weather.look, group = new THREE.Group();
   const grown = { value: 0 };
   let clock = 0;
+  // THE LEAN is the screen's: a tangent there, to its right. What falls goes along the camera's right laid flat on the
+  // island's ground (`side`, in the kit's axes), by as much for each metre down as the lens then shows as that lean; and
+  // that is a little different at every place, for a lens that looks down shows uprights apart from its middle aslant
+  let seen: THREE.Camera | null = null;
+  const view = new THREE.Matrix4(), side = new THREE.Vector3(1, 0, 0), at3 = new THREE.Vector3();
+  const watch = (cam: THREE.Camera) => {
+    cam.updateWorldMatrix(true, false);
+    group.updateWorldMatrix(true, false);
+    view.copy(cam.matrixWorld).invert().multiply(group.matrixWorld);
+    const e = view.elements;
+    side.set(e[0], 0, e[8]).normalize();
+  };
+  /** metres to the camera's right for each metre up (to its left, then: below 0), at a point of the kit's, for a lean of `tan` on the screen */
+  const slant = (p: THREE.Vector3, tan: number) => {
+    if (!seen) return -tan;
+    const e = view.elements, v = at3.copy(p).applyMatrix4(view), far = -v.z;
+    const sx = e[0] * side.x + e[8] * side.z, sy = e[1] * side.x + e[9] * side.z, sz = e[2] * side.x + e[10] * side.z;
+    // how a metre up and a metre to the side go over the picture, each across and up
+    const upX = e[4] * far + v.x * e[6], upY = e[5] * far + v.y * e[6], sideX = sx * far + v.x * sz, sideY = sy * far + v.y * sz;
+    return -(tan * upY + upX) / (sideX + tan * sideY);
+  };
   // one that falls: where it is written, how fast it goes, the highest and the lowest it is
   const lots = (at: { x: number; y: number; z: number }[], half: number[], speeds: number[], k: number) => {
     const from = at.map((p) => p.z), low = [...half], speed = at.map((_, i) => lerp(speeds[0], speeds[1], hash(i, k)));
@@ -324,7 +363,7 @@ export function createFall(file: ChipsFile): Fall {
         low[i] = turfAt(p.x, p.y) + half[i];
         from[i] = clock > 0 ? now + speed[i] * clock : p.z;
       });
-    return { z, land };
+    return { z, low, land };
   };
   const rain = (() => {
     const R = WX.rain, S = file.weather.streaks;
@@ -334,14 +373,16 @@ export function createFall(file: ChipsFile): Fall {
     });
     drawnFirst(m, false, grown);
     const mesh = new THREE.InstancedMesh(g, m, S.length);
-    const lean = Math.atan(R.slant), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -lean);
-    const s = S.map((st) => new THREE.Vector3(1, st.len / Math.cos(lean), 1));
     const lot = lots(S, S.map((st) => st.len), FALL.rain, 1);
-    const p = new THREE.Vector3(), mt = new THREE.Matrix4();
-    const place = (t: number) => {
+    const p = new THREE.Vector3(), mt = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+    const up = new THREE.Vector3(0, 1, 0), way = new THREE.Vector3();
+    const place = (t: number, tan: number) => {
       S.forEach((st, i) => {
-        const z = lot.z(i, t, R.top);
-        mesh.setMatrixAt(i, mt.compose(kit(st.x - R.slant * (st.z - z), st.y, z, p), q, s[i]));
+        // its foot comes down at its own x and y
+        const z = lot.z(i, t, R.top), by = slant(kit(st.x, st.y, z, p), tan), long = Math.hypot(1, by);
+        p.addScaledVector(side, by * (z - lot.low[i] + st.len));
+        q.setFromUnitVectors(up, way.copy(up).addScaledVector(side, by).normalize());
+        mesh.setMatrixAt(i, mt.compose(p, q, s.set(1, st.len * long, 1)));
       });
       mesh.instanceMatrix.needsUpdate = true;
     };
@@ -361,11 +402,12 @@ export function createFall(file: ChipsFile): Fall {
     const hz = S.map((_, i) => lerp(SW.hz[0], SW.hz[1], hash(i, 4)) * Math.PI * 2);
     const phase = S.map((_, i) => hash(i, 5) * Math.PI * 2);
     const p = new THREE.Vector3(), mt = new THREE.Matrix4();
-    const place = (t: number) => {
+    const place = (t: number, tan: number) => {
       S.forEach((f, i) => {
         const a = hz[i] * t + phase[i], z = lot.z(i, t, F.top);
         const x = f.x + amp[i] * (Math.sin(a) - Math.sin(phase[i])), y = f.y + amp[i] * (Math.cos(a * 0.8) - Math.cos(phase[i]));
-        mesh.setMatrixAt(i, mt.compose(kit(x, y, z, p), q[i], s[i]));
+        kit(x, y, z, p).addScaledVector(side, slant(p, tan) * (z - lot.low[i]));
+        mesh.setMatrixAt(i, mt.compose(p, q[i], s[i]));
       });
       mesh.instanceMatrix.needsUpdate = true;
     };
@@ -374,8 +416,9 @@ export function createFall(file: ChipsFile): Fall {
   for (const { mesh, place } of [rain, flakes]) {
     mesh.frustumCulled = false;
     mesh.visible = false;
+    mesh.onBeforeRender = (_gl, _scene, cam) => (seen = cam);
     group.add(mesh);
-    place(0);
+    place(0, 0);
   }
   return {
     group,
@@ -383,7 +426,7 @@ export function createFall(file: ChipsFile): Fall {
       rain.lot.land(turfAt, WX.rain.top);
       flakes.lot.land(turfAt, WX.flakes.top);
     },
-    at(dt, on, rainK, snowK) {
+    at(dt, on, rainK, snowK, cam) {
       rain.mesh.visible = rainK > 1e-3;
       rain.m.opacity = WX.rain.alpha * rainK;
       flakes.mesh.visible = snowK > 1e-3;
@@ -391,8 +434,9 @@ export function createFall(file: ChipsFile): Fall {
       const was = clock;
       clock = on ? clock + dt : 0;
       if (clock !== was || !on) {
-        if (rain.mesh.visible) rain.place(clock);
-        if (flakes.mesh.visible) flakes.place(clock);
+        if ((seen = cam ?? seen)) watch(seen);
+        if (rain.mesh.visible) rain.place(clock, on ? wind.rain() : wind.still.rain);
+        if (flakes.mesh.visible) flakes.place(clock, on ? wind.snow() : wind.still.snow);
       }
     },
   };
@@ -499,7 +543,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
   const covered = new Uint8Array(secs.length);
   for (const [name, { take }] of takes) {
     const us = take.u;
-    if (!us) continue;
+    if (!us || isQuick(name)) continue; // (the story plays the long ones)
     const pace = PACE[name] ?? PACED;
     let k = 0;
     for (let i = Math.ceil(fOf(us[0]) - 1e-6); i < secs.length && (U0 + (i + 1) / perU) <= us[us.length - 1] + 1e-6; i++) {
@@ -920,10 +964,13 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
 
   // where the goblin's frame comes from. `scroll`: the scroll's tracks at the performance's place (a clicked chip's
   // segment holding him); `take`: a clicked take, `p` along it (from `from`); `held`: where the last take left him,
-  // until the scroll moves; `trot`: on his way to where a take starts, or back to the scroll, from wherever he was
+  // until the scroll moves; `trot`: on his way to where a take starts, or back to the scroll, from wherever he was;
+  // `bound`: on his way to where a quick take starts. A quick take has `off`: how far from its start he was, and for how long it has run
+  interface Off { x: number; y: number; z: number; yaw: number; head: number; to: number; far: number; t: number }
   type Mode =
     | { kind: 'scroll' }
-    | { kind: 'take'; name: string; p: number; from: number }
+    | { kind: 'take'; name: string; p: number; from: number; off?: Off }
+    | { kind: 'bound'; next: string; off: Off }
     | { kind: 'held'; name: string; u: number }
     | { kind: 'trot'; next: string | null; x: number; y: number; yaw: number; stride: number; fade: number; arrive: number; gone?: number };
   let mode: Mode = { kind: 'scroll' };
@@ -987,9 +1034,39 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
     } else state.encounters.clicked = true;
   };
 
+  /** how far he is, as he is shown, from a quick take's first sample; `head`: the turn that faces him to (x, y);
+   *  `to`: the whole turns he ends on, by the shorter way round. Where there is little in it he springs round by the camera's
+   *  side, or he would sweep his taper through the lantern, and bounds round by the other, his hands away from the fire */
+  const offOf = (name: string, x: number, y: number, springs: boolean): Off => {
+    takes.get(name)!.r.g.read(0, gTarget);
+    const [dx, dy] = [gShown[G.x] - gTarget[G.x], gShown[G.y] - gTarget[G.y]], far = Math.hypot(dx, dy);
+    const yaw = wrapDeg(gShown[G.yaw] - gTarget[G.yaw]);
+    // (yaw 0 faces -Y, island axes)
+    const head = far > SPRING.near ? wrapDeg(Math.atan2(x - gShown[G.x], gShown[G.y] - y) / DEG - gShown[G.yaw]) : 0;
+    const to = Math.round((yaw + head + (springs ? -20 : 20)) / 360) * 360;
+    return { x: dx, y: dy, z: gShown[G.z] - gTarget[G.z], yaw, head, to, far, t: 0 };
+  };
+  /** what is left of that: he turns to where he is going while he gathers himself (`ready`, 0 to 1), and is there, turned as
+   *  the take has him, as he has `flown`; bowed aside by `bow`, `late`, and `high` metres up on the way */
+  const bring = (o: Off, ready: number, flown: number, [bx, by]: [number, number], late: number, high: number, out: Float32Array) => {
+    const aside = Math.sin(Math.PI * flown ** late) * o.far;
+    out[G.x] += o.x * (1 - flown) + bx * aside;
+    out[G.y] += o.y * (1 - flown) + by * aside;
+    out[G.z] += o.z * (1 - flown) + high * 4 * flown * (1 - flown);
+    out[G.yaw] += lerp(o.yaw + o.head * smooth(ready), o.to, smooth(flown / 0.9));
+  };
+  /** the quick take `name`, from wherever he is */
+  const quick = (name: string) => {
+    const { take, last } = takes.get(name)!, air = take.cues?.air as number[] | undefined;
+    // the arm he springs for, or the spot he bounds to
+    const i = air ? Math.round(air[1] * take.rate) : 0, off = offOf(name, take.goblin.x[Math.min(i, last)], take.goblin.y[Math.min(i, last)], !!air);
+    gFrom.set(gShown);
+    mode = !air && leapAct && off.far > SPRING.near ? { kind: 'bound', next: name, off } : { kind: 'take', name, p: 0, from: 0, off };
+  };
+
   let reducedNow = false;
   const begin = (kind: ActionKind) => {
-    const name = TAKE_OF[kind];
+    const name = takeOf(kind);
     claim(name);
     actions.running = kind;
     lSnap.set(l);
@@ -1009,6 +1086,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
       mode = { kind: 'take', name, p: k / t.last, from: k / t.last };
       return;
     }
+    if (isQuick(name)) return quick(name);
     mode = { kind: 'trot', next: name, x: gShown[G.x], y: gShown[G.y], yaw: gShown[G.yaw], stride: 0, fade: 0, arrive: -1 };
     gFrom.set(gShown);
   };
@@ -1096,7 +1174,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
   const keyOf = () => `${Math.round(pAt * 2)}|${mode.kind}|${look.night > 0.5}|${look.rain > 0.5}|${look.snow > 0.5}|${shown()}`;
   /** what he is about, the first of all; `cam` is whoever is watching */
   const sights = (cam: THREE.Camera): Spot[] => {
-    const name = mode.kind === 'take' || mode.kind === 'held' ? mode.name : mode.kind === 'trot' ? mode.next : null;
+    const name = mode.kind === 'take' || mode.kind === 'held' ? mode.name : mode.kind === 'scroll' ? null : mode.next;
     const chip = name ? CHIP_OF[name] : pAt > 2.28 && pAt <= 3.93 ? 'light' : pAt > 3.93 && pAt < 5.8 ? 'weather' : pAt > 5.97 ? 'encounters' : null;
     if (chip === 'light') return [lampAt, cam, fireAt];
     if (chip === 'weather') return cloud.visible ? [cloud, cam] : [cam, fireAt];
@@ -1226,6 +1304,19 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
         } else gShown.set(trot);
         source = 'trot';
       }
+      if (mode.kind === 'bound') {
+        const o = mode.off, { off, on } = leapAct!, s = (o.t += dt), crouch = off / SPRING.pace;
+        const flown = Math.min(1, Math.max(0, (s - crouch) / SPRING.air)), landed = Math.max(0, s - crouch - SPRING.air);
+        const [bx, by] = takes.get('light_on_quick')!.take.bow!;
+        takes.get(mode.next)!.r.g.read(0, gShown);
+        for (let i = G.clips; i < NG; i += 2) gShown[i] = 0;
+        gShown[G.clips + leapAt * 2] = 1;
+        gShown[G.clips + leapAt * 2 + 1] = Math.min(s * SPRING.pace, off) + flown * (on - off) + landed * SPRING.pace;
+        bring(o, s / crouch, flown, [bx / 2, by / 2], SPRING.late[1], SPRING.lift + SPRING.over[1] * o.far, gShown);
+        blend(gFrom, gShown, smooth(s / Math.min(crouch, SPRING.fade)), gShown);
+        source = 'trot';
+        if (landed >= SPRING.land) quick(mode.next);
+      }
       let taking: { name: string; f: number; from: number; t: Playing } | null = null;
       if (mode.kind === 'take') {
         const { t } = takeAt(mode.name, mode.p);
@@ -1233,6 +1324,12 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
         const f = mode.p * t.last;
         source = `take:${mode.name}`;
         t.r.g.read(f, gShown);
+        if (mode.off) {
+          const air = (t.take.cues?.air as number[]) ?? [0, SPRING.fade], now = mode.p * t.take.seconds;
+          bring(mode.off, now / (air[0] || 1), Math.min(1, Math.max(0, (now - air[0]) / (air[1] - air[0]))), t.take.bow ?? [0, 0], SPRING.late[0], SPRING.over[0] * mode.off.far, gShown);
+          mode.off.t += dt;
+          if (mode.off.t < SPRING.fade) blend(gFrom, gShown, smooth(mode.off.t / SPRING.fade), gShown);
+        }
         taking = { name: mode.name, f, from: mode.from * t.last, t };
         if (mode.p >= 1) {
           finish(mode.name);
@@ -1254,7 +1351,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
         if (k > 0) for (let i = 0; i < out.length; i++) out[i] += (snap[i] - tmp[i]) * k;
         return true;
       };
-      const pending = mode.kind === 'trot' && mode.next ? CHIP_OF[mode.next] : null;
+      const pending = (mode.kind === 'trot' || mode.kind === 'bound') && mode.next ? CHIP_OF[mode.next] : null;
       const back = 1 - smooth(u / SAVED_U);
       const toSaved = (which: 'l' | 'w', name: string, out: Float32Array, tmp: Float32Array) => {
         if (back <= 0) return;
@@ -1529,7 +1626,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
       } else for (const g of halo.flies) g.strength = 0;
 
       // ---- rain and snow, falling (standing at their points under reduced motion, where `on` is 0)
-      stage.fall.at(dt, on, rainK, snowK);
+      stage.fall.at(dt, on, rainK, snowK, cam);
 
       // ---- what his work gives off (fx.ts), hung on what his tracks and his feet do: sparks and a flash as the
       // taper catches and as the lantern takes, a wisp of smoke as either dies, dust where a foot comes down at a
@@ -1559,7 +1656,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
           }
           if (!lanternNow && went.lantern) fx.wisp(v.copy(lampAt).setY(lampAt.y + 0.1), 7);
         }
-        const live = mode.kind === 'take' || mode.kind === 'trot' || acting, over = Math.hypot(vx, vz);
+        const live = mode.kind === 'take' || mode.kind === 'trot' || mode.kind === 'bound' || acting, over = Math.hypot(vx, vz);
         // he springs, and he lands: the take marks when his feet leave the ground and when they meet it
         const cues = doing ? takes.get(doing)!.take.cues : undefined;
         const air = cues?.air as number[] | undefined, landing = cues?.contact as number | undefined;
@@ -1639,7 +1736,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
     see: (what) => (seen = what),
 
     effective,
-    doing: () => mode.kind,
+    doing: () => (mode.kind === 'bound' ? 'trot' : mode.kind),
     monsters,
     dress: (o, role) => weatherAll(o, role),
     secs,
@@ -1652,9 +1749,9 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
 
     settle() {
       if (mode.kind === 'take') finish(mode.name);
-      else if (mode.kind === 'trot' && mode.next) finish(mode.next);
+      else if ((mode.kind === 'trot' || mode.kind === 'bound') && mode.next) finish(mode.next);
       while (actions.queue.length) {
-        const name = TAKE_OF[actions.queue.shift()!];
+        const name = takeOf(actions.queue.shift()!);
         claim(name);
         finish(name);
       }

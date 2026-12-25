@@ -9,7 +9,6 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router';
-import { DiscordLogo, GithubLogo, IconContext } from '@phosphor-icons/react';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -19,7 +18,7 @@ import { licence, links } from './content/links';
 import * as foot from './content/footer';
 import { persistLight, persistWeather, saved, state, type Weather } from '../stage/state';
 import { theme } from '../stage/bus';
-import { Glyph } from '../ui/Glyph';
+import { Discord, Github, LightIcon, WeatherIcon } from '../ui/Drawn';
 import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
 
@@ -39,9 +38,6 @@ const NAV = [
   { to: '/roadmap', label: 'Roadmap' },
   { to: '/about', label: 'About' },
 ];
-
-// every icon on the site is drawn in the one weight
-const ICONS = { weight: 'light' as const, size: 20 };
 
 // The nav is a pill floating over the page. On the homepage it leaves the name to the hero's own title
 // while that title is in view (Home.tsx sets html.hero-title-in); everywhere else the name is there. A
@@ -145,6 +141,16 @@ function useLook() {
   return look;
 }
 
+// The rain and the snow over the page (fall.ts), which go by the same classes. Their code comes the first time it rains
+// or snows, and stays
+function PageFall() {
+  const wet = useLook().weather !== 'clear';
+  useEffect(() => {
+    if (wet) void import('./fall').then((m) => m.startFall());
+  }, [wet]);
+  return null;
+}
+
 // A choice in the footer is a click on the island's own toggle (stage/state.ts): it is the visitor's, it is saved,
 // and on the homepage the island turns to it at once, with no take played. Once the island's code is in, the page
 // keeps its own record of the look and turns to the choice in its own time (theme.ts, asked through the bus). On a
@@ -177,8 +183,8 @@ function chooseLook(next: Partial<Look>) {
 }
 
 // The footer is one more row of the homepage's index: under a dark rule the name where a tool's name goes, over
-// the tagline and the license line; beside them the site's links set large, and under those a row of the island's
-// drawn rings: Light and Weather, the homepage's two chips again, then the ways off the site. Words:
+// the tagline and the license line; beside them the site's links set large, and under those a row of
+// drawn icons: Light and Weather, the homepage's two chips again, then the ways off the site. Words:
 // content/footer.ts.
 function Footer() {
   const look = useLook();
@@ -219,7 +225,7 @@ function Footer() {
               title={lightNow}
               onClick={() => chooseLook({ night: !look.night })}
             >
-              <Glyph name="light" />
+              <LightIcon />
             </button>
             <button
               type="button"
@@ -229,13 +235,13 @@ function Footer() {
               title={weatherNow}
               onClick={() => chooseLook({ weather: weather.options[(wx + 1) % weather.options.length].id })}
             >
-              <Glyph name={`weather-${look.weather}`} />
+              <WeatherIcon now={look.weather} />
             </button>
             <a className="foot-chip foot-away" href={links.github.href} aria-label={links.github.label} title={links.github.label}>
-              <GithubLogo />
+              <Github />
             </a>
             <a className="foot-chip" href={links.discord.href} aria-label={links.discord.label} title={links.discord.label}>
-              <DiscordLogo />
+              <Discord />
             </a>
             <Sample on={links.github.sample || links.discord.sample} />
           </div>
@@ -336,25 +342,24 @@ function Layout() {
   }, [menu]);
 
   return (
-    <IconContext.Provider value={ICONS}>
-      <>
-        <a className="skip" href="#main">
-          Skip to content
-        </a>
-        <Header menu={menu} setMenu={setMenu} />
-        <Menu open={menu} close={() => setMenu(false)} />
-        <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
-          <Suspense fallback={null}>
-            <Outlet />
-          </Suspense>
-        </main>
-        <div inert={menu}>
-          <Footer />
-        </div>
-        {/* every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll */}
-        <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
-      </>
-    </IconContext.Provider>
+    <>
+      <a className="skip" href="#main">
+        Skip to content
+      </a>
+      <PageFall />
+      <Header menu={menu} setMenu={setMenu} />
+      <Menu open={menu} close={() => setMenu(false)} />
+      <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
+        <Suspense fallback={null}>
+          <Outlet />
+        </Suspense>
+      </main>
+      <div inert={menu}>
+        <Footer />
+      </div>
+      {/* every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll */}
+      <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
+    </>
   );
 }
 

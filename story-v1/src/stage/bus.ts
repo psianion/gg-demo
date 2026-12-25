@@ -9,11 +9,7 @@ export const prm = { reduced: mq.matches };
 mq.addEventListener('change', () => (prm.reduced = mq.matches));
 
 /** where the page is, shared by the stage and the DOM */
-export const nav = {
-  raw: 0,
-  stageVisible: true,
-  jumping: false,
-};
+export const nav = { stageVisible: true };
 /** the stage has been ready once (its gg-ready event), and stays so for the rest of the page load */
 export const stage = { ready: false };
 

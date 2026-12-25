@@ -1,6 +1,6 @@
 import { useRef, type CSSProperties } from 'react';
 import { Link, NavLink, useLocation, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight, CaretDown } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight, CaretDown } from '../../ui/Drawn';
 import Sample from '../Sample';
 import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
@@ -82,7 +82,7 @@ function Landing() {
                 {g.pages.map((p) => (
                   <li key={p.slug}>
                     <Link to={`/docs/${p.slug}`}>
-                      {p.title} <ArrowRight aria-hidden="true" />
+                      {p.title} <ArrowRight />
                     </Link>
                   </li>
                 ))}
@@ -105,7 +105,7 @@ function Article({ slug }: { slug: string }) {
     <article>
       <header className="page-head">
         <Link className="crumb" to={`/docs#${page.group.id}`}>
-          <ArrowLeft aria-hidden="true" /> {page.group.title}
+          <ArrowLeft /> {page.group.title}
         </Link>
         <h1>{page.title}</h1>
         <p className="lede">{page.summary}</p>
@@ -143,7 +143,7 @@ function Article({ slug }: { slug: string }) {
           <Link to={`/docs/${prev.slug}`} rel="prev">
             <Mount>
               <span>
-                <ArrowLeft aria-hidden="true" /> Previous
+                <ArrowLeft /> Previous
               </span>
               {prev.title}
             </Mount>
@@ -153,7 +153,7 @@ function Article({ slug }: { slug: string }) {
           <Link to={`/docs/${next.slug}`} rel="next">
             <Mount>
               <span>
-                Next <ArrowRight aria-hidden="true" />
+                Next <ArrowRight />
               </span>
               {next.title}
             </Mount>

@@ -3,10 +3,9 @@ import { frameHooks } from '../stage/bus';
 import { seg, smooth } from '../stage/ease';
 import './hero.css';
 
-// The hero's page furniture: the drafting sheet and the scroll hint (Story shows the hint); scroll then fades it.
+// The hero's page furniture: the drafting sheet, which goes as the story starts.
 
 export default function HeroDom() {
-  const hint = useRef<HTMLDivElement>(null);
   const ghost = useRef<HTMLDivElement>(null);
   const page = useRef<HTMLDivElement>(null);
 
@@ -15,7 +14,6 @@ export default function HeroDom() {
     const hook = (u: number) => {
       if (Math.abs(u - last) < 1e-4) return;
       last = u;
-      if (hint.current) hint.current.style.opacity = String(1 - smooth(seg(u, 0.02, 0.3)));
       if (ghost.current) ghost.current.style.opacity = String(1 - smooth(seg(u, 0.25, 0.9)));
       if (page.current) page.current.style.opacity = String(1 - smooth(seg(u, 12.6, 13)));
     };
@@ -40,15 +38,6 @@ export default function HeroDom() {
         <span className="hero-tick t-w" />
         <div ref={ghost}>
           <div id="hero-gridghost" />
-        </div>
-      </div>
-      <div ref={hint} className="hint-wrap">
-        <div id="hero-hint" aria-hidden="true">
-          <span>scroll</span>
-          <svg viewBox="0 0 12 26">
-            <path d="M6 1 C7 8 5 14 6 21" />
-            <path d="M2.5 17.5 L6 21.5 L9.5 17.5" />
-          </svg>
         </div>
       </div>
       <p id="hero-note" aria-hidden="true">

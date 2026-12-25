@@ -10,7 +10,7 @@ import { LIFE, LIFE_PARS, lifeVertex } from './life';
 import { LINE } from '../hero/film/pencil.ts';
 import { pageColour } from '../site/theme';
 import { clock } from '../stage/clock';
-import { nav, table as bridge } from '../stage/bus';
+import { table as bridge } from '../stage/bus';
 import { lerp, seg, smooth, smoother } from '../stage/ease';
 import type { Pose } from '../stage/camera';
 
@@ -361,6 +361,18 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     }
   });
   let clearedK = 1;
+  /** how whole they stand: 1 as they were, 0 shrunk into the turf and gone */
+  const clear = (k: number) => {
+    if (k === clearedK) return;
+    clearedK = k;
+    for (const c of cleared) {
+      const p = c.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, a = c.anchor;
+      for (let i = 0; i < p.count; i++)
+        p.setXYZ(i, a.getX(i) + (c.was[i * 3] - a.getX(i)) * k, a.getY(i) + (c.was[i * 3 + 1] - a.getY(i)) * k, a.getZ(i) + (c.was[i * 3 + 2] - a.getZ(i)) * k);
+      p.needsUpdate = true;
+      c.mesh.visible = k > 0;
+    }
+  };
 
   // ---- on a portrait window the turned camera (see TURN) looks past a few plants standing between it and the
   // party: while it is turned they shrink into their feet, as the cleared ones do. Which ones is found for the window
@@ -1047,12 +1059,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         // scroll passes
         const crossed = reduced && prevU < C.pill.throw && tu >= C.pill.throw;
         if (asked || crossed) {
-          if (reduced || nav.jumping || !t.loaded) landed = true;
-          else {
-            throwT = 0;
-            // the wheel is held while it rolls (Story.tsx), unless the scroll has already gone on to the room
-            if (clock.u < 13) window.dispatchEvent(new CustomEvent('gg-die'));
-          }
+          if (reduced || !t.loaded) landed = true;
+          else throwT = 0;
         }
         // opened or jumped past it, or the scroll has left the table and its button behind for the room (Overlay's
         // LEFT; the page's own u, this one stops at the table's end): it has been thrown, as the room takes it to be
@@ -1083,6 +1091,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
         wasOn = false;
         idleClock = 0;
         if (tuckK !== 0) tuck((tuckK = 0));
+        clear(1);
         for (const m of party) m.here = 0;
         hops.clear();
         if (far <= U0) shownAt8 = chips.effective(u).shown;
@@ -1101,17 +1110,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       if (land) land.visible = true;
       LAND.uLandS.value = s;
       if (dressing) dressing.visible = s > firstPop;
-      const ck = 1 - smooth(seg(far, file.table.land.cleared_shrink[0], file.table.land.cleared_shrink[1]));
-      if (ck !== clearedK) {
-        clearedK = ck;
-        for (const c of cleared) {
-          const p = c.mesh.geometry.getAttribute('position') as THREE.BufferAttribute, a = c.anchor;
-          for (let i = 0; i < p.count; i++)
-            p.setXYZ(i, a.getX(i) + (c.was[i * 3] - a.getX(i)) * ck, a.getY(i) + (c.was[i * 3 + 1] - a.getY(i)) * ck, a.getZ(i) + (c.was[i * 3 + 2] - a.getZ(i)) * ck);
-          p.needsUpdate = true;
-          c.mesh.visible = ck > 0;
-        }
-      }
+      clear(1 - smooth(seg(far, file.table.land.cleared_shrink[0], file.table.land.cleared_shrink[1])));
       const tk = portrait ? smoother(seg(u, TUCK[0], TUCK[1])) * (1 - smoother(seg(u, outFrom, U1))) : 0;
       if (tk !== tuckK || tuckNew) {
         tuckK = tk;
