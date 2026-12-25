@@ -12,6 +12,7 @@ __pycache__/
 
 # local tool config
 .claude/
+.wrangler/
 
 # planning docs and research stay local
 docs/

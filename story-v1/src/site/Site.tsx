@@ -349,14 +349,16 @@ function Layout() {
       <PageFall />
       <Header menu={menu} setMenu={setMenu} />
       <Menu open={menu} close={() => setMenu(false)} />
-      <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
-        <Suspense fallback={null}>
+      {/* the footer comes in with the page: while a page's code is still on its way neither is there, or the footer
+          would stand alone under the header until the page pushed it down */}
+      <Suspense fallback={null}>
+        <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
           <Outlet />
-        </Suspense>
-      </main>
-      <div inert={menu}>
-        <Footer />
-      </div>
+        </main>
+        <div inert={menu}>
+          <Footer />
+        </div>
+      </Suspense>
       {/* every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll */}
       <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
     </>

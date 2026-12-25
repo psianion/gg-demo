@@ -1,0 +1,6 @@
+# How to report a security problem with goodgobl.in or the Good Goblin tools.
+# Expires is a hard date: move it a year on before it passes.
+Contact: mailto:psianion@gmail.com
+Expires: 2027-12-25T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://goodgobl.in/.well-known/security.txt
