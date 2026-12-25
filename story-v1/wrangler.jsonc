@@ -1,0 +1,13 @@
+// Cloudflare serves the built site (dist/) as static files. There is no server code.
+// To deploy, from this folder: npm run build, then npx wrangler deploy.
+{
+  "name": "good-goblin-site",
+  "compatibility_date": "2026-12-25",
+  // the site's address; Cloudflare keeps the DNS record and the certificate for it
+  "routes": [{ "pattern": "goodgobl.in", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    // every page is drawn by the router in the browser, so a path with no file of its own gets index.html
+    "not_found_handling": "single-page-application"
+  }
+}

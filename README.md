@@ -15,6 +15,18 @@ npm run dev     # http://127.0.0.1:5181
 
 `npm run build` type-checks and bundles. There are no other tests.
 
+## Deploy
+
+The site is static files served by Cloudflare (`story-v1/wrangler.jsonc`); there is no server.
+
+```
+cd story-v1
+npm run build
+npx wrangler deploy
+```
+
+`public/_headers` says how long browsers keep each file. `public/.well-known/security.txt` has an `Expires` date that must be moved on once a year.
+
 ## Where things are
 
 In `story-v1/src/`:
