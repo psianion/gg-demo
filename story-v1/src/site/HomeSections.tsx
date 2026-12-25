@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { ArrowRight } from '@phosphor-icons/react';
+import { ArrowRight } from '../ui/Drawn';
 import { Arrow } from './ui';
 import { useReveal } from './meta';
 import { promise, tools, worksWith } from './content/home';
@@ -32,7 +32,7 @@ export default function HomeSections() {
               </h3>
               <p className="tool-what">{t.what}</p>
               <Link to={t.to} className="link-arrow tool-go">
-                <span>See {t.name}</span> <ArrowRight aria-hidden="true" />
+                <span>See {t.name}</span> <ArrowRight />
               </Link>
             </div>
             <ul className="tool-claims">

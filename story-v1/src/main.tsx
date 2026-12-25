@@ -6,7 +6,7 @@ import '@fontsource-variable/schibsted-grotesk/index.css';
 import '@fontsource-variable/schibsted-grotesk/wght-italic.css';
 import './styles.css';
 
-// The homepage is the hero in Home (the story plays in place from its "See for yourself"). Every other
+// The homepage is the hero in Home (the story plays in place from the play mark on its goblin). Every other
 // route is the site's (site/Site.tsx).
 const HomePage = lazy(() => import('./Home'));
 const Site = lazy(() => import('./site/Site'));

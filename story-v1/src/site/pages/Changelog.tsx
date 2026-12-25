@@ -1,5 +1,5 @@
 import { Link, useParams } from 'react-router';
-import { ArrowLeft, ArrowRight } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowRight } from '../../ui/Drawn';
 import Sample from '../Sample';
 import NotFound from './NotFound';
 import { usePageMeta, useReveal } from '../meta';
@@ -41,7 +41,7 @@ function List() {
                 {r.summary} <Sample on={r.sample} />
               </h2>
               <Link to={`/changelog/${r.version}`} className="link-arrow">
-                <span>Read the notes</span> <ArrowRight aria-hidden="true" />
+                <span>Read the notes</span> <ArrowRight />
               </Link>
             </div>
           </li>
@@ -57,7 +57,7 @@ function Notes({ r }: { r: Release }) {
     <article className="wrap page-inner">
       <header className="page-head">
         <Link className="crumb" to="/changelog">
-          <ArrowLeft aria-hidden="true" /> Changelog
+          <ArrowLeft /> Changelog
         </Link>
         <h1 className="tnum">{r.version}</h1>
         <p className="release-meta">

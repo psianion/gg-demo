@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { clock } from '../stage/clock';
-import { frameHooks, nav, sceneOut, stats } from '../stage/bus';
+import { film, secsAt } from '../stage/clock';
+import { frameHooks, sceneOut, stats } from '../stage/bus';
 import { actions, state } from '../stage/state';
 
-// dev-only ?hud=1 readout: u (damped / scroll target / raw), fps, state.
+// dev-only ?hud=1 readout: the film's place and seconds, fps, state.
 export default function Hud() {
   const ref = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -18,8 +18,7 @@ export default function Hud() {
       if (acc >= 0.5) {
         fps = frames / acc;
         const lines = [
-          `u      ${clock.u.toFixed(3)}  v ${clock.v.toFixed(2)}`,
-          `target ${clock.target.toFixed(3)}  raw ${nav.raw.toFixed(3)}`,
+          `u      ${film.u.toFixed(3)}  ${secsAt(film.u).toFixed(1)}s  ${film.state}${film.hidden ? ' (cut)' : ''}`,
           `fps    ${fps.toFixed(0)}  worst ${(worst * 1000).toFixed(1)}ms  frames ${stats.frames}`,
           `night  ${sceneOut.night.toFixed(2)}${state.light.clicked ? ' (clicked)' : ''}  freeze ${sceneOut.freeze.toFixed(2)}`,
           `wx     ${state.weather.clicked ? `${state.weather.kind} (clicked)` : 'sequence'}`,

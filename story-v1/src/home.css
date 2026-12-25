@@ -45,7 +45,7 @@
   }
 }
 
-/* the island's Light and Weather chips, under its right side: the story rail's drawn rings (ui/overlay.css) */
+/* the island's Light and Weather chips, under its right side: the story rail's drawn icons (ui/overlay.css) */
 .home-chips {
   position: absolute;
   right: var(--gutter);
@@ -71,14 +71,12 @@
   cursor: pointer;
 }
 .home-chip-ring {
+  position: relative;
   display: grid;
   place-items: center;
   width: 52px;
   height: 52px;
-  border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent);
-  transition: box-shadow 0.25s ease, transform 0.25s ease;
+  transition: transform 0.25s ease;
 }
 .home-chip:hover .home-chip-ring,
 .home-chip:focus-visible .home-chip-ring {
@@ -90,8 +88,9 @@
 .home-chip:focus-visible .home-chip-label {
   text-decoration: underline;
 }
-.home-chip.on .home-chip-ring {
-  box-shadow: 0 0 0 1.5px var(--line), 0 0 0 5px #b0913f, 0 0 0 6.5px var(--line);
+.home-chip .drawn-icon {
+  width: 36px;
+  height: 36px;
 }
 .home-chip-label {
   font-family: var(--font-display);
@@ -100,8 +99,8 @@
   letter-spacing: 0.02em;
   opacity: 0.8;
 }
-/* clicked: the chip already shows where it is going; its glyph breathes until the goblin has done it */
-.home-chip.working .glyph {
+/* clicked: the chip already shows where it is going; its icon breathes until the goblin has done it */
+.home-chip.working .drawn-icon {
   animation: home-chip-working 0.9s ease-in-out infinite alternate;
 }
 @keyframes home-chip-working {
@@ -113,7 +112,7 @@
   .home-chip-ring {
     transition: none;
   }
-  .home-chip.working .glyph {
+  .home-chip.working .drawn-icon {
     animation: none;
     opacity: 0.55;
   }
@@ -123,8 +122,7 @@
   }
 }
 
-/* "See for yourself": a round seal on the island's near rim (Home.tsx places it and the curtain draws it
-   back with the island), its words turning about a pine core. The ring is the chips' drawn ring */
+/* the layer over the island that holds the play mark; the curtain draws it back with the island */
 .home-over {
   position: absolute;
   inset: var(--header-h) 0 0;
@@ -135,94 +133,100 @@
 .home.story .home-over {
   display: none;
 }
-.home-seal {
+/* the play mark on the goblin (Home.tsx moves it with him, by transform alone, and says when it shows). Out of sight it
+   is still there to be pointed at; while it shows it reaches a little further, so his bob never slips it from under a
+   still pointer */
+.home-play {
   position: absolute;
-  left: var(--seal-x, 60%);
-  top: var(--seal-y, 70%);
-  display: grid;
-  place-items: center;
-  width: clamp(104px, 9vw, 128px);
-  aspect-ratio: 1;
+  left: 0;
+  top: 0;
+  width: var(--size, 72px);
+  height: var(--size, 72px);
+  margin: calc(var(--size, 72px) / -2) 0 0 calc(var(--size, 72px) / -2);
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--paper);
+  background: none;
   color: var(--line);
-  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent),
-    var(--shadow-float);
-  translate: -50% -50%;
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
   visibility: hidden;
-  transition: transform var(--fast) var(--ease);
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.18s ease-out;
 }
-.home-seal:active {
-  transform: scale(0.96);
+.home-play.on {
+  opacity: 1;
+  transition: none;
 }
-.home-seal-ring,
-.home-seal-core {
-  grid-area: 1 / 1;
+.home-play.on::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
 }
-/* the words turn slowly on their own; a pointer or the keyboard's focus gives them a further push */
-.home-seal-ring {
+/* the mark is what the keyboard's focus shows */
+.home-play:focus-visible {
+  outline: none;
+}
+.home-play svg {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  transition: transform var(--slow) var(--ease);
+  overflow: visible;
 }
-.home-seal-ring svg {
-  display: block;
-  fill: currentColor;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+/* the ring's pencil is the triangle's, as thick as the drawing has it, and a ghost of him stays under the paper */
+.home-play .drawn-ring path {
+  vector-effect: none;
 }
-.home-seal:hover .home-seal-ring,
-.home-seal:focus-visible .home-seal-ring {
-  transform: rotate(72deg);
+.home-play .drawn-first {
+  stroke-width: 2.2px;
 }
-.home-seal-core {
-  display: grid;
-  place-items: center;
-  width: 44%;
-  height: 44%;
-  border-radius: 50%;
-  background: var(--pine);
-  color: var(--paper);
-  transition: transform var(--mid) var(--ease), background-color var(--fast) var(--ease);
+.home-play .drawn-second {
+  stroke-width: 1.4px;
 }
-.home-seal-core svg {
-  width: 36%;
-  height: 36%;
-  translate: 6% 0; /* a play triangle sits left of its box's middle */
+.home-play .drawn-paper {
+  fill-opacity: 0.84;
 }
-.home-seal:hover .home-seal-core,
-.home-seal:focus-visible .home-seal-core {
-  transform: scale(1.1);
-  background: var(--pine-deep);
+.home-play-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
+/* drawn stroke by stroke, once each time it shows */
 @media (prefers-reduced-motion: no-preference) {
-  .home-seal-ring svg {
-    animation: home-seal-turn 26s linear infinite;
+  .home-play.on .drawn-paper {
+    animation: home-play-paper 0.2s ease-out backwards;
+  }
+  .home-play.on :is(.drawn-first, .drawn-second, .home-play-stroke) {
+    animation: home-play-draw 0.26s ease-out backwards;
+  }
+  .home-play.on .drawn-second {
+    animation-duration: 0.24s;
+    animation-delay: 0.08s;
   }
 }
-@keyframes home-seal-turn {
+@keyframes home-play-paper {
+  from {
+    fill-opacity: 0;
+  }
+}
+@keyframes home-play-draw {
+  from {
+    stroke-dasharray: 1 1.2;
+    stroke-dashoffset: 1.1;
+  }
   to {
-    transform: rotate(360deg);
+    stroke-dasharray: 1 1.2;
+    stroke-dashoffset: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-seal,
-  .home-seal-ring,
-  .home-seal-core {
+  .home-play {
     transition: none;
-  }
-  .home-seal:hover .home-seal-ring,
-  .home-seal:focus-visible .home-seal-ring,
-  .home-seal:hover .home-seal-core,
-  .home-seal:focus-visible .home-seal-core {
-    transform: none;
   }
 }
 
@@ -370,7 +374,7 @@
   .home-tools {
     max-width: 34em;
   }
-  /* the island's box is in the page's flow here, so the seal's layer covers the whole hero */
+  /* the island's box is in the page's flow here, so the play mark's layer covers the whole hero */
   .home-over {
     inset: 0;
   }
@@ -399,9 +403,6 @@
   .home-tool-use {
     font-size: 0.9375rem;
   }
-  .home-seal {
-    width: 92px;
-  }
   .home-actions .btn {
     flex: 1 1 auto;
     justify-content: space-between;
@@ -409,10 +410,13 @@
 }
 
 /* ---- the story (Home.tsx, Story.tsx) ---------------------------------------------------------
-   "See for yourself" takes the island out of its box to the whole window, where the film frames it,
-   and sends the nav up out of sight while the story holds the stage. The story's own DOM (the hint,
-   the captions, the chip rail, the card) rides a fixed layer over the canvas, moved with it by the
-   unpin ramp */
+   The play mark takes the island out of its box to the whole window, where the film frames it,
+   and sends the nav up out of sight while the film is open. The story's own DOM (the captions, the chip
+   rail, the card, the film's controls) is on a fixed layer over the canvas, which goes up with it on the
+   way past. The hero is a whole window tall under it at any width, so nothing of the sections shows */
+.home.story {
+  min-height: 100dvh;
+}
 .home.story .home-island {
   position: fixed;
   inset: 0;
@@ -441,28 +445,288 @@
     opacity: 0;
   }
 }
-/* at the very top: the way back to the page and the way past the story, either side of the hint */
-.story-top {
+/* all that dips to paper together */
+.story-picture {
   position: absolute;
-  inset: auto calc(clamp(18px, 2.6vw, 36px) + 12px) calc(clamp(18px, 2.6vw, 36px) + 12px);
+  inset: 0;
+}
+
+/* the film's controls (ui/Film.tsx): play and the chapters' line in the bottom middle, a way out in either corner */
+.film {
+  --edge: calc(clamp(18px, 2.6vw, 36px) + 8px);
+  position: absolute;
+  inset: auto var(--edge) var(--edge);
+  z-index: 30;
+  height: 44px;
+  color: var(--line);
+  opacity: 0;
+  transition: opacity 0.45s ease, bottom 0.4s ease;
+}
+.film.on {
+  opacity: 1;
+  transition-duration: 0.18s, 0.4s;
+}
+.film.on :is(button, .film-bar) {
+  pointer-events: auto;
+}
+html.gg-loading .film {
+  visibility: hidden;
+}
+.film-ways {
+  position: absolute;
+  inset: auto 0 7px;
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  z-index: 10;
 }
-.story-top .btn {
-  pointer-events: auto;
-  background: var(--glass);
+/* each in the play button's ring, drawn long round its words and an arrow: the page's ink on the page's paper, so they read
+   over the island by day and by night, over snow, the pencil and the dark room */
+.film-ways button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 30px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  background: none;
+  color: var(--line);
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 13.5px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
 }
-/* a phone has no room either side of the hint: the two sit together above it */
-@media (max-width: 600px) {
-  .story-top {
-    bottom: calc(clamp(18px, 2.6vw, 36px) + 72px);
-    justify-content: center;
+.film-ways button:first-child {
+  flex-direction: row-reverse;
+}
+.film-ways button:last-child {
+  padding: 0 10px 0 14px;
+}
+.film-ways button:focus-visible {
+  outline: none;
+}
+.film-ways button > span {
+  position: relative;
+}
+.film-ways .drawn-icon {
+  position: relative;
+  width: 16px;
+  height: 16px;
+  transition: transform 0.2s ease;
+}
+.film-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+  stroke-linecap: round;
+}
+.film-ring path {
+  vector-effect: non-scaling-stroke;
+}
+/* no two on the screen the same */
+.film-ways button:last-child .film-ring {
+  transform: rotate(180deg);
+}
+.film-stroke {
+  position: absolute;
+  inset: auto 0 -6px;
+  width: 100%;
+  height: 6px;
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4px;
+  stroke-linecap: round;
+}
+.film-stroke path {
+  stroke-dasharray: 1 1.2;
+  stroke-dashoffset: 1.1;
+  transition: stroke-dashoffset 0.24s ease-out;
+}
+.film-ways button:is(:hover, :focus-visible) .film-stroke path {
+  stroke-dashoffset: 0;
+}
+.film-ways button:is(:hover, :focus-visible):first-child .drawn-icon {
+  transform: translateX(-2px);
+}
+.film-ways button:is(:hover, :focus-visible):last-child .drawn-icon {
+  transform: translateX(2px);
+}
+/* the keyboard is on it: the gold pencil, as round the others */
+.film-ways button:focus-visible :is(.film-ring, .film-stroke) {
+  stroke: #b0913f;
+}
+.film-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  transform: translateX(-50%);
+}
+.film-play {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  transition: transform 0.25s ease;
+}
+.film-play .drawn-icon {
+  width: 19px;
+  height: 19px;
+}
+.film-play .drawn-icon path {
+  stroke-width: 1.7px;
+}
+.film-play .drawn-ring path {
+  stroke-width: 1.2px;
+}
+.film-play:hover,
+.film-play:focus-visible {
+  transform: scale(1.06);
+}
+.film-play:focus-visible {
+  outline: none;
+}
+/* the keyboard is on it: the gold pencil, as round the Roll */
+.film-play:focus-visible .drawn-ink {
+  stroke: #b0913f;
+}
+.film-line {
+  position: relative;
+  width: min(40vw, 520px);
+  height: 44px;
+}
+.film-line svg {
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.3px;
+  stroke-linecap: round;
+}
+.film-line path {
+  vector-effect: non-scaling-stroke;
+}
+.film-line > svg {
+  position: absolute;
+  inset: 16px 0 auto;
+  width: 100%;
+  height: 12px;
+}
+/* the page's paper under the pencil, so it reads over the island and the room */
+.film-line .film-under {
+  stroke: var(--paper);
+  stroke-width: 9px;
+  opacity: 0.8;
+}
+.film-line > .film-gone {
+  stroke-width: 3px;
+  clip-path: inset(-10px calc(100% - var(--at, 0) * 100%) -10px -10px);
+}
+.film-mark {
+  position: absolute;
+  top: 0;
+  width: 30px;
+  height: 44px;
+  margin-left: -15px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.film-mark svg {
+  display: block;
+  width: 8px;
+  height: 20px;
+  margin: 0 auto;
+  stroke-width: 1.7px;
+  transition: transform 0.2s ease;
+}
+.film-mark:hover svg,
+.film-mark:focus-visible svg {
+  transform: scaleY(1.45);
+  stroke-width: 2.4px;
+}
+.film-mark:focus-visible {
+  outline: none;
+}
+.film-mark:focus-visible path:not(.film-under) {
+  stroke: #b0913f;
+}
+.film-at {
+  position: absolute;
+  left: calc(var(--at, 0) * 100%);
+  top: 15px;
+  width: 14px;
+  height: 14px;
+  margin-left: -7px;
+  pointer-events: none;
+}
+/* a finger gets more to press than it sees */
+@media (pointer: coarse) {
+  .film-play::before,
+  .film-ways button::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
+  }
+  .film-mark {
+    width: 40px;
+    margin-left: -20px;
   }
 }
-html.gg-loading .story-top {
-  visibility: hidden !important;
+@media (prefers-reduced-motion: reduce) {
+  .film,
+  .film.on,
+  .film-play,
+  .film-mark svg,
+  .film-ways .drawn-icon,
+  .film-stroke path {
+    transition: none;
+  }
+}
+/* a phone's rail has the bottom edge (overlay.css) until the chips are done: the two ways out are above it, and the
+   line above them */
+@media (max-width: 700px) {
+  .film {
+    inset-inline: 16px;
+    bottom: 112px;
+    height: 83px;
+  }
+  .film.low {
+    bottom: 10px;
+  }
+  .film-ways {
+    bottom: 1px;
+    justify-content: center;
+    gap: 20px;
+  }
+  .film-bar {
+    left: 0;
+    right: 12px;
+    bottom: 39px;
+    transform: none;
+  }
+  .film-line {
+    flex: 1;
+    width: auto;
+  }
 }
 
 /* ---- below the hero: the sections (site/HomeSections.tsx) ---------------------------------- */

@@ -1,6 +1,6 @@
 import { useLayoutEffect, type ReactNode, type RefObject } from 'react';
-import { ArrowUpRight } from '@phosphor-icons/react';
 import Lenis from 'lenis';
+import { ArrowUpRight } from '../ui/Drawn';
 import { links } from './content/links';
 
 // The site's small shared parts: the arrow in its own circle that trails a pill button, the mounted
@@ -9,7 +9,7 @@ import { links } from './content/links';
 
 /** the trailing arrow of a pill button, in its own circle (site.css .btn-ic) */
 export function Arrow({ icon }: { icon?: ReactNode }) {
-  return <span className="btn-ic" aria-hidden="true">{icon ?? <ArrowUpRight weight="regular" />}</span>;
+  return <span className="btn-ic" aria-hidden="true">{icon ?? <ArrowUpRight />}</span>;
 }
 
 /** the site's one call to action: everything happens on the Discord */

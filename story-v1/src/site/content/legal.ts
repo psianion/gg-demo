@@ -46,7 +46,7 @@ export const legalSections: LegalSection[] = [
   section(
     'credits',
     'Credits',
-    'The island is built from CC0 models by KayKit (Kay Lousberg) and Quaternius. Fonts: Bricolage Grotesque and Schibsted Grotesk (SIL Open Font License). Icons: Phosphor (MIT).',
+    'The island is built from CC0 models by KayKit (Kay Lousberg) and Quaternius. Fonts: Bricolage Grotesque and Schibsted Grotesk (SIL Open Font License).',
   ),
   section(
     'contact',

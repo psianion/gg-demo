@@ -1,0 +1,543 @@
+/* The film's last frame (TableFrame.tsx): Table's screen round the island. The colours, the radii and the shadow are the
+   product's own, light by day and dark by night. The map fills the window, and every part of the screen is a card that
+   floats over it, 12 px from the edge. The frame hook (Overlay.tsx) brings each in from its edge and shows the whole */
+.product {
+  --t-panel: #ffffff;
+  --t-panel-3: #ebebeb;
+  --t-line: #e0e0e0;
+  --t-line-strong: #c2c2c2;
+  --t-text: #1b1b1b;
+  --t-text-2: #4d4d4d;
+  --t-text-3: #6b6b6b;
+  --t-on-ink: #ffffff;
+  --t-danger: #b3261e;
+  --t-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 20px -10px rgb(0 0 0 / 0.34);
+  --t-mono: ui-monospace, 'SF Mono', 'Cascadia Mono', Consolas, monospace;
+  --t-edge: 12px;
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  visibility: hidden;
+  font: 400 12px/1.3 var(--font-ui);
+  color: var(--t-text);
+}
+:root.night .product {
+  --t-panel: #333333;
+  --t-panel-3: #4a4a4a;
+  --t-line: #474747;
+  --t-line-strong: #5c5c5c;
+  --t-text: #ececec;
+  --t-text-2: #bdbdbd;
+  --t-text-3: #a6a6a6;
+  --t-on-ink: #1b1b1b;
+  --t-danger: #f08a7e;
+  --t-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 8px 20px -10px rgb(0 0 0 / 0.55);
+}
+.product b {
+  font-weight: 600;
+  font-size: 13px;
+}
+.product h4 {
+  margin: 0;
+  font-weight: 600;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--t-text-3);
+}
+.product i,
+.product em {
+  font-style: normal;
+}
+.product svg {
+  flex: none;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tf-num {
+  font-family: var(--t-mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--t-text-2);
+}
+.tf-card {
+  background: var(--t-panel);
+  border: 1px solid var(--t-line);
+  border-radius: 8px;
+  box-shadow: var(--t-shadow);
+}
+.tf-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid var(--t-line);
+  border-radius: 6px;
+  color: var(--t-text-2);
+}
+.tf-btn.on {
+  border-color: var(--t-text);
+  background: var(--t-text);
+  color: var(--t-on-ink);
+  font-weight: 600;
+}
+.tf-cut {
+  width: 1px;
+  height: 16px;
+  background: var(--t-line);
+}
+
+/* ---- along the top: the scene, the fight, the people */
+.tf-top {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: start;
+}
+.tf-top > * {
+  padding: var(--t-edge);
+}
+.tf-people {
+  justify-self: end;
+}
+.tf-title {
+  justify-self: start;
+}
+.tf-top .tf-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px 0 14px;
+  white-space: nowrap;
+}
+.tf-title b {
+  font-size: 14px;
+}
+.tf-title svg {
+  color: var(--t-text-2);
+}
+.tf-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 11px;
+  border: 1px solid var(--t-line);
+  border-radius: 999px;
+  color: var(--t-text-2);
+}
+.tf-night,
+:root.night .tf-day {
+  display: none;
+}
+:root.night .tf-night {
+  display: inline;
+}
+.tf-first {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 4px;
+  color: var(--t-text-3);
+}
+.tf-first svg {
+  opacity: 0.5;
+}
+.tf-fight .tf-btn + .tf-btn {
+  margin-left: -4px;
+}
+.tf-people .tf-card {
+  gap: 14px;
+  padding-left: 8px;
+}
+.tf-faces {
+  display: flex;
+}
+.tf-faces i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--t-panel);
+  color: #fff;
+  font-weight: 600;
+  font-size: 9.5px;
+}
+.tf-faces i + i {
+  margin-left: -1px;
+}
+.tf-undo {
+  display: flex;
+  gap: 14px;
+  color: var(--t-text-2);
+}
+.tf-undo svg + svg {
+  opacity: 0.38;
+}
+.tf-do {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--t-text-2);
+}
+.tf-do:last-child {
+  padding-right: 6px;
+}
+
+/* ---- the tools, down the left; the one in hand is outlined */
+.tf-tools {
+  position: absolute;
+  left: 0;
+  top: 64px;
+  padding: 0 var(--t-edge);
+}
+.tf-tools .tf-card {
+  display: grid;
+  gap: 4px;
+  width: 44px;
+  padding: 3px;
+}
+.tf-tools span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 36px;
+  border-radius: 6px;
+  color: var(--t-text-2);
+}
+.tf-tools .on {
+  color: var(--t-text);
+  box-shadow: inset 0 0 0 1.5px var(--t-text);
+}
+.tf-tools span:last-child {
+  margin-top: 9px;
+}
+.tf-tools span:last-child::before {
+  content: '';
+  position: absolute;
+  inset: -7px -3px auto;
+  height: 1px;
+  background: var(--t-line);
+}
+.tf-tools sub {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font: 400 8px/1 var(--t-mono);
+  color: var(--t-text-3);
+}
+
+/* ---- the party rail, down the right: hit points as an arc, a ring round whose turn it is, the crown the GM's */
+.tf-party {
+  --disc: 50px;
+  position: absolute;
+  right: 0;
+  top: 64px;
+  display: grid;
+  justify-items: center;
+  gap: 9px;
+  padding: 7px calc(var(--t-edge) + 2px) 7px 7px;
+}
+.tf-disc {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--disc);
+  height: var(--disc);
+  border: 1px solid var(--t-line);
+  border-radius: 50%;
+  background: var(--t-panel);
+  box-shadow: var(--t-shadow);
+}
+.tf-disc.small {
+  width: calc(var(--disc) * 0.8);
+  height: calc(var(--disc) * 0.8);
+}
+.tf-disc svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke: var(--t-panel-3);
+  stroke-width: 2.6;
+}
+.tf-disc .tf-arc {
+  stroke: var(--t-text-2);
+}
+.tf-disc i {
+  display: grid;
+  place-items: center;
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  background: var(--t-panel-3);
+  color: var(--t-text-2);
+  font-weight: 600;
+  font-size: 11px;
+}
+.tf-disc.turn {
+  margin-bottom: 5px;
+}
+.tf-disc.turn {
+  box-shadow: 0 0 0 3px var(--t-panel), 0 0 0 5px var(--t-text), 0 0 0 6px var(--t-panel);
+}
+.tf-disc.gm {
+  margin-top: 14px;
+}
+.tf-disc.gm::before {
+  content: '';
+  position: absolute;
+  top: -13px;
+  width: 28px;
+  height: 1px;
+  background: rgb(255 255 255 / 0.75);
+}
+.tf-disc.gm svg {
+  position: static;
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.75;
+}
+
+/* ---- the dock: the fight, over its row of tabs */
+.tf-bottom {
+  position: absolute;
+  inset: auto 0 0;
+}
+.tf-dock {
+  padding: 8px var(--t-edge) var(--t-edge) 64px;
+}
+/* while the film's controls show (home.css, .film) the dock stands over them; once the film has ended it is folded to its
+   tabs as well, as the product's folds, so the party and the die are clear of it */
+.tf-dock {
+  --lift: calc(clamp(18px, 2.6vw, 36px) + 50px);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.story-stage:has(> .film.on) .tf-dock {
+  transform: translateY(calc(var(--lift) * -1));
+}
+.tf-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.tf-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.tf-zoom svg:last-child {
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ended .tf-fold {
+    grid-template-rows: 0fr;
+  }
+  .ended .tf-zoom svg:last-child {
+    transform: rotate(180deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-dock {
+    transition: none;
+  }
+}
+.tf-body {
+  display: flex;
+  gap: 14px;
+  padding: 12px;
+  border-bottom: 1px solid var(--t-line);
+}
+.tf-round {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  flex: none;
+  width: 98px;
+  border-right: 1px solid var(--t-line);
+}
+.tf-round b {
+  margin-top: 9px;
+}
+.tf-round span:not(.tf-btn) {
+  color: var(--t-text-3);
+  font-size: 11px;
+}
+.tf-round .tf-btn {
+  height: 24px;
+  margin-top: auto;
+  font-size: 11px;
+}
+.tf-order {
+  flex: 1;
+  min-width: 0;
+}
+.tf-order > div {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.tf-turn {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--t-line);
+  border-radius: 8px;
+}
+.tf-turn.on {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--t-text);
+}
+.tf-turn > .tf-num:first-child {
+  justify-self: start;
+  min-width: 38px;
+  padding: 3px 8px;
+  border: 1px solid var(--t-line);
+  border-radius: 6px;
+  color: var(--t-text);
+}
+.tf-turn svg {
+  color: var(--t-text-3);
+}
+.tf-turn b,
+.tf-turn .tf-num:nth-of-type(2),
+.tf-bar {
+  grid-column: 1 / -1;
+}
+.tf-turn b {
+  margin-top: 8px;
+}
+.tf-turn .tf-num:nth-of-type(2) {
+  margin-top: 1px;
+  font-size: 11px;
+}
+.tf-turn.down .tf-num:nth-of-type(2) {
+  color: var(--t-danger);
+}
+.tf-bar {
+  height: 4px;
+  margin-top: 5px;
+  border-radius: 999px;
+  background: var(--t-panel-3);
+}
+.tf-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--t-text-2);
+}
+.tf-tabs {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 44px;
+  padding: 0 6px;
+  color: var(--t-text-2);
+  white-space: nowrap;
+}
+.tf-tabs > span:not(.tf-now, .tf-zoom) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 6px;
+}
+.tf-tabs > .on {
+  color: var(--t-text);
+  box-shadow: inset 0 0 0 1.5px var(--t-text);
+}
+.tf-tabs .tf-num {
+  color: var(--t-text-3);
+}
+.tf-now {
+  margin-left: auto;
+  padding-right: 8px;
+  color: var(--t-text-3);
+}
+.tf-zoom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-right: 8px;
+}
+
+/* ---- a smaller window: the same screen with less on it. First what the people's card can do, then the dock's body (it
+   folds to its tabs, as the product's does), then on a phone the tools, and the tabs are their icons alone */
+@media (max-width: 1240px) {
+  .tf-people .tf-cut,
+  .tf-undo,
+  .tf-do {
+    display: none;
+  }
+  .tf-people .tf-card {
+    padding-right: 8px;
+  }
+}
+@media (max-width: 1100px), (max-height: 740px) {
+  .tf-fold {
+    display: none;
+  }
+  .tf-zoom svg:last-child {
+    transform: rotate(180deg);
+  }
+}
+@media (max-width: 1100px) {
+  .tf-tabs .tf-num,
+  .tf-now {
+    display: none;
+  }
+  .tf-tabs {
+    justify-content: space-between;
+  }
+}
+@media (max-width: 900px) {
+  .tf-tabs em,
+  .tf-zoom,
+  .tf-first {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .tf-tools,
+  .tf-people {
+    display: none;
+  }
+  .tf-top {
+    display: block;
+  }
+  .tf-top > * {
+    width: max-content;
+  }
+  .tf-fight {
+    padding-top: 0;
+  }
+  .tf-party {
+    --disc: 42px;
+    top: 11px;
+    gap: 8px;
+  }
+  .tf-dock {
+    --lift: 89px;
+    padding-left: var(--t-edge);
+  }
+  .tf-tabs > span:not(.tf-now, .tf-zoom) {
+    padding: 0 9px;
+  }
+  .tf-tabs svg {
+    width: 18px;
+    height: 18px;
+  }
+}

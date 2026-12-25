@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Canvas, flushSync, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HERO_FOV, ISLAND_RX, HERO_REST } from '../hero/film/stages/hero.ts';
 import { build as buildKit, readPlan, upload, type Plan } from '../island/kit';
@@ -15,10 +15,10 @@ import { createSky, type Sky } from '../island/sky';
 import { createAct, type Act } from '../island/act';
 import { createFeet, type Feet } from '../island/feet';
 import { pencilNight, setPencilResolution, STROKE_LAYER } from '../hero/film/pencil.ts';
-import { clock, stepClock } from './clock';
+import { clock, film, stepFilm } from './clock';
 import { clamp, lerp, seg, smooth } from './ease';
-import { closer, heroPose, frameDock, placeCamera, type Pose } from './camera';
-import { frameHooks, stats, prm, sceneOut, live as bus, nav } from './bus';
+import { closer, heroPose, frameDock, placeCamera, readPath, type Pose } from './camera';
+import { frameHooks, goblin, stats, prm, sceneOut, live as bus, nav, stage } from './bus';
 import { actions, chipOf, saved } from './state';
 
 const DEG = Math.PI / 180;
@@ -140,8 +140,11 @@ function kitHeroScene(gl: THREE.WebGLRenderer, plan: Plan, move: Dolly, since: n
   };
 }
 
-function StageScene() {
-  const { camera, size, gl } = useThree();
+/** Whether a homepage has the stage (resident.tsx says), and what the scene does when that changes */
+export interface Hold { parked: boolean; turn: null | (() => void) }
+
+function StageScene({ hold }: { hold: Hold }) {
+  const { camera, size, gl, get, frameloop } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
   const F = useRef<Pose | null>(null); // the hero's own framing, for this window
   const kitDock = useRef<Pose | null>(null); // where docking leaves the camera: the film's dock framing of the kit island
@@ -159,6 +162,7 @@ function StageScene() {
   useEffect(() => {
     bus.effective = (u) => kit.current?.chips?.effective(u) ?? null;
     if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__stage = { camera, gl, clock, prm };
+    if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__film = film;
     return () => {
       bus.effective = null;
     };
@@ -172,7 +176,7 @@ function StageScene() {
   useEffect(() => {
     let on = true;
     const mixers: THREE.AnimationMixer[] = [];
-    const made = Promise.all([readPlan(), fetch('/models/kit/hero_dolly.json').then((r) => r.json() as Promise<Dolly>)])
+    const made = Promise.all([readPlan(), fetch('/models/kit/hero_dolly.json').then((r) => r.json() as Promise<Dolly>), readPath()])
       .then(([plan, move]) => {
         if (!on) return;
         const k = kitHeroScene(gl, plan, move, live.current.t);
@@ -292,8 +296,9 @@ function StageScene() {
     };
   }, [camera, gl]);
 
-  // ---- resize: every framing is solved here, never per frame
-  useEffect(() => {
+  // ---- resize: every framing is solved here, never per frame. In the same step as the size itself, so a stage that
+  // wakes in a window of another size is framed for it in its first picture
+  useLayoutEffect(() => {
     F.current = heroPose(size.width, size.height);
     kitDock.current = frameDock(size.width / Math.max(1, size.height), KIT_RIM);
     cam.fov = HERO_FOV;
@@ -304,6 +309,35 @@ function StageScene() {
     setPencilResolution(size.width, size.height);
   }, [size.width, size.height, cam]);
 
+  // ---- parked while no homepage has it: no frame runs. Woken, it draws one frame there and then, at the size of the
+  // box it is in now, so the returning page's first picture has the island in it
+  useLayoutEffect(() => {
+    const still = () => {
+      get().setFrameloop('never');
+      get().internal.frames = 0;
+    };
+    hold.turn = () => {
+      const k = kit.current;
+      if (hold.parked) {
+        // a take he was on ends here, so the look that was clicked is the one the next page is in
+        k?.chips?.settle();
+        return still();
+      }
+      // left before it was painted, and the models have come in since: there is nothing left to draw it for
+      if (k?.loaded && sceneOut.painted < 1) k.skip = true;
+      const box = gl.domElement.closest<HTMLElement>('.stage-canvas')!;
+      const W = box.offsetWidth, H = box.offsetHeight, was = get().size;
+      if (W && H && (W !== was.width || H !== was.height)) flushSync(() => get().setSize(W, H, was.top, was.left));
+      get().advance(get().clock.elapsedTime + 1 / 60);
+      get().setFrameloop('always');
+    };
+    // (the canvas starts its loop again whenever it takes a new size)
+    if (hold.parked && frameloop !== 'never') still();
+    return () => {
+      hold.turn = null;
+    };
+  }, [hold, gl, get, frameloop]);
+
   // the load gate (review 2): fonts in, the kit's plan and models in, then three drawn frames — the story
   // holds the scroll until `gg-ready`
   useEffect(() => {
@@ -312,6 +346,7 @@ function StageScene() {
     const h = () => {
       if (done || stats.frames < need) return;
       done = true;
+      stage.ready = true;
       window.dispatchEvent(new Event('gg-ready'));
     };
     let need = Infinity;
@@ -339,7 +374,7 @@ function StageScene() {
     const L = live.current;
     const f = F.current;
     if (!f) return;
-    stepClock(dt);
+    stepFilm(dt, kit.current);
     const u = clock.u;
     L.t += dt;
     const reduced = prm.reduced;
@@ -372,7 +407,7 @@ function StageScene() {
     const hero = kit.current;
     // where the performance is (act.ts): what is acted is read there; the camera and the page stay with u
     const act = hero?.act ?? null;
-    const pu = act && hero?.table && hero.chips ? act.at(u, dt, actions.story && !reduced, hero.table.gate(), hero.chips.passed()) : u;
+    const pu = act ? act.at(u, actions.story && !reduced) : u;
     const ip = Math.min(pu, ROOM_U);
     if (hero) {
       docked = hero.dock?.at(u, pu, act) ?? null;
@@ -402,7 +437,7 @@ function StageScene() {
       // from that dock framing; held at 13 after it
       hero.table?.at(iu, dt, reduced, ip, act);
       if (hero.table && u > 8) hero.table.camera(iu, p, cam.aspect, p);
-      // then in on each act and back out (camera.ts)
+      // then the story's own path over all of it (camera.ts)
       closer(iu, p, cam.aspect, KIT_SCALE, E.near);
       // everyone has posed him for this frame: his bound over whatever the performance skipped
       act?.settle(dt, actions.story && !reduced);
@@ -578,6 +613,19 @@ function StageScene() {
       }
     }
 
+    // where the goblin is on the screen, as he was just drawn: his body is from 0.1 under his feet to 1.2 over them
+    const him = k && !inside && sceneOut.painted === 1 ? k.chips?.goblin.node : null;
+    if (him) {
+      him.getWorldPosition(tmpPos);
+      const m = him.getWorldScale(tmpLook).y;
+      tmpLook.copy(tmpPos).setY(tmpPos.y + 1.2 * m).project(cam);
+      const top = tmpLook.y;
+      tmpLook.copy(tmpPos).setY(tmpPos.y - 0.1 * m).project(cam);
+      const foot = tmpLook.y;
+      tmpPos.setY(tmpPos.y + 0.55 * m).project(cam);
+      goblin.at = { x: tmpPos.x, y: tmpPos.y, tall: (top - foot) / 2 };
+    } else goblin.at = null;
+
     for (const h of frameHooks) h(u, dt);
     stats.frames++;
   }, 1);
@@ -590,7 +638,7 @@ function roomDip(u: number) {
   return Math.min(clamp(Math.abs(u - 13.25) / 0.18), clamp(Math.abs(u - 16.65) / 0.18));
 }
 
-export default function Stage() {
+export default function Stage({ hold }: { hold: Hold }) {
   return (
     <Canvas
       className="stage-canvas"
@@ -602,7 +650,7 @@ export default function Stage() {
       gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
       camera={{ fov: HERO_FOV, near: 0.1, far: 200, position: [0, 5, -9] }}
     >
-      <StageScene />
+      <StageScene hold={hold} />
     </Canvas>
   );
 }

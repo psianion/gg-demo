@@ -395,52 +395,80 @@ a:hover .mount img,
   display: flex;
   justify-content: center;
 }
-/* the island's weather, a little of it, in the band behind the nav: a light drizzle, or flakes (styles.css :root.rain,
-   .snow). Fades out below the band; off under reduced motion */
-.site-header::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 -24px;
-  z-index: -1;
+/* the rain and the snow over the page (fall.ts): canvases of the window's own size, under everything on the page and a few
+   flakes in front of it all. Over the homepage's island the fall is in a layer of its own, above the island and under the
+   words, which has the island's box (home.css .home-island); each layer is cut to its part of the page, so the two are one */
+.fall,
+.fall-front {
+  position: fixed;
+  left: 0;
+  top: 0;
+  height: 100%;
   pointer-events: none;
+}
+.fall-front {
+  z-index: 60;
+}
+.fall-back {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 0;
+  z-index: -2;
+}
+/* and what it does where it lands (lands.ts): the snow that lies on the edges, in the page, or in the window with the nav;
+   and over them the splashes and the snow shaken off. All of it over the page and under the nav and the menu */
+.fall-lies {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 28;
+  pointer-events: none;
+  transition: opacity var(--fast) var(--ease), visibility 0s;
+}
+.fall-lies.on-nav {
+  position: fixed;
+}
+.fall-lies.off {
   opacity: 0;
-  transition: opacity var(--slow) var(--ease);
-  -webkit-mask-image: linear-gradient(#000 40%, transparent);
-  mask-image: linear-gradient(#000 40%, transparent);
+  visibility: hidden;
+  transition: opacity var(--fast) var(--ease), visibility 0s var(--fast);
 }
-:root.rain .site-header::before {
-  opacity: 0.5;
-  background-image:
-    repeating-linear-gradient(104deg, transparent 0 22px, color-mix(in srgb, #6f8bab 70%, transparent) 22px 23px, transparent 23px 61px),
-    repeating-linear-gradient(104deg, transparent 0 37px, color-mix(in srgb, #6f8bab 45%, transparent) 37px 38px, transparent 38px 89px);
-  background-size: 61px 18px, 89px 26px;
-  animation: header-drizzle 0.9s linear infinite;
+.fall-lies canvas {
+  position: absolute;
 }
-:root.snow .site-header::before {
-  opacity: 0.8;
-  background-image:
-    radial-gradient(circle at 20% 30%, #f4f7fb 0 1.6px, transparent 2.2px),
-    radial-gradient(circle at 70% 60%, color-mix(in srgb, #dfe7f1 80%, transparent) 0 1.2px, transparent 1.8px);
-  background-size: 73px 41px, 47px 53px;
-  animation: header-flakes 7s linear infinite;
+.fall-lies .fall-in {
+  animation: fall-in var(--mid) var(--ease);
 }
-:root.snow:not(.night) .site-header::before {
-  filter: drop-shadow(0 0 0.5px #9aa8bd);
-}
-@keyframes header-drizzle {
-  to {
-    background-position: -4px 18px, -6px 26px;
+@keyframes fall-in {
+  from {
+    opacity: 0;
   }
 }
-@keyframes header-flakes {
-  to {
-    background-position: 30px 41px, -20px 106px;
-  }
+.fall-quick {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 29;
+  height: 100%;
+  pointer-events: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  :root.rain .site-header::before,
-  :root.snow .site-header::before {
-    display: none;
+.home-fall {
+  position: absolute;
+  inset: var(--header-h) 0 0;
+  clip-path: inset(0);
+  pointer-events: none;
+}
+/* the island's box is in the page's flow here: this one comes after it and is drawn back up over it */
+@media (max-width: 1023.98px) {
+  .home-fall {
+    --h: clamp(300px, 92vw, 620px);
+    position: relative;
+    inset: auto;
+    order: 1;
+    height: var(--h);
+    margin-top: calc(-1 * var(--h));
   }
 }
 .pill-nav {
@@ -752,8 +780,7 @@ a:hover .mount img,
   line-height: 1.35;
   letter-spacing: -0.015em;
 }
-/* the rings are the homepage chips' (home.css .home-chip-ring), smaller: a drawn double line, and a gold band on
-   a switch that is on. The two that leave the site stand a little apart */
+/* the icons are the homepage chips' (ui/Drawn.tsx), smaller. The two that leave the site stand a little apart */
 .foot-chips {
   display: flex;
   justify-content: flex-end;
@@ -761,6 +788,7 @@ a:hover .mount img,
   gap: 14px;
 }
 .foot-chip {
+  position: relative;
   display: grid;
   place-items: center;
   flex: none;
@@ -769,11 +797,10 @@ a:hover .mount img,
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--paper);
-  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent);
+  background: none;
   color: var(--line);
   cursor: pointer;
-  transition: box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease), color var(--fast) var(--ease);
+  transition: transform var(--fast) var(--ease), color var(--fast) var(--ease);
 }
 .foot-chip:hover {
   transform: scale(1.06);
@@ -781,12 +808,13 @@ a:hover .mount img,
 .foot-chip:focus-visible {
   outline-offset: 7px;
 }
-.foot-chip[aria-pressed='true'] {
-  box-shadow: 0 0 0 1.5px var(--line), 0 0 0 4px #b0913f, 0 0 0 5.5px var(--line);
+.foot-chip .drawn-icon {
+  width: 26px;
+  height: 26px;
 }
-.foot-chip .glyph {
-  width: 24px;
-  height: 24px;
+a.foot-chip .drawn-icon {
+  width: 22px;
+  height: 22px;
 }
 .foot-away {
   margin-left: 14px;
@@ -805,7 +833,7 @@ a.foot-chip:hover {
     grid-column: 5 / -1;
   }
 }
-/* as the homepage's rows do at this width, it stacks: the name, the links, the rings, then the license */
+/* as the homepage's rows do at this width, it stacks: the name, the links, the icons, then the license */
 @media (max-width: 900px) {
   .foot {
     row-gap: 28px;
