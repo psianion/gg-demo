@@ -8,7 +8,7 @@ export interface LegalSection {
   sample: boolean;
 }
 
-export const LEGAL_UPDATED = 'December 23, 2026';
+export const LEGAL_UPDATED = 'December 26, 2026';
 
 export const legalLead =
   'Good Goblin is a set of tools I built for my own game nights and open-sourced for yours. It’s free, it isn’t for sale, and it runs on your own machine. This page says what that means.';
@@ -30,7 +30,7 @@ export const legalSections: LegalSection[] = [
   section(
     'data',
     'Your data',
-    'This site keeps no data about you: no accounts, no cookies, no analytics, no trackers. It only remembers your Light and Weather choice, in your own browser.',
+    'This site keeps no data about you: no accounts, no analytics, no trackers. During the beta, Cloudflare sets one cookie for security. The site only remembers your Light and Weather choice, in your own browser.',
     'The tools run on your computer and send nothing to us. What your table and Familiar store, including Discord names for players who sign in, stays in the copy you host.',
   ),
   section(
