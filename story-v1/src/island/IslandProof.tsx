@@ -2,6 +2,9 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { build, PLAY, PROOF, STAIN, type Built } from './kit';
+// this page's own two pictures, kept beside it so a production build leaves them out with it
+import blenderTabletop from './proof/blender_tabletop.jpg';
+import tableWood from './proof/table_wood.jpg';
 
 // ?island=1 — the kit island on its own. Without &proof=1 it is a plain hero view (afloat, turning to the
 // pointer); with it, step 1's match view: the Blender tabletop camera, nothing moving, and "B" lays the
@@ -37,7 +40,7 @@ function Scene({ onStats, hover }: { onStats: (text: string) => void; hover: { c
       mixers.current = made;
       setIsland(built);
     });
-    new THREE.TextureLoader().load('/models/table_wood.jpg', (t) => {
+    new THREE.TextureLoader().load(tableWood, (t) => {
       t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set((PROOF ? 80 : 400) / 41, (PROOF ? 56 : 400) / 41);
@@ -187,7 +190,7 @@ export default function IslandProof() {
         </Canvas>
         {blender && (
           <img
-            src="/models/blender_tabletop.jpg"
+            src={blenderTabletop}
             alt="The same frame rendered in Blender"
             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }}
           />
