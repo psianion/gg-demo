@@ -12,7 +12,7 @@ import { themeSettle } from './site/theme';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// THE STORY ON THE HOMEPAGE: the film's machinery from App.tsx, mounted by Home once "See for yourself" has
+// THE STORY ON THE HOMEPAGE: the film's machinery from App.tsx, mounted by Home once the play mark has
 // carried the island to the film's framing, and gone again with "Back to the page" or a route change.
 //
 // A track below the hero makes the scroll for it: the hero and the track together run S_MAX viewports of
@@ -39,6 +39,7 @@ export default function Story({
   island,
   ready,
   onBack,
+  onPast,
 }: {
   /** the hero section, the first stretch of the story's scroll */
   home: RefObject<HTMLElement | null>;
@@ -48,6 +49,8 @@ export default function Story({
    *  value: a value that changed mid-story would run the effect below again and send the island back to its start */
   ready: RefObject<boolean>;
   onBack: () => void;
+  /** the stage has left the top of the window: Home folds the story away */
+  onPast: () => void;
 }) {
   const track = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLDivElement>(null);
@@ -71,6 +74,7 @@ export default function Story({
 
     // raw scroll (units) drives the unpin, so the stage and the sections can never drift apart; the canvas
     // runs on the damped u. The nav is away while the stage is pinned and comes back as it leaves
+    let past = false;
     const onScroll = () => {
       const raw = window.scrollY / vh();
       const lift = stageLift(raw);
@@ -80,6 +84,15 @@ export default function Story({
       nav.raw = raw;
       nav.stageVisible = lift < 1.02;
       root.classList.toggle('story-pinned', lift <= 0);
+      // a wheel or a finger that takes the skip over ends it
+      if (nav.jumping && lenis && !(lenis.isScrolling === 'smooth' && lenis.userData.skip)) nav.jumping = false;
+      if (!nav.jumping && lift * vh() > vh() - 1) fold();
+    };
+    // past the end, once (what the fold does to the scroll may call back here)
+    const fold = () => {
+      if (past) return;
+      past = true;
+      onPast();
     };
     const offLenis = lenis?.on('scroll', onScroll);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -97,14 +110,18 @@ export default function Story({
     // Skip to the site
     skip.current = () => {
       const y = AFTER * vh();
-      nav.jumping = true;
       if (lenis) {
         lenis.start();
-        lenis.scrollTo(y, { duration: 1.5, easing: easeInOut, force: true, onComplete: () => (nav.jumping = false) });
+        nav.jumping = true;
+        const onComplete = () => {
+          nav.jumping = false;
+          fold();
+        };
+        lenis.scrollTo(y, { duration: 1.5, easing: easeInOut, force: true, userData: { skip: true }, onComplete });
         return;
       }
       window.scrollTo(0, y);
-      nav.jumping = false;
+      fold();
     };
 
     // the story's track to u

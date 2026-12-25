@@ -14,6 +14,8 @@ export const nav = {
   stageVisible: true,
   jumping: false,
 };
+/** the stage has been ready once (its gg-ready event), and stays so for the rest of the page load */
+export const stage = { ready: false };
 
 /** the kit island's view of the toggles, for the rail (set by the stage; null till its chips are in) */
 export const live = {
@@ -45,3 +47,6 @@ export const table = {
 /** Beats 4 and 5 (island/room.ts): how far the room's paint has crossed a point of the window (-1 to 1 across and
  *  up), 0 for the pencil's paper to 1 for the painted room, for the captions over it (Overlay.tsx) */
 export const room = { painted: null as null | ((x: number, y: number) => number) };
+/** where the goblin is on the stage, for the play mark on him (Home.tsx): the middle of his body (-1 to 1 across and
+ *  up) and how tall he is, as a share of the stage's height; null until he is painted, and while the room has the stage */
+export const goblin = { at: null as null | { x: number; y: number; tall: number } };

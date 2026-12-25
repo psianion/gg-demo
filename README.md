@@ -19,7 +19,7 @@ npm run dev     # http://127.0.0.1:5181
 
 In `story-v1/src/`:
 
-- `Home.tsx`: the homepage hero. `Story.tsx`: the scroll story, loaded when the visitor clicks "See for yourself".
+- `Home.tsx`: the homepage hero. `Story.tsx`: the scroll story, loaded when the visitor clicks the play mark on the goblin.
 - `island/`: the 3D island and each part of the story on it (docking, chips, table, room).
 - `stage/`: the canvas, the camera and the visitor's choices. The story runs on one scroll value, `u`, from 0 to 18.
 - `hero/film/`: the pencil lines the island is drawn with, and the hero's camera framing.

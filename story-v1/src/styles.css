@@ -101,6 +101,11 @@ body::before {
   will-change: transform;
   z-index: 0;
 }
+/* the stage's own box, which the homepage takes in and gives back (stage/resident.tsx) */
+.stage-host {
+  position: absolute;
+  inset: 0;
+}
 /* a transformed parent makes the hero's fixed children stage-relative — intended */
 .stage-canvas {
   position: absolute !important;

@@ -123,8 +123,7 @@
   }
 }
 
-/* "See for yourself": a round seal on the island's near rim (Home.tsx places it and the curtain draws it
-   back with the island), its words turning about a pine core. The ring is the chips' drawn ring */
+/* the layer over the island that holds the play mark; the curtain draws it back with the island */
 .home-over {
   position: absolute;
   inset: var(--header-h) 0 0;
@@ -135,94 +134,88 @@
 .home.story .home-over {
   display: none;
 }
-.home-seal {
+/* the play mark on the goblin (Home.tsx moves it with him, by transform alone, and says when it shows). Out of sight it
+   is still there to be pointed at; while it shows it reaches a little further, so his bob never slips it from under a
+   still pointer */
+.home-play {
   position: absolute;
-  left: var(--seal-x, 60%);
-  top: var(--seal-y, 70%);
-  display: grid;
-  place-items: center;
-  width: clamp(104px, 9vw, 128px);
-  aspect-ratio: 1;
+  left: 0;
+  top: 0;
+  width: var(--size, 72px);
+  height: var(--size, 72px);
+  margin: calc(var(--size, 72px) / -2) 0 0 calc(var(--size, 72px) / -2);
   padding: 0;
   border: 0;
   border-radius: 50%;
-  background: var(--paper);
+  background: none;
   color: var(--line);
-  box-shadow: 0 0 0 1.5px var(--line), 1px 0.5px 0 1.5px color-mix(in srgb, var(--line) 35%, transparent),
-    var(--shadow-float);
-  translate: -50% -50%;
   cursor: pointer;
   pointer-events: auto;
   opacity: 0;
   visibility: hidden;
-  transition: transform var(--fast) var(--ease);
+  will-change: transform;
+  -webkit-tap-highlight-color: transparent;
+  transition: opacity 0.18s ease-out;
 }
-.home-seal:active {
-  transform: scale(0.96);
+.home-play.on {
+  opacity: 1;
+  transition: none;
 }
-.home-seal-ring,
-.home-seal-core {
-  grid-area: 1 / 1;
+.home-play.on::before {
+  content: '';
+  position: absolute;
+  inset: -12%;
+  border-radius: 50%;
 }
-/* the words turn slowly on their own; a pointer or the keyboard's focus gives them a further push */
-.home-seal-ring {
+/* the mark is what the keyboard's focus shows */
+.home-play:focus-visible {
+  outline: none;
+}
+.home-play svg {
+  position: relative;
+  display: block;
   width: 100%;
   height: 100%;
-  transition: transform var(--slow) var(--ease);
+  overflow: visible;
 }
-.home-seal-ring svg {
-  display: block;
-  fill: currentColor;
-  font-family: var(--font-display);
-  font-weight: 500;
-  font-size: 12px;
-  letter-spacing: 0.04em;
+/* a ghost of him stays under the paper */
+.home-play-paper {
+  fill: var(--paper);
+  fill-opacity: 0.84;
 }
-.home-seal:hover .home-seal-ring,
-.home-seal:focus-visible .home-seal-ring {
-  transform: rotate(72deg);
+.home-play-stroke {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.home-seal-core {
-  display: grid;
-  place-items: center;
-  width: 44%;
-  height: 44%;
-  border-radius: 50%;
-  background: var(--pine);
-  color: var(--paper);
-  transition: transform var(--mid) var(--ease), background-color var(--fast) var(--ease);
-}
-.home-seal-core svg {
-  width: 36%;
-  height: 36%;
-  translate: 6% 0; /* a play triangle sits left of its box's middle */
-}
-.home-seal:hover .home-seal-core,
-.home-seal:focus-visible .home-seal-core {
-  transform: scale(1.1);
-  background: var(--pine-deep);
-}
+/* drawn stroke by stroke, once each time it shows */
 @media (prefers-reduced-motion: no-preference) {
-  .home-seal-ring svg {
-    animation: home-seal-turn 26s linear infinite;
+  .home-play.on .home-play-paper {
+    animation: home-play-paper 0.2s ease-out backwards;
+  }
+  .home-play.on .home-play-stroke {
+    animation: home-play-draw 0.1s ease-out backwards;
   }
 }
-@keyframes home-seal-turn {
+@keyframes home-play-paper {
+  from {
+    fill-opacity: 0;
+  }
+}
+@keyframes home-play-draw {
+  from {
+    stroke-dasharray: 1 1.2;
+    stroke-dashoffset: 1.1;
+  }
   to {
-    transform: rotate(360deg);
+    stroke-dasharray: 1 1.2;
+    stroke-dashoffset: 0;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .home-seal,
-  .home-seal-ring,
-  .home-seal-core {
+  .home-play {
     transition: none;
-  }
-  .home-seal:hover .home-seal-ring,
-  .home-seal:focus-visible .home-seal-ring,
-  .home-seal:hover .home-seal-core,
-  .home-seal:focus-visible .home-seal-core {
-    transform: none;
   }
 }
 
@@ -370,7 +363,7 @@
   .home-tools {
     max-width: 34em;
   }
-  /* the island's box is in the page's flow here, so the seal's layer covers the whole hero */
+  /* the island's box is in the page's flow here, so the play mark's layer covers the whole hero */
   .home-over {
     inset: 0;
   }
@@ -399,9 +392,6 @@
   .home-tool-use {
     font-size: 0.9375rem;
   }
-  .home-seal {
-    width: 92px;
-  }
   .home-actions .btn {
     flex: 1 1 auto;
     justify-content: space-between;
@@ -409,7 +399,7 @@
 }
 
 /* ---- the story (Home.tsx, Story.tsx) ---------------------------------------------------------
-   "See for yourself" takes the island out of its box to the whole window, where the film frames it,
+   The play mark takes the island out of its box to the whole window, where the film frames it,
    and sends the nav up out of sight while the story holds the stage. The story's own DOM (the hint,
    the captions, the chip rail, the card) rides a fixed layer over the canvas, moved with it by the
    unpin ramp */
