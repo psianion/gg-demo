@@ -7,6 +7,7 @@ import type { Fx } from './fx';
 import type { Built } from './kit';
 import { gust, hinge, HINGED, LIFE, random, seedOf, SKY, WIND } from './life';
 import { ride, seats } from './meadow';
+import { breathe } from '../stage/slices';
 
 // THE CAMP ANSWERS, and lives a little of its own. Two things are here:
 //
@@ -146,6 +147,7 @@ export async function createCamp(built: Built, dock: Dock, fx: Fx, lamp: THREE.P
   const sag = { a: 0, v: 0 };
 
   // ---------------------------------------------------------------------------------------------------------------
+  await breathe();
   // the caps of snow (kit.ts places them, one mesh): each facet grows from its own middle, in an order of its own, till they
   // meet; on a part that swings they swing with it
   const capped = { uCap: { value: 0 } };
@@ -185,6 +187,7 @@ export async function createCamp(built: Built, dock: Dock, fx: Fx, lamp: THREE.P
     material.customProgramCacheKey = () => `${key.call(material)}|cap`;
   }
 
+  await breathe();
   // ---- the puddles: level water, a little of the sky in it and rings where drops fall. One mesh; each spreads from its
   // middle, once the paint is there
   const pool = { uPool: { value: 0 }, uSkyIn: { value: sky }, uTime: LIFE.uTime, uLife: LIFE.uLife, uRain: { value: 0 } };

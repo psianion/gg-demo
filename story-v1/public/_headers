@@ -1,4 +1,10 @@
 # Files under /assets/ carry a hash of their contents in their names, so a name never changes what it
-# holds: browsers may keep them for good. Everything else is checked with the server on each visit.
+# holds: browsers may keep them for good. The models and the art are asked for by addresses that carry a hash
+# of theirs (src/kept.ts), so they may too: a request under these two that does not would be kept as it is
+# for a year. Everything else is checked with the server on each visit.
 /assets/*
+  Cache-Control: public, max-age=31536000, immutable
+/models/*
+  Cache-Control: public, max-age=31536000, immutable
+/art/*
   Cache-Control: public, max-age=31536000, immutable

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { batch, figure, painted, place, plant, sown, upload, type Apart, type Built, type Plan } from './kit';
+import { batch, figure, painted, place, plant, sown, type Apart, type Built, type Plan } from './kit';
+import { ready, upload } from './ready';
 import { GLOW, MON_CLIPS, type Chips } from './chips';
 import { worth, type Act } from './act';
 import { Cues } from './fx';
@@ -12,6 +13,8 @@ import { pageColour } from '../site/theme';
 import { clock } from '../stage/clock';
 import { table as bridge } from '../stage/bus';
 import { lerp, seg, smooth, smoother } from '../stage/ease';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 import type { Pose } from '../stage/camera';
 
 // THE TABLE (Beat 3, u 8 to 13). The party runs in as the goblin dives into the sack the skeletons came from; the
@@ -84,10 +87,20 @@ export interface TableFile {
 }
 
 export const readTable = async () => {
-  const file = (await fetch(`${KIT}table.json`).then((r) => r.json())) as TableFile;
+  const file = (await fetch(kept(`${KIT}table.json`)).then((r) => r.json())) as TableFile;
   file.table.land.pieces.push(...sown(file.table.land.meadow));
   return file;
 };
+
+/** Its materials learn the freeze's pencil, but for what is in `skip`. */
+export function pencil(o: THREE.Object3D, skip: THREE.Object3D[] = []) {
+  o.traverse((c) => {
+    const mesh = c as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (let p: THREE.Object3D | null = c; p; p = p.parent) if (skip.includes(p)) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) pencilOn(m);
+  });
+}
 
 /** What the kit must merge apart for the beat (kit.ts batch): the pieces the land clears. */
 export function apartOf(file: TableFile): Apart {
@@ -104,7 +117,7 @@ export interface Table {
    *  The beat's other calls (still, grey, after) are given p. `play`: its clock. Where it has put p somewhere without
    *  playing there, whoever is on the table hops over, and the die is not thrown for it: it has been */
   at(u: number, dt: number, reduced: boolean, p?: number, play?: Act | null): void;
-  /** the performance may not pass this u yet: the die is still to be thrown */
+  /** the performance may not pass this u yet: the party is still to come in, or the die to be thrown */
   gate(): number;
   /** the party, once loaded: figures act.ts keeps from snapping */
   figures(): THREE.Object3D[];
@@ -127,7 +140,7 @@ export interface Table {
   alive(u: number, dt: number, on: boolean, look: { rain: number; snow: number } | null, cam: THREE.Camera): void;
   /** the pencil's own lines, over the frame just drawn (the freeze only) */
   ink(gl: THREE.WebGLRenderer, cam: THREE.Camera): void;
-  /** the party, the land, its dressing and the die: loaded once, after the entrance; their shaders warmed */
+  /** the party, the land, its dressing and the die: loaded once, when the visitor reaches for the film, and got ready (ready.ts) */
   load(gl: THREE.WebGLRenderer, scene: THREE.Scene, cam: THREE.Camera): Promise<void>;
   loaded: boolean;
 }
@@ -465,13 +478,6 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
 
   // ---- the pencil goes on everything the island has now (the fire's embers included) but the goblin and what he
   // carries; what comes later is given it as it arrives. Before the first frame, so no shader is built twice
-  const pencil = (o: THREE.Object3D, skip: THREE.Object3D[] = []) =>
-    o.traverse((c) => {
-      const mesh = c as THREE.Mesh;
-      if (!mesh.isMesh) return;
-      for (let p: THREE.Object3D | null = c; p; p = p.parent) if (skip.includes(p)) return;
-      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) pencilOn(m);
-    });
   pencil(root, [goblin]);
   // what draws itself has no pencil: it is put away in the freeze. The fire's embers and smoke draw their own
   // (fire.ts), from the same uniforms, so they hold still in it
@@ -491,6 +497,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     /** seconds its idle has run on by itself, at a pace of its own and from a place of its own in it */
     idle(): number };
   const party: Member[] = [];
+  let missing = false; // they could not be loaded: the film goes on without them
   const figures: THREE.Object3D[] = [];
   let land: THREE.Mesh | null = null;
   let dressing: THREE.Group | null = null;
@@ -815,6 +822,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     const inks = { rise: inkMaterial('rise'), grow: inkMaterial('grow'), life: inkMaterial('life'), plain: inkMaterial('plain'), smooth: inkMaterial('smooth'), mask: inkMaterial('mask') };
     const cuts = new Map<string, THREE.Material>();
     let rt: THREE.WebGLRenderTarget | null = null;
+    const seen = new THREE.WebGLRenderTarget(1, 1);
     const quad = new THREE.Mesh(
       new THREE.PlaneGeometry(2, 2),
       new THREE.ShaderMaterial({
@@ -829,7 +837,21 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
     const size2 = new THREE.Vector2(), clear = new THREE.Color();
     const swapped: { mesh: THREE.Mesh; material: THREE.Material | THREE.Material[] }[] = [];
     const hidden: THREE.Object3D[] = [];
-    return (gl: THREE.WebGLRenderer, cam: THREE.Camera, amount: number) => {
+    /** what a mesh is drawn with for its turn and depth; null for one that is left out */
+    const inked = (mesh: THREE.Mesh): THREE.Material | null => {
+      const m = mesh.material as THREE.Material, g = mesh.geometry;
+      // what draws itself has no turn or depth to give, a lens is seen through, and the low grass outlined blade by blade is a scribble
+      if ((m as THREE.ShaderMaterial).isShaderMaterial || mesh.userData.lens || mesh.userData.apart === 'low') return null;
+      if (leafy(m)) {
+        const kind = g.getAttribute('pop') ? 'grow' : 'life';
+        if (!cuts.has(kind)) cuts.set(kind, inkMaterial(kind, (m as THREE.MeshStandardMaterial).map!));
+        return cuts.get(kind)!;
+      }
+      let marked = false;
+      for (let p: THREE.Object3D | null = mesh; p && !marked; p = p.parent) marked = p === goblin || p === die;
+      return marked || boned(m) ? inks.mask : g.getAttribute('_rise') ? inks.rise : g.getAttribute('pop') ? inks.grow : g.getAttribute('life') ? inks.life : m.userData.figure ? inks.smooth : inks.plain;
+    };
+    const draw = (gl: THREE.WebGLRenderer, cam: THREE.Camera, amount: number) => {
       gl.getDrawingBufferSize(size2);
       if (!rt || rt.width !== size2.x || rt.height !== size2.y) {
         rt?.dispose();
@@ -838,27 +860,17 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       // every mesh of the island in its turn and depth, the goblin and the die marked
       swapped.length = 0;
       hidden.length = 0;
-      const colour = [goblin, ...(die ? [die] : [])];
       root.traverse((o) => {
         const mesh = o as THREE.Mesh;
         if (!mesh.isMesh) return;
-        if ((mesh.material as THREE.ShaderMaterial).isShaderMaterial || mesh.userData.lens || mesh.userData.apart === 'low') {
-          // what draws itself has no turn or depth to give, a lens is seen through, and the low grass outlined blade by blade is a scribble
+        const m = inked(mesh);
+        if (!m) {
           if (mesh.visible) hidden.push(mesh);
           mesh.visible = false;
           return;
         }
-        let marked = false;
-        for (let p: THREE.Object3D | null = o; p && !marked; p = p.parent) marked = colour.includes(p);
         swapped.push({ mesh, material: mesh.material });
-        const g = mesh.geometry;
-        if (leafy(mesh.material as THREE.Material)) {
-          const kind = g.getAttribute('pop') ? 'grow' : 'life';
-          if (!cuts.has(kind)) cuts.set(kind, inkMaterial(kind, (mesh.material as THREE.MeshStandardMaterial).map!));
-          mesh.material = cuts.get(kind)!;
-          return;
-        }
-        mesh.material = marked || boned(mesh.material as THREE.Material) ? inks.mask : g.getAttribute('_rise') ? inks.rise : g.getAttribute('pop') ? inks.grow : g.getAttribute('life') ? inks.life : (mesh.material as THREE.Material).userData.figure ? inks.smooth : inks.plain;
+        mesh.material = m;
       });
       const autoUpdate = gl.shadowMap.autoUpdate, autoClear = gl.autoClear, alpha = gl.getClearAlpha();
       gl.getClearColor(clear);
@@ -882,6 +894,9 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       gl.autoClear = autoClear;
       gl.shadowMap.autoUpdate = autoUpdate;
     };
+    /** both of its passes, for ready.ts */
+    const shown = (cam: THREE.Camera) => [{ of: root, cam, lit: [root], into: seen, as: inked }, { of: quad, cam: flat, lit: [] }];
+    return { draw, shown };
   })();
 
   const t: Table = {
@@ -921,36 +936,34 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       const pieces = new THREE.Group();
       const pops = new Map<string, [number, number]>();
       const keyOf = (x: number, z: number) => `${x.toFixed(3)}|${z.toFixed(3)}`;
-      await Promise.all(
-        file.table.land.pieces.map(async (p) => {
-          const slot = plan.manifest.slots[p.slot];
-          const variant = slot?.variants[p.variant];
-          if (!variant) return;
-          const from = await sceneOf(variant.glb);
-          const node = variant.node ? plant(from, variant.node, p.tint ?? [1, 1, 1]) : from.clone();
-          place(node, p.at, p.yaw, p.scale);
-          node.userData.slot = p.slot;
-          node.userData.bounds = variant.bounds;
-          pieces.add(node);
-          pops.set(keyOf(node.position.x, node.position.z), p.pop);
-          firstPop = Math.min(firstPop, p.pop[0]);
-        }),
-      );
-      const merged = batch(pieces, new Set());
+      const dressed = file.table.land.pieces.filter((p) => plan.manifest.slots[p.slot]?.variants[p.variant]);
+      const variantOf = (p: (typeof dressed)[number]) => plan.manifest.slots[p.slot].variants[p.variant];
+      await Promise.all(dressed.map((p) => sceneOf(variantOf(p).glb)));
+      for (const p of dressed) {
+        if (spent()) await breathe();
+        const variant = variantOf(p), from = await sceneOf(variant.glb);
+        const node = variant.node ? plant(from, variant.node, p.tint ?? [1, 1, 1]) : from.clone();
+        place(node, p.at, p.yaw, p.scale);
+        node.userData.slot = p.slot;
+        node.userData.bounds = variant.bounds;
+        pieces.add(node);
+        pops.set(keyOf(node.position.x, node.position.z), p.pop);
+        firstPop = Math.min(firstPop, p.pop[0]);
+      }
+      const merged = await batch(pieces, new Set());
       const depth = new THREE.MeshDepthMaterial();
       growOn(depth);
       const cut = depth.clone(); // (blockout.ts attach: a plant's shadow is cut out by its picture)
       growOn(cut);
-      merged.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
+      for (const mesh of merged.children as THREE.Mesh[]) {
+        await breathe();
         const anchor = mesh.geometry.getAttribute('anchor');
         const pop = new Float32Array(anchor.count * 2);
         for (let i = 0; i < anchor.count; i++) pop.set(pops.get(keyOf(anchor.getX(i), anchor.getZ(i))) ?? [0, 0], i * 2);
         mesh.geometry.setAttribute('pop', new THREE.BufferAttribute(pop, 2));
         growOn(mesh.material as THREE.Material);
         mesh.customDepthMaterial = leafy(mesh.material as THREE.Material) ? cut : depth;
-      });
+      }
       chips.dress(merged, 'land');
       pencil(merged);
       merged.visible = false;
@@ -958,7 +971,8 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       root.add(merged);
 
       // the party: each its own rig, every clip stepped
-      members.forEach((gltf, i) => {
+      for (const [i, gltf] of members.entries()) {
+        await breathe();
         const who = WHO[i];
         const holder = new THREE.Group();
         const body = gltf.scene;
@@ -991,7 +1005,7 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
           return clip && { clip, rate: 1 };
         }, least);
         figures.push(holder);
-      });
+      }
 
       // the die, in colour throughout
       die = new THREE.Group();
@@ -1003,38 +1017,18 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
       die.visible = false;
       root.add(die);
 
-      // build their shaders now, not on the frame each first shows
-      const fresh: THREE.Object3D[] = [merged, die, ...party.map((m) => m.holder)];
+      // got ready now, not on the frame each first shows: they and the skeletons (which wait in the island from the start, but nothing has
+      // drawn them), and the freeze's lines
+      const fresh: THREE.Object3D[] = [merged, die, ...party.map((m) => m.holder), ...chips.monsters.map((m) => m.holder)];
       if (landMesh) fresh.push(landMesh);
-      for (const o of fresh) o.visible = true;
-      const warm = [gl.compileAsync(scene, cam)];
-      // and again for when he is in the sack, the taper's lamp gone with him: one lamp fewer is another shader
-      const seen = goblin.visible;
-      goblin.visible = !seen;
-      warm.push(gl.compileAsync(scene, cam));
-      goblin.visible = seen;
-      for (const o of fresh) o.visible = false;
-      await Promise.all(warm).catch(() => {});
-      // and what compiling leaves to the first frame each is drawn in (it stalled 8 to 22 ms at u 8.62, 8.72, 8.84,
-      // 9.06 as the party and the dressing first showed): their textures' upload, and their shadows' programs, which
-      // only a drawn frame builds (here into a pixel nobody sees)
-      // (the skeletons with them: they wait in the island from the start, but nothing has drawn them)
-      const waiting = chips.monsters.map((m) => m.holder), shown = waiting.map((o) => o.visible);
-      for (const o of [...fresh, ...waiting]) upload(gl, o);
-      const pixel = new THREE.WebGLRenderTarget(1, 1);
-      for (const o of [...fresh, ...waiting]) o.visible = true;
-      gl.setRenderTarget(pixel);
-      gl.render(scene, cam);
-      gl.setRenderTarget(null);
-      for (const o of fresh) o.visible = false;
-      waiting.forEach((o, i) => (o.visible = shown[i]));
-      pixel.dispose();
+      for (const o of fresh) await upload(gl, o);
+      await ready(gl, [...fresh.map((of) => ({ of, cam, lit: [scene], fog: scene.fog })), ...ink.shown(cam)]);
       t.loaded = true;
     },
 
     secs,
     least,
-    gate: () => (landed ? Infinity : C.pill.throw),
+    gate: () => (!t.loaded && !missing ? U0 : landed ? Infinity : C.pill.throw),
     figures: () => figures,
 
     at(u, dt, reduced, p = u, play) {
@@ -1345,8 +1339,10 @@ export function createTable(built: Built, chips: Chips, file: TableFile, plan: P
 
     ink(gl, cam) {
       const g = PENCIL.uPencil.value;
-      if (g > 0) ink(gl, cam, g);
+      if (g > 0) ink.draw(gl, cam, g);
     },
   };
+  const { load } = t;
+  t.load = (...how) => load(...how).catch((e) => ((missing = true), Promise.reject(e)));
   return t;
 }

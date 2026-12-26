@@ -5,7 +5,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { leaveStage, takeStage } from './stage/resident';
 import { HERO_REST, compFor } from './hero/film/stages/hero';
-import { frameHooks, goblin, live, nav, prm, sceneOut, stage } from './stage/bus';
+import { frameHooks, goblin, live, nav, prm, sceneOut, stage, wanted } from './stage/bus';
 import { clock, film } from './stage/clock';
 import { seg, smooth } from './stage/ease';
 import { click, shownAs, type Weather } from './stage/state';
@@ -63,6 +63,8 @@ const TOOLS = [
   { to: '/table', name: 'Table', use: 'for Sessions' },
   { to: '/familiar', name: 'Familiar', use: 'for Discord' },
 ];
+/** a pointer this near the play mark, in pixels, is on its way to it */
+const NEAR = 160;
 const WIDE = window.matchMedia('(min-width: 1024px)');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -257,9 +259,15 @@ export default function Home() {
   }, []);
 
   // the stage says once in a page load that it is ready (Stage.tsx); the story's load gate only
-  // holds the scroll if that has not happened yet
+  // holds the scroll if that has not happened yet. The film's own code is small and is fetched then, ahead of its
+  // models: asked for only at the press, it waits in line behind them on a slow connection, and the film with it
   useEffect(() => {
-    const on = () => (ready.current = true);
+    const code = () => void import('./Story');
+    const on = () => {
+      ready.current = true;
+      code();
+    };
+    if (ready.current) code();
     window.addEventListener('gg-ready', on);
     return () => window.removeEventListener('gg-ready', on);
   }, []);
@@ -511,6 +519,22 @@ export default function Home() {
       frameHooks.splice(frameHooks.indexOf(hook), 1);
     };
   }, []);
+  // The film's own files are fetched when the visitor reaches for it: a pointer that comes near him, the keyboard's focus
+  // on the mark, a finger put down on it
+  useEffect(() => {
+    if (wanted.film) return;
+    const near = (e: PointerEvent) => {
+      if (!goblin.at || !play.current) return;
+      const r = play.current.getBoundingClientRect();
+      if (Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) > NEAR) return;
+      wanted.film = true;
+      off();
+    };
+    const off = () => ['pointermove', 'pointerdown'].forEach((on) => window.removeEventListener(on, near as EventListener));
+    window.addEventListener('pointermove', near, { passive: true });
+    window.addEventListener('pointerdown', near, { passive: true });
+    return off;
+  }, []);
   // A mouse over him shows it, and it waits a moment before it goes, as he bobs under a still pointer. A finger has no
   // hover: the first tap shows it for four seconds, a tap on it then plays, and a tap anywhere else puts it away.
   // The keyboard's focus shows it, and a press that comes with no pointer plays at once
@@ -688,7 +712,10 @@ export default function Home() {
             onPointerLeave={(e) => e.pointerType !== 'touch' && hidePlay()}
             onPointerDown={(e) => (tap.current = e.pointerType === 'touch' && !playOn)}
             onPointerCancel={() => (tap.current = false)}
-            onFocus={(e) => e.currentTarget.matches(':focus-visible') && showPlay()}
+            onFocus={(e) => {
+              wanted.film = true;
+              if (e.currentTarget.matches(':focus-visible')) showPlay();
+            }}
             onBlur={() => setPlayOn(false)}
             onClick={pressPlay}
           >

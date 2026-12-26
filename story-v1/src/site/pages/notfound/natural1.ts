@@ -8,6 +8,8 @@
 // Each face carries --k (0 to 1, how squarely the light meets it) and --up (0 to 1, how far it faces the sky); the face
 // with the rolled number has [data-top]. Colour is the page's: fill a face from those two.
 
+import { kept } from '../../../kept';
+
 export type Theme = 'day' | 'night';
 type V3 = [number, number, number];
 type Quat = [number, number, number, number];
@@ -132,7 +134,7 @@ function turn(q: Quat, v: V3): V3 {
 
 export async function natural1(o: Options): Promise<Player> {
   const base = o.base ?? '/art/404/';
-  const m: Manifest = await (await fetch(base + 'manifest.json')).json();
+  const m: Manifest = await (await fetch(kept(base + 'manifest.json'))).json();
   const sinE = Math.sin(m.el * DEG), cosE = Math.cos(m.el * DEG);
   const toUs: V3 = [0, sinE, cosE];
   const digit = o.digit ?? 0.7;
@@ -258,7 +260,7 @@ export async function natural1(o: Options): Promise<Player> {
         (async () => {
           const img = new Image();
           img.decoding = 'async';
-          img.src = base + m.sheets[th][i];
+          img.src = kept(base + m.sheets[th][i]);
           await img.decode();
           sheets[th][i] = img;
         })(),
@@ -270,7 +272,7 @@ export async function natural1(o: Options): Promise<Player> {
   const sheetsFor = (name: string) => (name === 'idle' ? sheetsOf(m.idle.frames) : (framesOf(name).sheets ?? sheetsOf(framesOf(name).frames!)));
   const need = (th: Theme, name: string) => Promise.all(sheetsFor(name).map((i) => sheet(th, i)));
   /** an act's sheets fetched but not opened, so its first frame is not kept waiting on the network */
-  const warm = (name: string) => sheetsFor(name).forEach((i) => sheets[theme][i] || void fetch(base + m.sheets[theme][i]).catch(() => {}));
+  const warm = (name: string) => sheetsFor(name).forEach((i) => sheets[theme][i] || void fetch(kept(base + m.sheets[theme][i])).catch(() => {}));
   /** opened sheets are large in memory: keep the idle loop's and these acts', let the rest go (they come back from the cache) */
   function keepOnly(names: string[]) {
     const wanted = new Set(['idle', ...names].flatMap(sheetsFor));

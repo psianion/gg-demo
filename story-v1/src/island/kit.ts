@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { lifeOf } from './life';
 import { bend } from './meadow';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 
 // THE KIT. The camp island as Blender exports it: one GLB per piece, a manifest saying what each slot
 // is, a layout saying where each one stands. build() assembles it; nothing here knows what a tree is.
@@ -12,6 +14,8 @@ import { bend } from './meadow';
 // Blender is Z-up, the files and this scene are Y-up: (x, y, z) there is (x, z, -y) here.
 
 const KIT = '/models/kit/';
+// every loader asks by these addresses, for what a model's file names inside itself too
+THREE.DefaultLoadingManager.setURLModifier(kept);
 const QUERY = new URLSearchParams(window.location.search);
 // both are test switches, read in development only
 export const PROOF = import.meta.env.DEV && QUERY.get('proof') === '1';
@@ -144,17 +148,8 @@ export function figure(body: THREE.Object3D) {
   });
 }
 
-/** The maps of everything in `o` go to the card now, not on the frame that first draws them. */
-export function upload(gl: THREE.WebGLRenderer, o: THREE.Object3D) {
-  o.traverse((c) => {
-    const m = (c as THREE.Mesh).material;
-    for (const mm of Array.isArray(m) ? m : m ? [m] : [])
-      for (const x of Object.values(mm)) if ((x as THREE.Texture | null)?.isTexture) gl.initTexture(x as THREE.Texture);
-  });
-}
-
 /** Everything that stands still is drawn as one mesh per material: tens of draw calls instead of thousands. */
-export function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Apart): THREE.Group {
+export async function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Apart): Promise<THREE.Group> {
   root.updateMatrixWorld(true);
   const groups = new Map<string, { material: THREE.Material; parts: THREE.BufferGeometry[]; tag: string }>();
   const taken: THREE.Mesh[] = [];
@@ -164,7 +159,10 @@ export function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Ap
   };
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (!mesh.isMesh || Array.isArray(mesh.material) || moves(mesh)) return;
+    if (mesh.isMesh && !Array.isArray(mesh.material) && !moves(mesh)) taken.push(mesh);
+  });
+  for (const mesh of taken) {
+    if (spent()) await breathe();
     const material = mesh.material as THREE.MeshStandardMaterial;
     const keep = ['position', 'normal', ...(material.map ? ['uv'] : []), ...(material.vertexColors ? ['color'] : [])];
     const lean = new THREE.BufferGeometry();
@@ -200,11 +198,11 @@ export function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Ap
     const key = `${material.uuid}|${shape.sort().join(',')}|${tag}`;
     if (!groups.has(key)) groups.set(key, { material, parts: [], tag });
     groups.get(key)!.parts.push(flat);
-    taken.push(mesh);
-  });
+  }
   for (const mesh of taken) mesh.removeFromParent();
   const still = new THREE.Group();
   for (const { material, parts, tag } of groups.values()) {
+    if (spent()) await breathe();
     const merged = new THREE.Mesh(mergeGeometries(parts), material);
     merged.castShadow = tag !== 'low';
     merged.receiveShadow = true;
@@ -218,8 +216,8 @@ export function batch(root: THREE.Group, moving: Set<THREE.Object3D>, apart?: Ap
 
 export async function readPlan(): Promise<Plan> {
   const [manifest, layout] = (await Promise.all([
-    fetch(`${KIT}manifest.json`).then((r) => r.json()),
-    fetch(`${KIT}layout.json`).then((r) => r.json()),
+    fetch(kept(`${KIT}manifest.json`)).then((r) => r.json()),
+    fetch(kept(`${KIT}layout.json`)).then((r) => r.json()),
   ])) as [Manifest, Layout];
   layout.instances.push(...sown(layout.meadow).map(({ at, ...p }) => ({ ...p, pos: at })));
   return { manifest, layout };
@@ -240,43 +238,43 @@ export async function build(mixers: THREE.AnimationMixer[], plan?: Plan, apart?:
   // material (`snow`), and shown by the weather (camp.ts)
   const caps = PROOF ? undefined : manifest.slots.snow_cap?.variants;
   let snow: THREE.Material | undefined;
-  await Promise.all(
-    layout.instances.map(async (inst) => {
-      const slot = manifest.slots[inst.slot];
-      // what lies on the table beside the island is shown only by the match view (IslandProof.tsx, &proof=1): the
-      // page does not fetch it
-      if (!slot || (inst.slot === 'd20' && !PROOF)) return;
-      const variant = slot.variants[inst.variant ?? slot.default];
-      const gltf = await file(variant.glb);
-      const node = variant.node ? plant(gltf.scene, variant.node, inst.tint ?? [1, 1, 1]) : clone(gltf.scene);
-      if (caps?.[inst.slot]) {
-        const cap = clone((await file(caps[inst.slot].glb)).scene);
-        cap.name = 'cap';
-        cap.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          (snow ??= mesh.material as THREE.Material).userData.snow = true;
-          mesh.material = snow;
-        });
-        node.add(cap);
-      }
-      place(node, inst.pos, inst.yaw, inst.scale);
-      node.userData.slot = inst.slot;
-      if (inst.slot === 'island') painted(node);
-      node.userData.bounds = variant.bounds;
-      (inst.slot === 'd20' ? loose : root).add(node);
-      if (inst.slot === 'sack') moving.add(node); // the Encounters chip drags it about (chips.ts)
-      if (!PLAY) return;
-      const loops = new Set((variant.clips ?? []).filter((c) => c.loop).map((c) => c.name));
-      const clips = gltf.animations.filter((a) => loops.has(a.name));
-      if (!clips.length) return;
-      moving.add(node);
-      const mixer = new THREE.AnimationMixer(node);
-      for (const clip of clips) mixer.clipAction(clip).play();
-      mixer.setTime(inst.pos[0] * 0.11); // a gust crosses the island, it does not hit everything at once
-      mixers.push(mixer);
-    }),
-  );
+  // what lies on the table beside the island is shown only by the match view (IslandProof.tsx, &proof=1): the
+  // page does not fetch it
+  const pieces = layout.instances.filter((inst) => manifest.slots[inst.slot] && (inst.slot !== 'd20' || PROOF));
+  const variantOf = (inst: Instance) => manifest.slots[inst.slot].variants[inst.variant ?? manifest.slots[inst.slot].default];
+  await Promise.all([file('goblin__lp.glb'), ...pieces.flatMap((inst) => [file(variantOf(inst).glb), caps?.[inst.slot] && file(caps[inst.slot].glb)])]);
+  for (const inst of pieces) {
+    if (spent()) await breathe();
+    const variant = variantOf(inst);
+    const gltf = await file(variant.glb);
+    const node = variant.node ? plant(gltf.scene, variant.node, inst.tint ?? [1, 1, 1]) : clone(gltf.scene);
+    if (caps?.[inst.slot]) {
+      const cap = clone((await file(caps[inst.slot].glb)).scene);
+      cap.name = 'cap';
+      cap.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (!mesh.isMesh) return;
+        (snow ??= mesh.material as THREE.Material).userData.snow = true;
+        mesh.material = snow;
+      });
+      node.add(cap);
+    }
+    place(node, inst.pos, inst.yaw, inst.scale);
+    node.userData.slot = inst.slot;
+    if (inst.slot === 'island') painted(node);
+    node.userData.bounds = variant.bounds;
+    (inst.slot === 'd20' ? loose : root).add(node);
+    if (inst.slot === 'sack') moving.add(node); // the Encounters chip drags it about (chips.ts)
+    if (!PLAY) continue;
+    const loops = new Set((variant.clips ?? []).filter((c) => c.loop).map((c) => c.name));
+    const clips = gltf.animations.filter((a) => loops.has(a.name));
+    if (!clips.length) continue;
+    moving.add(node);
+    const mixer = new THREE.AnimationMixer(node);
+    for (const clip of clips) mixer.clipAction(clip).play();
+    mixer.setTime(inst.pos[0] * 0.11); // a gust crosses the island, it does not hit everything at once
+    mixers.push(mixer);
+  }
   const rig = await file('goblin__lp.glb');
   const goblin = clone(rig.scene);
   place(goblin, [-0.9, 0, 0], 48);
@@ -291,7 +289,7 @@ export async function build(mixers: THREE.AnimationMixer[], plan?: Plan, apart?:
   }
   root.add(goblin);
   moving.add(goblin); // he stays a rig of separate parts
-  root.add(batch(root, moving, apart));
-  loose.add(batch(loose, new Set()));
+  root.add(await batch(root, moving, apart));
+  loose.add(await batch(loose, new Set()));
   return { root, loose, tableY: layout.stage.table_z, life: layout.life, goblin: { node: goblin, mixer, clips: rig.animations } };
 }

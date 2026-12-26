@@ -3,6 +3,7 @@ import { LineSegments2 } from 'three/examples/jsm/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { handDrawn, PENCIL_LEAD, sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
+import { breathe, spent } from '../stage/slices';
 import type { FloorPlan, Plan } from './kit';
 import { LIFE, LIFE_FRAG, LIFE_FRAG_PARS, LIFE_PARS, lifeVertex } from './life';
 
@@ -33,6 +34,7 @@ const HOLD = new URLSearchParams(window.location.search).get('draw');
 const DRAW = { at: 0.15, len: 1.7 }; // seconds on the pencil's clock, for its first pass across the island
 const MULL = 0.7; // and at least this long is then spent changing its mind, however fast the page loaded
 const PAINT = { len: 3.2 }; // seconds on the paint's clock
+const FIRST = 50; // milliseconds a slice: the page is still blank, and waits for this
 const REACH = 8; // every coordinate on the island lies well inside ±REACH
 const POP = 1.8; // how far the paint travels while a piece pops
 const LINGER = 1.0; // a stand-in's lines are drawn over this much travel, and outlast its pop by as much
@@ -319,7 +321,7 @@ export interface Blockout {
 }
 
 /** `size` is the scale the kit is shown at, so the pencil's hand comes out the size it was drawn for. */
-export function createBlockout(plan: Plan, size: number): Blockout {
+export async function createBlockout(plan: Plan, size: number): Promise<Blockout> {
   const U = FRONT;
   U.uFront.value = REACH;
   U.uDrawn.value = -REACH - LINGER;
@@ -421,6 +423,7 @@ export function createBlockout(plan: Plan, size: number): Blockout {
   const matrix = new THREE.Matrix4(), turn = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), grown = new THREE.Vector3();
   const nudged = new THREE.Vector3();
   for (const inst of plan.layout.instances) {
+    if (spent(FIRST)) await breathe();
     const slot = plan.manifest.slots[inst.slot];
     const kind = inst.slot in KIND ? KIND[inst.slot] : 'box';
     const bounds = slot?.variants[inst.variant ?? slot.default]?.bounds;
@@ -433,7 +436,10 @@ export function createBlockout(plan: Plan, size: number): Blockout {
       const floor = slot.variants[inst.variant ?? slot.default].plan;
       if (!floor) continue;
       ground.push(take(kind, floor, matrix, stands));
-      for (let n = 0; n < ROLL.others; n++) ground.push(take(kind, floor, matrix, stands, coast(bounds, r)));
+      for (let n = 0; n < ROLL.others; n++) {
+        if (spent(FIRST)) await breathe();
+        ground.push(take(kind, floor, matrix, stands, coast(bounds, r)));
+      }
       continue;
     }
     const takes = [take(kind, bounds, matrix, stands)];

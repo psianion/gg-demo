@@ -277,7 +277,8 @@ let petals: THREE.InstancedMesh | null = null;
 let picked = 0;
 const m4 = new THREE.Matrix4(), turn = new THREE.Quaternion(), tip = new THREE.Euler(), size = new THREE.Vector3();
 
-function carry(dt: number, on: number, root: THREE.Object3D, figures: THREE.Object3D[]) {
+/** The petals are put in `root`, none of them out yet: from the start, so that they are got ready with the island (Stage.tsx). */
+export function petalsIn(root: THREE.Object3D) {
   if (!petals) {
     // a petal, cupped, notched at its tip and deeper toward its base; it is not lit, for it is out only by day, so its one side
     // is painted a little in shade
@@ -292,9 +293,13 @@ function carry(dt: number, on: number, root: THREE.Object3D, figures: THREE.Obje
     const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(place, 3)).setAttribute('color', new THREE.Float32BufferAttribute(paint, 3));
     petals = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, vertexColors: true }), PETALS);
     for (let i = 0; i < PETALS; i++) petals.setColorAt(i, new THREE.Color(['#fff6e6', '#f6c9c4'][i % 2]));
-    petals.frustumCulled = false;
+    petals.frustumCulled = petals.visible = false;
   }
   if (petals.parent !== root) root.add(petals);
+  return petals;
+}
+function carry(dt: number, on: number, root: THREE.Object3D, figures: THREE.Object3D[]) {
+  const petals = petalsIn(root);
   // (in the freeze, which is drawn in pencil, there are none)
   petals.visible = on > 0 && dt > 0 && fair;
   if (!petals.visible) return;

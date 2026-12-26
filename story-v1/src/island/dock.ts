@@ -7,6 +7,8 @@ import { LINE, LINE_NIGHT, PAPER, polyline, STROKE_LAYER, type Weight } from '..
 import type { Built } from './kit';
 import { worth, type Act } from './act';
 import { face, mend, strain, travel } from './pace';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 
 // THE DOCK (Beat 1, u 0 to 2). The goblin walks to the near edge, takes up the rope, hauls the island down onto its
 // map sheet, ties off on the signpost and walks to the middle of the camp. All of it is keyed in Blender
@@ -103,7 +105,7 @@ const at = (track: Track, i: number, k: number) => track[i] + (track[i + 1] - tr
 /** Load the beat and its pieces. `built` is the island as kit.ts made it; `size` is the scale the kit is shown at,
  *  so the pencil's hand comes out the size it was drawn for. */
 export async function createDock(built: Built, size: number): Promise<Dock> {
-  const path = (await fetch(`${KIT}dock.json`).then((r) => r.json())) as Path;
+  const path = (await fetch(kept(`${KIT}dock.json`)).then((r) => r.json())) as Path;
   const loader = new GLTFLoader();
   const [ropeFile, sheetFile] = await Promise.all([loader.loadAsync(KIT + path.files.rope), loader.loadAsync(KIT + path.files.sheet)]);
 
@@ -158,6 +160,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
   }, least);
   travel(path.goblin, least);
 
+  await breathe();
   // ---- the sheet: the painted one from Blender, its pieces put into the sheet's own metres
   const sheet = new THREE.Group();
   sheet.visible = false;
@@ -234,10 +237,11 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       for (let k = 0; k < n; k++) frame.push([a.clone().lerp(b, k / n), a.clone().lerp(b, (k + 1) / n)]);
     });
   }
-  const pencil = (pieces: THREE.Vector3[][], weight: Weight) => {
+  const pencil = async (pieces: THREE.Vector3[][], weight: Weight) => {
     const strokes: { key: number; at: ArrayLike<number>; i: number }[] = [];
     let shared: LineMaterial | undefined;
     for (const [a, b] of pieces) {
+      if (spent()) await breathe();
       // the hand's wobble is sized for what the lens sees, so it is drawn at display size and put back
       const line = polyline([a, b], weight);
       shared = line.material as LineMaterial;
@@ -273,7 +277,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       (geometry.getAttribute('instanceColorStart') as THREE.InterleavedBufferAttribute).data.needsUpdate = true;
     } };
   };
-  const drawn = [pencil(grid, 'faint'), pencil(frame, 'form')];
+  const drawn = [await pencil(grid, 'faint'), await pencil(frame, 'form')];
   let inked = '';
   const below = (keys: Float32Array, c: number) => {
     let lo = 0, hi = keys.length;
