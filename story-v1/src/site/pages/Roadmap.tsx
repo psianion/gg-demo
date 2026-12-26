@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
 import Sample from '../Sample';
-import { usePageMeta, useReveal } from '../meta';
+import { metaAt, useReveal } from '../meta';
 import { reducedMotion } from '../ui';
 import { requests, roadItems, roadmapIntro, type Stage } from '../content/roadmap';
 
@@ -52,11 +52,12 @@ function useFlip(list: RefObject<HTMLUListElement | null>, key: string) {
   }, [list, key]);
 }
 
+export const meta = () => metaAt('/roadmap');
+
 export default function Roadmap() {
   const [tab, setTab] = useState<'all' | Stage>('all');
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
   const list = useRef<HTMLUListElement>(null);
-  usePageMeta('Road to 1.0', 'The Good Goblin roadmap to 1.0: what is being built now and what has shipped. Request features on Discord.');
   useReveal();
   useFlip(list, tab);
 

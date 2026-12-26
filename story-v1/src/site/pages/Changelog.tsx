@@ -1,8 +1,8 @@
-import { Link, useParams } from 'react-router';
+import { Link, useParams, type MetaArgs } from 'react-router';
 import { ArrowLeft, ArrowRight } from '../../ui/Drawn';
 import Sample from '../Sample';
 import NotFound from './NotFound';
-import { usePageMeta, useReveal } from '../meta';
+import { metaAt, useReveal } from '../meta';
 import { releases, type Release } from '../content/changelog';
 
 // /changelog: every release, newest first, each a row on the grid; /changelog/:version: one release's
@@ -13,7 +13,6 @@ function Kind({ r }: { r: Release }) {
 }
 
 function List() {
-  usePageMeta('Changelog', 'Every Good Goblin release, newest first.');
   return (
     <div className="wrap page-inner">
       <header className="page-head">
@@ -52,7 +51,6 @@ function List() {
 }
 
 function Notes({ r }: { r: Release }) {
-  usePageMeta(r.version, r.summary);
   return (
     <article className="wrap page-inner">
       <header className="page-head">
@@ -82,6 +80,8 @@ function Notes({ r }: { r: Release }) {
     </article>
   );
 }
+
+export const meta = ({ params }: MetaArgs) => metaAt(params.version ? `/changelog/${params.version}` : '/changelog');
 
 export default function Changelog() {
   const { version } = useParams();
