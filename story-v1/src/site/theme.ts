@@ -4,7 +4,7 @@ import { theme } from '../stage/bus';
 
 // THE SITE'S THEME IS THE ISLAND'S LOOK. Two switches, six looks: Light (day, night) and Weather (clear, rain, snow).
 // Day is white paper, night dark grey; rain a cooler, greyer tint of whichever is on; snow a frost-blue one. The six end
-// palettes are the classes in styles.css (:root.night, .rain, .snow), which index.html puts on the root from the
+// palettes are the classes in styles.css (:root.night, .rain, .snow), which root.tsx puts on the root from the
 // visitor's saved choice before first paint; the same numbers are here, so the page can turn from one to another.
 //
 // The page turns in its own time. The island only says which look is on; the paper then goes straight there, once and
@@ -109,7 +109,7 @@ function advance() {
   }
   const root = document.documentElement;
   if (there) {
-    // arrived: the classes alone hold the look, as index.html puts them before first paint
+    // arrived: the classes alone hold the look, as root.tsx puts them before first paint
     turning = false;
     for (const token of TOKENS) root.style.removeProperty(token);
     root.style.removeProperty('--tooth');

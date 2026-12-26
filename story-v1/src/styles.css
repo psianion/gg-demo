@@ -9,7 +9,7 @@
 }
 /* The site's theme is the island's look (site/theme.ts, which holds the same numbers and blends between them while
    the story turns the island): day is white paper and night dark grey, rain a cooler, greyer tint of whichever is
-   on, snow a frost-blue one. index.html puts the visitor's saved choice on the root before first paint. */
+   on, snow a frost-blue one. root.tsx puts the visitor's saved choice on the root before first paint. */
 :root.rain {
   --paper: #eceef0;
   --paper-2: #e3e6ea;

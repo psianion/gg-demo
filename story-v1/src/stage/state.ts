@@ -102,7 +102,7 @@ export function storyVisit(on: boolean): void {
   state.light.clicked = state.weather.clicked = state.encounters.clicked = false;
 }
 
-// the light and weather choices are the site's theme, so they persist (index.html applies them before first paint)
+// the light and weather choices are the site's theme, so they persist (root.tsx applies them before first paint)
 try {
   const light = localStorage.getItem('gg.light');
   if (light === 'night' || light === 'day') saved.night = light === 'night' ? 1 : 0;
