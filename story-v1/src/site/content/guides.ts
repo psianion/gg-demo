@@ -42,7 +42,7 @@ export const guides: Record<string, GuideSection[]> = {
           ],
         },
         'Your GM can turn off making your own character. Then you pick one of theirs.',
-        'If you have a character on D&D Beyond, you can play from that sheet. See "Play from your D&D Beyond sheet".',
+        'If you have a character on D&D Beyond, you can play from that sheet. See "Play from your D&D Beyond sheet with Beyond20".',
       ],
     },
     {
