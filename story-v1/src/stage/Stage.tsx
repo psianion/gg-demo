@@ -569,6 +569,8 @@ function StageScene({ hold }: { hold: Hold }) {
         const him = k.chips?.goblin.node, act = k.act;
         k.feet.plant(dt * m, reduced || act.jumped, (o) => o === him && (act.bounding || k.chips!.leaping()));
       }
+      // the rope goes by his hand (rope.ts)
+      k.dock?.hold();
       const bob = (docked?.bob ?? 1) * m;
       k.float.position.y = (Math.sin(L.t * 0.9) * 0.13 + Math.sin(L.t * 0.37) * 0.05) * bob;
       k.float.rotation.y = Math.sin(L.t * 0.27) * 0.1 * bob;

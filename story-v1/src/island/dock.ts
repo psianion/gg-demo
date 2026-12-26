@@ -7,6 +7,7 @@ import { LINE, LINE_NIGHT, PAPER, polyline, STROKE_LAYER, type Weight } from '..
 import type { Built } from './kit';
 import { worth, type Act } from './act';
 import { face, mend, strain, travel } from './pace';
+import { createRope, REACH as TAKES } from './rope';
 import { breathe, spent } from '../stage/slices';
 import { kept } from '../kept';
 
@@ -17,7 +18,8 @@ import { kept } from '../kept';
 // goblin's spot and the weight and time of each of his clips, the rope's shape, the sheet, the sky and the clouds.
 // at(u, p) reads it; nothing here keeps time of its own. The camera, the sheet and the sky are read at the scroll's u,
 // and play the same backward; the goblin and his rope are read at p, the performance's own place in the beat, which
-// goes after the scroll in its own time (act.ts).
+// goes after the scroll in its own time (act.ts). From when he reaches for the rope till he has let go of it, its line is
+// drawn from his hand (rope.ts), once he has been posed: hold().
 //
 // The sheet arrives in the entrance's language (blockout.ts): its ruling is drawn in pencil across the page, swept
 // by the same kind of coordinate, then the colour crosses it back with a ragged edge and the pencil goes under it.
@@ -62,6 +64,8 @@ export interface Dock {
    *  performance is (act.ts): he and the rope in his hands are read there, the rest at u. `play`: its clock, for a skip:
    *  the rope eases to where that puts it */
   at(u: number, p?: number, play?: Act | null): DockAt;
+  /** and the rope into his hand, once his bones are where this frame has them */
+  hold(): void;
   /** the goblin's clips along the beat, a sample every 1 / 100 of u, for what his work gives off (chips.ts) */
   clips: Record<string, { w: number[]; t: number[] }>;
   /** how high the sheet lies, in the kit's space, once the island is down on it */
@@ -123,6 +127,10 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
   built.root.add(ropeFile.scene);
   const morph = (name: string) => rope?.morphTargetDictionary?.[name] ?? -1;
   const [haulAt, tiedAt] = [morph('haul'), morph('tied')];
+  const grip = built.goblin.node.getObjectByName('handslotl');
+  const inHand = rope && grip && haulAt >= 0 && tiedAt >= 0
+    ? createRope(rope, built.root, built.goblin.node, grip, at(path.rope.haul, Math.floor(TAKES * path.per_u), (TAKES * path.per_u) % 1)) : null;
+  let place = 0;
 
   // ---- the goblin's clips, each stepped by u (never played); the idle keeps its own clock and only fades
   const { node: goblin, mixer, clips } = built.goblin;
@@ -317,6 +325,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       U.uNightPaper.value.copy(paper);
       U.uLuma.value.set(luma[0], luma[1]);
     },
+    hold: () => inHand?.hold(place),
     at(u, p = u, play) {
       const f = Math.min(Math.max(u, 0), 2) * path.per_u;
       let i = Math.min(Math.floor(f), path.turn.length - 2), k = f - i;
@@ -330,6 +339,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
 
       // the goblin, at the performance's own place in the beat: where he stands and which way he faces, then each
       // clip's weight and its time there
+      place = p;
       const fp = Math.min(Math.max(p, 0), 2) * path.per_u;
       i = Math.min(Math.floor(fp), path.turn.length - 2);
       k = fp - i;
