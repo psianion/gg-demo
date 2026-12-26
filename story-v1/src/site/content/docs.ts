@@ -51,7 +51,7 @@ const allGroups: DocGroup[] = [
     line: 'Run the session with your players.',
     sample: false,
     pages: [
-      page('dnd-beyond-sheets', 'Play from your D&D Beyond sheet', 'Link your sheet with the Beyond20 extension, so its rolls, hit points and conditions reach the table.'),
+      page('dnd-beyond-sheets', 'Play from your D&D Beyond sheet with Beyond20', 'Link your sheet with the Beyond20 extension, so its rolls, hit points and conditions reach the table.'),
     ],
   },
   {

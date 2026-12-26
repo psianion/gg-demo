@@ -18,7 +18,7 @@ export interface Page {
 
 export const ORIGIN = 'https://goodgobl.in';
 export const DESCRIPTION =
-  'Free, open-source VTT tools for Game Masters: draw maps with dynamic lighting, run them live with fog of war, and host it all on your own machine.';
+  'Free, open-source virtual tabletop (VTT) tools for Game Masters: draw battle maps with dynamic lighting, run them live with fog of war, and host it all yourself.';
 
 /** the homepage first */
 export const pages: Page[] = [

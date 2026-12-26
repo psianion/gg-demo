@@ -41,7 +41,7 @@ export function seo({ title, description, share = { title, description }, path, 
 export function metaAt(path?: string): MetaDescriptor[] {
   const page = pages.find((p) => p.path === path);
   if (!page) return seo({ title: NOT_FOUND, description: DESCRIPTION, noindex: true });
-  const title = page.title ? `${page.title} | ${SITE}` : `${SITE} | Free, open-source VTT tools for D&D`;
+  const title = page.title ? `${page.title} | ${SITE}` : `${SITE} | Free, open-source virtual tabletop tools for D&D`;
   return seo({ ...page, title, noindex: !page.published });
 }
 
