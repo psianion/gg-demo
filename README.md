@@ -13,7 +13,7 @@ npm install
 npm run dev     # http://127.0.0.1:5181
 ```
 
-`npm run build` type-checks and bundles. There are no other tests.
+`npm run build` type-checks, bundles and writes every page as a file in `dist/client/`. `npm run check` then checks those files: each page's title, description, address, heading and words, and the sitemap. There are no other tests. `npm run preview` serves the build as Cloudflare does, the 404 page included.
 
 ## Deploy
 

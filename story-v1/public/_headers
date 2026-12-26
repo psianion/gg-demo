@@ -8,3 +8,6 @@
   Cache-Control: public, max-age=31536000, immutable
 /art/*
   Cache-Control: public, max-age=31536000, immutable
+# 404.html is a file like any other, so at its own address it answers as a page that is there
+/404
+  X-Robots-Tag: noindex

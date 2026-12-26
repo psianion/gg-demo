@@ -5,7 +5,7 @@
 import type { Weather } from '../../stage/state';
 import { groupHref } from './docs';
 
-export const line = 'Free, open-source VTT tools for Game Masters, for D&D and any tabletop RPG.';
+export const line = 'Free, open-source virtual tabletop (VTT) tools for Game Masters, for D&D and any tabletop RPG.';
 
 // each row is a line of links; its title is read out, not shown
 export const rows: { title: string; links: { label: string; to: string }[] }[] = [

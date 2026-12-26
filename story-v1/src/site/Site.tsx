@@ -1,14 +1,5 @@
-import { Suspense, useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
-import {
-  createBrowserRouter,
-  Link,
-  NavLink,
-  Outlet,
-  RouterProvider,
-  ScrollRestoration,
-  useLocation,
-  useNavigate,
-} from 'react-router';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 import Lenis from 'lenis';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -24,13 +15,9 @@ import './site.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
-// The site: one layout (the floating nav, the page, the footer) around every route. Each page loads on
+// The site: one layout (the floating nav, the page, the footer) around every route (routes.ts). Each page loads on
 // its own, before the route changes to it, so three.js and the kit only load on the homepage and a
 // crossfade never fades to an empty page.
-
-const page = (load: () => Promise<{ default: ComponentType }>) => async () => ({ Component: (await load()).default });
-const Docs = page(() => import('./pages/Docs'));
-const Changelog = page(() => import('./pages/Changelog'));
 
 // the changelog's link joins these at the first real release; its route is there already
 const NAV = [
@@ -121,7 +108,7 @@ function Menu({ open, close }: { open: boolean; close: () => void }) {
   );
 }
 
-// The look the site is in, read off the root's classes (index.html puts them there, the island's theme keeps
+// The look the site is in, read off the root's classes (root.tsx puts them there, the island's theme keeps
 // them: theme.ts), so the footer's switches also follow the homepage's chips and the story.
 interface Look {
   night: boolean;
@@ -131,14 +118,16 @@ const lookNow = (): Look => {
   const c = document.documentElement.classList;
   return { night: c.contains('night'), weather: c.contains('rain') ? 'rain' : c.contains('snow') ? 'snow' : 'clear' };
 };
+// (a page is written at build time in the look by day, clear; the visitor's own is read before the browser next paints)
 function useLook() {
-  const [look, setLook] = useState(lookNow);
-  useEffect(() => {
+  const [look, setLook] = useState<Look>({ night: false, weather: 'clear' });
+  useLayoutEffect(() => {
     const read = () =>
       setLook((was) => {
         const now = lookNow();
         return now.night === was.night && now.weather === was.weather ? was : now;
       });
+    read();
     const seen = new MutationObserver(read);
     seen.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => seen.disconnect();
@@ -334,7 +323,7 @@ function useCrossfade() {
   }, [navigate]);
 }
 
-function Layout() {
+export default function Layout() {
   const { pathname, key } = useLocation();
   const home = pathname === '/';
   const [menu, setMenu] = useState(false);
@@ -358,43 +347,12 @@ function Layout() {
       <PageFall />
       <Header menu={menu} setMenu={setMenu} />
       <Menu open={menu} close={() => setMenu(false)} />
-      {/* the footer comes in with the page: while a page's code is still on its way neither is there, or the footer
-          would stand alone under the header until the page pushed it down */}
-      <Suspense fallback={null}>
-        <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
-          <Outlet />
-        </main>
-        <div inert={menu}>
-          <Footer />
-        </div>
-      </Suspense>
-      {/* every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll */}
-      <ScrollRestoration getKey={(l) => (l.key === 'default' ? l.pathname : l.key)} />
+      <main id="main" tabIndex={-1} className={home ? 'home-main' : 'page'} inert={menu}>
+        <Outlet />
+      </main>
+      <div inert={menu}>
+        <Footer />
+      </div>
     </>
   );
-}
-
-const Empty = () => null;
-
-export default function Site({ Home }: { Home: ComponentType }) {
-  const [router] = useState(() =>
-    createBrowserRouter([
-      {
-        element: <Layout />,
-        HydrateFallback: Empty,
-        children: [
-          { path: '/', element: <Home /> },
-          { path: '/docs', lazy: Docs },
-          { path: '/docs/:slug', lazy: Docs },
-          { path: '/changelog', lazy: Changelog },
-          { path: '/changelog/:version', lazy: Changelog },
-          { path: '/roadmap', lazy: page(() => import('./pages/Roadmap')) },
-          { path: '/about', lazy: page(() => import('./pages/About')) },
-          { path: '/legal', lazy: page(() => import('./pages/Legal')) },
-          { path: '*', lazy: page(() => import('./pages/NotFound')) },
-        ],
-      },
-    ]),
-  );
-  return <RouterProvider router={router} />;
 }

@@ -1,9 +1,9 @@
 import { useRef, type CSSProperties } from 'react';
-import { Link, NavLink, useLocation, useParams } from 'react-router';
+import { Link, NavLink, useLocation, useParams, type MetaArgs } from 'react-router';
 import { ArrowLeft, ArrowRight, CaretDown } from '../../ui/Drawn';
 import Sample from '../Sample';
 import NotFound from './NotFound';
-import { usePageMeta, useReveal } from '../meta';
+import { metaAt, useReveal } from '../meta';
 import { Arrow, Mount, useMarker } from '../ui';
 import { docGroups, docPages, docsIntro } from '../content/docs';
 import { guides } from '../content/guides';
@@ -51,7 +51,6 @@ function Tree() {
 }
 
 function Landing() {
-  usePageMeta('Guides', 'Good Goblin guides: host your first table, invite your players, build your first map and play from a D&D Beyond sheet.');
   return (
     <>
       <header className="page-head">
@@ -100,7 +99,6 @@ function Article({ slug }: { slug: string }) {
   const page = docPages[i];
   const prev = docPages[i - 1];
   const next = docPages[i + 1];
-  usePageMeta(page.title, page.summary);
   return (
     <article>
       <header className="page-head">
@@ -163,6 +161,8 @@ function Article({ slug }: { slug: string }) {
     </article>
   );
 }
+
+export const meta = ({ params }: MetaArgs) => metaAt(params.slug ? `/docs/${params.slug}` : '/docs');
 
 export default function Docs() {
   const { slug } = useParams();

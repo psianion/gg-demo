@@ -1,12 +1,13 @@
 import Sample from '../Sample';
-import { usePageMeta, useReveal } from '../meta';
+import { metaAt, useReveal } from '../meta';
 import { LEGAL_UPDATED, legalLead, legalSections } from '../content/legal';
 
 // /legal: the short legal page, laid out like About (a lead, then each section with its heading on the left and
 // its text on the right). Words from content/legal.ts.
 
+export const meta = () => metaAt('/legal');
+
 export default function Legal() {
-  usePageMeta('Legal', 'Free, open source, and not for sale. The licenses, credits and privacy for Good Goblin.');
   useReveal();
   return (
     <div className="wrap page-inner">

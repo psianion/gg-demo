@@ -1,4 +1,4 @@
-// Cloudflare serves the built site (dist/) as static files. The one piece of server code
+// Cloudflare serves the built site (dist/client/) as static files. The one piece of server code
 // is worker/index.ts, for the homepage's Online and Offline pills: a timer has it ask the live demos whether they
 // are up, it keeps the answer in a KV store, and the page reads that from /api/status.
 // To deploy, from this folder: npm run build, then npx wrangler deploy.
@@ -13,9 +13,9 @@
   // every two minutes: 720 writes a day, under the free plan's 1,000
   "triggers": { "crons": ["*/2 * * * *"] },
   "assets": {
-    "directory": "./dist",
-    // every page is drawn by the router in the browser, so a path with no file of its own gets index.html
-    "not_found_handling": "single-page-application",
+    "directory": "./dist/client",
+    // every page is a file (react-router.config.ts), so a path with none of its own gets 404.html, with a 404
+    "not_found_handling": "404-page",
     // only these reach the Worker; everything else is a file, as above
     "run_worker_first": ["/api/*"]
   }

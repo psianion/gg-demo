@@ -10,7 +10,8 @@ import { seg, smooth } from './stage/ease';
 import { click, shownAs, type Weather } from './stage/state';
 import { themeSettle, themeTo } from './site/theme';
 import { ArrowDown, LightIcon, Ring, WeatherIcon } from './ui/Drawn';
-import { usePageMeta } from './site/meta';
+import { DESCRIPTION } from './site/content/pages';
+import { metaAt } from './site/meta';
 import HomeSections from './site/HomeSections';
 import { Arrow, JoinDiscord, scroller } from './site/ui';
 import './home.css';
@@ -58,7 +59,6 @@ const PENCIL: [d: string, width: number, strength: number, at: number, takes: nu
 ];
 /** a pointer this near the play mark, in pixels, is on its way to it */
 const NEAR = 160;
-const WIDE = window.matchMedia('(min-width: 1024px)');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // The island on the screen, for the glide in and out of the story: its centre and its reach in window
@@ -155,6 +155,28 @@ const toTools = (e: ReactMouseEvent) => {
 
 let leftStory = false; // the visitor left the homepage while the story was on
 
+export const meta = () => [
+  ...metaAt('/'),
+  {
+    'script:ld+json': {
+      '@context': 'https://schema.org',
+      '@graph': [
+        { '@type': 'WebSite', name: 'Good Goblin', url: 'https://goodgobl.in/' },
+        {
+          '@type': 'SoftwareApplication',
+          name: 'Good Goblin',
+          url: 'https://goodgobl.in/',
+          description: DESCRIPTION,
+          applicationCategory: 'GameApplication',
+          isAccessibleForFree: true,
+          license: 'https://www.gnu.org/licenses/agpl-3.0.html',
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+        },
+      ],
+    },
+  },
+];
+
 export default function Home() {
   const hero = useRef<HTMLElement>(null);
   const island = useRef<HTMLDivElement>(null);
@@ -167,7 +189,6 @@ export default function Home() {
   const over = useRef<HTMLDivElement>(null);
   const play = useRef<HTMLButtonElement>(null);
   const stageAt = useRef({ x: 0, y: 0, w: 0, h: 0 }); // the stage's box in the layer over it
-  usePageMeta();
 
   // the story: 'rest' is the ordinary page, 'moving' the way in or out, 'story' while it is mounted
   const phase = useRef<'rest' | 'moving' | 'story'>('rest');
@@ -190,7 +211,7 @@ export default function Home() {
       const W = box.clientWidth;
       const H = box.clientHeight;
       if (!W || !H) return;
-      const wide = WIDE.matches;
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
       const { frac, cx, cy } = compFor(W, H);
       let left: number;
       let right: number;

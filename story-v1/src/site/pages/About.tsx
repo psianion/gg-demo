@@ -1,5 +1,5 @@
 import Sample from '../Sample';
-import { usePageMeta, useReveal } from '../meta';
+import { metaAt, useReveal } from '../meta';
 import { Arrow } from '../ui';
 import { aboutSections, signOff } from '../content/about';
 import { contact, licence, links } from '../content/links';
@@ -8,8 +8,9 @@ import { listed } from '../content/listed';
 // /about: a large lead (the hero's own true lines), then each section with its heading on the left and
 // its text on the right, the sign-off, how to get in touch and the licence. Words from content/about.ts.
 
+export const meta = () => metaAt('/about');
+
 export default function About() {
-  usePageMeta('About', 'Why Good Goblin makes free, open-source VTT tools that keep your table on your own machine: where it started, how it is designed and what it commits to.');
   useReveal();
   return (
     <div className="wrap page-inner">

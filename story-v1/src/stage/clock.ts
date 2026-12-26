@@ -76,7 +76,7 @@ export const clock = {
   jumps: 0,
 };
 
-const params = new URLSearchParams(window.location.search);
+const params = new URLSearchParams(typeof window === 'undefined' ? '' : window.location.search);
 /** dev-only: ?hud=1 readout */
 export const SHOW_HUD = import.meta.env.DEV && params.get('hud') === '1';
 

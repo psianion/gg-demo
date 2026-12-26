@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import { reactRouter } from '@react-router/dev/vite';
 
 // every model and picture by its address, with a hash of its contents (src/kept.ts)
 const PUBLIC = fileURLToPath(new URL('public/', import.meta.url));
@@ -16,7 +16,7 @@ const VERSIONS = Object.fromEntries(
 export default defineConfig({
   define: { __VERSIONS__: JSON.stringify(VERSIONS) },
   plugins: [
-    react(),
+    reactRouter(),
     {
       name: 'kept-in-styles', // the pictures a stylesheet names
       enforce: 'pre',

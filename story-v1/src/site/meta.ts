@@ -1,27 +1,48 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, type MetaDescriptor } from 'react-router';
+import { DESCRIPTION, ORIGIN, pages, type Page } from './content/pages';
 
-// Each route's title and description, and the reveal of its blocks as they come into view.
+// Each page's head, and the reveal of its blocks as they come into view.
 
 const SITE = 'Good Goblin';
-const ORIGIN = 'https://goodgobl.in';
-const DESCRIPTION =
-  'Free, open-source VTT tools for Game Masters: draw maps with dynamic lighting, run them live with fog of war, and host it all on your own machine.';
 
-export function usePageMeta(title?: string, description = DESCRIPTION) {
-  const { pathname } = useLocation();
-  useEffect(() => {
-    document.title = title ? `${title} | ${SITE}` : `${SITE} | Free, open-source VTT tools for D&D`;
-    document.querySelector('meta[name="description"]')?.setAttribute('content', description);
-    // each route names its own address; index.html carries none, so the raw and rendered pages never disagree
-    let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (!canonical) {
-      canonical = document.createElement('link');
-      canonical.rel = 'canonical';
-      document.head.append(canonical);
-    }
-    canonical.href = `${ORIGIN}${pathname}`;
-  }, [title, description, pathname]);
+export const NOT_FOUND = `Page not found | ${SITE}`;
+
+interface Seo {
+  title: string;
+  description: string;
+  share?: Page['share'];
+  /** the page's own address; an address with nothing at it has none */
+  path?: string;
+  noindex?: boolean;
+}
+
+/** The head of a page, whole: a route's tags replace its parents', they do not add to them */
+export function seo({ title, description, share = { title, description }, path, noindex }: Seo): MetaDescriptor[] {
+  return [
+    { title },
+    { name: 'description', content: description },
+    ...(noindex ? [{ name: 'robots', content: 'noindex' }] : []),
+    ...(path ? [{ tagName: 'link' as const, rel: 'canonical', href: ORIGIN + path }] : []),
+    { property: 'og:type', content: 'website' },
+    { property: 'og:site_name', content: SITE },
+    { property: 'og:title', content: share.title },
+    { property: 'og:description', content: share.description },
+    ...(path ? [{ property: 'og:url', content: ORIGIN + path }] : []),
+    { property: 'og:image', content: `${ORIGIN}/og.jpg` },
+    { property: 'og:image:width', content: '1200' },
+    { property: 'og:image:height', content: '630' },
+    { property: 'og:image:alt', content: 'The Good Goblin goblin at his campfire, with a signpost, a bench and a lantern.' },
+    { name: 'twitter:card', content: 'summary_large_image' },
+  ];
+}
+
+/** The head of the page at `path` (content/pages.ts), or of the page not found where there is none */
+export function metaAt(path?: string): MetaDescriptor[] {
+  const page = pages.find((p) => p.path === path);
+  if (!page) return seo({ title: NOT_FOUND, description: DESCRIPTION, noindex: true });
+  const title = page.title ? `${page.title} | ${SITE}` : `${SITE} | Free, open-source virtual tabletop tools for D&D`;
+  return seo({ ...page, title, noindex: !page.published });
 }
 
 // Blocks marked data-reveal rise in once, as they enter the window (site.css); the children of each come in a

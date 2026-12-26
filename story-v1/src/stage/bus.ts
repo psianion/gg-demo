@@ -4,9 +4,10 @@
 export const frameHooks: ((u: number, dt: number) => void)[] = [];
 export const stats = { frames: 0 };
 
-const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-export const prm = { reduced: mq.matches };
-mq.addEventListener('change', () => (prm.reduced = mq.matches));
+// (there is no window while the pages are written at build time)
+const mq = typeof window === 'undefined' ? null : window.matchMedia('(prefers-reduced-motion: reduce)');
+export const prm = { reduced: !!mq?.matches };
+mq?.addEventListener('change', () => (prm.reduced = mq.matches));
 
 /** A moment of the page's opening or of the film, put on the browser's own timeline the first time it comes. */
 const moments = new Set<string>();
