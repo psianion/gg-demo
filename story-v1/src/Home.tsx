@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Link } from 'react-router';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { leaveStage, takeStage } from './stage/resident';
@@ -10,7 +9,7 @@ import { clock, film } from './stage/clock';
 import { seg, smooth } from './stage/ease';
 import { click, shownAs, type Weather } from './stage/state';
 import { themeSettle, themeTo } from './site/theme';
-import { ArrowUpRight, LightIcon, Ring, WeatherIcon } from './ui/Drawn';
+import { ArrowDown, LightIcon, Ring, WeatherIcon } from './ui/Drawn';
 import { usePageMeta } from './site/meta';
 import HomeSections from './site/HomeSections';
 import { Arrow, JoinDiscord, scroller } from './site/ui';
@@ -56,12 +55,6 @@ const PENCIL: [d: string, width: number, strength: number, at: number, takes: nu
   ['M29.9 42.9C32.9 39.3 36.4 36.4 40.4 34', 1.2, 0.62, 0.65, 0.04],
   ['M31.6 48.6C36.6 42.6 43.4 36.9 51 31.9', 1.2, 0.62, 0.69, 0.06],
   ['M39.6 44.8C41.6 42.9 43.6 41.5 45.9 40.4', 1.2, 0.62, 0.75, 0.03],
-];
-// the three tools, each a link to its own page
-const TOOLS = [
-  { to: '/canvas', name: 'Canvas', use: 'for Maps' },
-  { to: '/table', name: 'Table', use: 'for Sessions' },
-  { to: '/familiar', name: 'Familiar', use: 'for Discord' },
 ];
 /** a pointer this near the play mark, in pixels, is on its way to it */
 const NEAR = 160;
@@ -150,6 +143,14 @@ const holdPage = (on: boolean) => {
     lenis?.start();
     lenis?.resize();
   }
+};
+
+// the hero's second button goes down to the tools; the section's scroll margin keeps it clear of the nav
+const toTools = (e: ReactMouseEvent) => {
+  e.preventDefault();
+  const tools = document.getElementById('tools')!;
+  if (scroller.lenis) scroller.lenis.scrollTo(tools);
+  else tools.scrollIntoView();
 };
 
 let leftStory = false; // the visitor left the homepage while the story was on
@@ -673,28 +674,15 @@ export default function Home() {
                 Good Goblin
               </p>
               <h1>Free VTT tools you can host yourself.</h1>
-              <ul className="home-tools">
-                {TOOLS.map((t) => (
-                  <li key={t.to}>
-                    <Link to={t.to} className="home-tool">
-                      <span className="home-tool-name">
-                        {t.name}
-                        <ArrowUpRight />
-                      </span>{' '}
-                      <span className="home-tool-use">{t.use}</span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
               <p className="home-copy">
                 <span>I built them for my own game nights and open-sourced them for yours.</span>{' '}
                 <span>Want a closer look? It all gets built on Discord.</span>
               </p>
               <div className="home-actions">
                 <JoinDiscord className="btn btn-lg" />
-                <Link to="/docs" className="btn btn-lg quiet">
-                  Read the guides <Arrow />
-                </Link>
+                <a href="#tools" className="btn btn-lg quiet" onClick={toTools}>
+                  Check out the tools <Arrow icon={<ArrowDown />} />
+                </a>
               </div>
             </div>
           </div>

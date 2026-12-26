@@ -10,13 +10,19 @@ export interface ExternalLink {
 }
 
 export const links = {
-  github: { label: 'GitHub', href: 'https://github.com/psianion/map-goblin', sample: false } as ExternalLink,
   discord: { label: 'Discord', href: 'https://discord.gg/xVsU34sW2h', sample: false } as ExternalLink,
   email: { label: 'Email', href: 'mailto:psianion@gmail.com', sample: false } as ExternalLink,
 };
 
+/** the live demos, one for each tool with a page of its own; worker/index.ts holds the same three */
+export const demos = {
+  canvas: 'https://canvas.goodgobl.in',
+  table: 'https://table.goodgobl.in',
+  handouts: 'https://handouts.goodgobl.in',
+};
+
 /** the ways to get in touch, on About */
-export const contact = [links.github, links.discord, links.email].filter(listed);
+export const contact = [links.discord, links.email].filter(listed);
 
 // the licence line in the footer and on About
 export const licence = { text: 'Free and open source. Code: AGPL-3.0. Art: CC-BY-4.0.', sample: false };

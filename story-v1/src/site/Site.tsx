@@ -18,7 +18,7 @@ import { licence, links } from './content/links';
 import * as foot from './content/footer';
 import { persistLight, persistWeather, saved, state, type Weather } from '../stage/state';
 import { theme } from '../stage/bus';
-import { Discord, Github, LightIcon, WeatherIcon } from '../ui/Drawn';
+import { Discord, LightIcon, WeatherIcon } from '../ui/Drawn';
 import '../ui/overlay.css'; // before the site's own styles, which build on it
 import './site.css';
 
@@ -39,8 +39,8 @@ const NAV = [
   { to: '/about', label: 'About' },
 ];
 
-// The nav is a pill floating over the page. On the homepage it leaves the name to the hero's own title
-// while that title is in view (Home.tsx sets html.hero-title-in); everywhere else the name is there. A
+// The nav is a pill floating over the page. On the homepage it leaves the name and the Discord button to the
+// hero's own while the hero's title is in view (Home.tsx sets html.hero-title-in); everywhere else both are there. A
 // small pine bar slides under the current page. On a phone the pill holds the name and the menu button,
 // whose two lines turn into an X; the menu opens over the whole screen.
 function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => void }) {
@@ -69,7 +69,12 @@ function Header({ menu, setMenu }: { menu: boolean; setMenu: (m: boolean) => voi
             </ul>
             <span className="nav-bar" aria-hidden="true" />
           </nav>
-          <JoinDiscord className="btn btn-sm nav-join" />          <button
+          <div className="join-slot">
+            <div>
+              <JoinDiscord className="btn btn-sm nav-join" />
+            </div>
+          </div>
+          <button
             type="button"
             className={`menu-btn${menu ? ' open' : ''}`}
             aria-expanded={menu}
@@ -184,7 +189,7 @@ function chooseLook(next: Partial<Look>) {
 
 // The footer is one more row of the homepage's index: under a dark rule the name where a tool's name goes, over
 // the tagline and the license line; beside them the site's links set large, and under those a row of
-// drawn icons: Light and Weather, the homepage's two chips again, then the ways off the site. Words:
+// drawn icons: Light and Weather, the homepage's two chips again, then the way off the site, the Discord. Words:
 // content/footer.ts.
 function Footer() {
   const look = useLook();
@@ -237,13 +242,17 @@ function Footer() {
             >
               <WeatherIcon now={look.weather} />
             </button>
-            <a className="foot-chip foot-away" href={links.github.href} aria-label={links.github.label} title={links.github.label}>
-              <Github />
-            </a>
-            <a className="foot-chip" href={links.discord.href} aria-label={links.discord.label} title={links.discord.label}>
+            <a
+              className="foot-chip foot-away"
+              href={links.discord.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={links.discord.label}
+              title={links.discord.label}
+            >
               <Discord />
             </a>
-            <Sample on={links.github.sample || links.discord.sample} />
+            <Sample on={links.discord.sample} />
           </div>
         </div>
         <p className="foot-licence">

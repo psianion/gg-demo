@@ -17,7 +17,7 @@ npm run dev     # http://127.0.0.1:5181
 
 ## Deploy
 
-The site is static files served by Cloudflare (`story-v1/wrangler.jsonc`); there is no server.
+The site is static files served by Cloudflare (`story-v1/wrangler.jsonc`), with one small Worker (`story-v1/worker/index.ts`) for the Online and Offline pills on the homepage. A timer runs it every two minutes to ask each live demo whether it is up. It keeps the answer, and when each demo was last online, in a KV store, and the page reads that from `/api/status`.
 
 ```
 cd story-v1

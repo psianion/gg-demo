@@ -15,7 +15,7 @@ export function Arrow({ icon }: { icon?: ReactNode }) {
 /** the site's one call to action: everything happens on the Discord */
 export function JoinDiscord({ className = 'btn' }: { className?: string }) {
   return (
-    <a className={className} href={links.discord.href}>
+    <a className={className} href={links.discord.href} target="_blank" rel="noopener noreferrer">
       Join the Discord <Arrow />
     </a>
   );

@@ -1,9 +1,9 @@
 // The footer's words: the line under the name, its rows of links, and the names of the two switches that set the
-// look of the site from any page (the island's Light and Weather, the homepage's chips). The ways off the site,
-// GitHub and Discord, are in links.ts.
+// look of the site from any page (the island's Light and Weather, the homepage's chips). The way off the site,
+// the Discord, is in links.ts.
 
 import type { Weather } from '../../stage/state';
-import { groupHref, guideHref } from './docs';
+import { groupHref } from './docs';
 
 export const line = 'Free, open-source VTT tools for Game Masters, for D&D and any tabletop RPG.';
 
@@ -14,7 +14,6 @@ export const rows: { title: string; links: { label: string; to: string }[] }[] =
     links: [
       { label: 'Canvas guide', to: groupHref('map-editor') },
       { label: 'Table guide', to: groupHref('live-table') },
-      { label: 'Install', to: guideHref('install') },
       { label: 'Roadmap', to: '/roadmap' },
     ],
   },

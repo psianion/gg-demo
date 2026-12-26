@@ -2,7 +2,7 @@ import Sample from '../Sample';
 import { usePageMeta, useReveal } from '../meta';
 import { Arrow } from '../ui';
 import { aboutSections, signOff } from '../content/about';
-import { contact, licence } from '../content/links';
+import { contact, licence, links } from '../content/links';
 import { listed } from '../content/listed';
 
 // /about: a large lead (the hero's own true lines), then each section with its heading on the left and
@@ -51,7 +51,11 @@ export default function About() {
             <ul className="contact">
               {contact.map((l) => (
                 <li key={l.label}>
-                  <a className="btn quiet" href={l.href}>
+                  <a
+                    className="btn quiet"
+                    href={l.href}
+                    {...(l === links.discord && { target: '_blank', rel: 'noopener noreferrer' })}
+                  >
                     {l.label} <Arrow />
                   </a>
                 </li>

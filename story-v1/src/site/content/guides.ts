@@ -1,7 +1,7 @@
 // The written guides, by docs slug. A page in docs.ts is listed once its body is here. Every label in quotes
-// is the wording in the app at map-goblin c402ac7a (22 December 2026), and the commands are its README's:
-// check both against the product again when a guide is touched. The guides say GM; a quoted label keeps the
-// app's own word, which is still DM in places.
+// is the wording in the app at map-goblin c402ac7a (22 December 2026): check it against the product again
+// when a guide is touched. The guides say GM; a quoted label keeps the app's own word, which is still DM in
+// places.
 
 /** a paragraph, numbered steps, a plain list, or commands to copy */
 export type GuideBlock = string | { steps: string[] } | { points: string[] } | { code: string };
@@ -12,51 +12,6 @@ export interface GuideSection {
 }
 
 export const guides: Record<string, GuideSection[]> = {
-  install: [
-    {
-      body: [
-        'Good Goblin runs in Docker on your own computer. You need Docker with Compose, which Docker Desktop includes, and Git.',
-      ],
-    },
-    {
-      heading: 'Start it',
-      body: [
-        'Open a terminal and run:',
-        { code: 'git clone https://github.com/psianion/map-goblin.git\ncd map-goblin\ndocker compose pull\ndocker compose up -d' },
-        'It runs in the background and starts again with Docker. To stop it, run this in the same folder:',
-        { code: 'docker compose stop' },
-      ],
-    },
-    {
-      heading: 'Open the tools',
-      body: [
-        {
-          points: [
-            'Canvas, the map editor: http://localhost:5621',
-            'Table, the live table: http://localhost:5622',
-            'Handouts, the card editor: http://localhost:5623',
-          ],
-        },
-        'Those addresses work on the computer that runs Docker. Other devices on your home network use that computer\'s address in place of localhost.',
-      ],
-    },
-    {
-      heading: 'Keep the admin pass',
-      body: [
-        'The first time it starts, the game server prints an admin pass in its log. You need it to host a game and to publish a map from Canvas. Read it with:',
-        { code: 'docker compose logs game-server' },
-        'Write it down. Only a scrambled copy is stored, so it cannot be shown again, and that line leaves the log when you update.',
-        'If you lose the pass, the only way back is a new one, and that costs every campaign on the server. The README on GitHub has the commands.',
-      ],
-    },
-    {
-      heading: 'Players outside your home',
-      body: [
-        'As installed, the table is for your computer and your home network. Two extras are off until you turn them on: a Cloudflare Tunnel, which lets players in from elsewhere, and Familiar, the Discord bot. The README on GitHub says what each one needs.',
-      ],
-    },
-  ],
-
   'join-a-game': [
     {
       body: [
@@ -127,7 +82,7 @@ export const guides: Record<string, GuideSection[]> = {
     {
       body: [
         'You need a running Good Goblin server and its admin pass. Hosting is in closed beta: ask on our Discord for access.',
-        'If you run the server yourself, the admin pass is printed in the game server\'s log the first time it starts. Write it down. Only a scrambled copy is stored, so it cannot be shown again. "Install Good Goblin" has the steps.',
+        'If you run the server yourself, the admin pass is printed in the game server\'s log the first time it starts. Write it down. Only a scrambled copy is stored, so it cannot be shown again.',
       ],
     },
     {
@@ -388,40 +343,6 @@ export const guides: Record<string, GuideSection[]> = {
       body: [
         'There is nothing to set up. Leave "Players can make their own character" on in "Lobby settings", or make each character first so the player can link a sheet to it.',
         'A linked sheet shows on the party rail, with "Open sheet". Attack rolls in the log get "Apply to…", to take the damage off a token.',
-      ],
-    },
-  ],
-
-  updating: [
-    {
-      body: ['Every change to Good Goblin is published as a new build. Updating pulls the latest one.'],
-    },
-    {
-      heading: 'Update',
-      body: [
-        'In the map-goblin folder, run:',
-        { code: 'git pull\ndocker compose pull\ndocker compose up -d' },
-      ],
-    },
-    {
-      heading: 'What is kept',
-      body: [
-        {
-          points: [
-            'Campaigns, published maps and session recordings are stored in a Docker volume. An update does not touch it.',
-            'Maps in the editor are saved in your browser, not on the server, so they stay as they are.',
-            'The admin pass stays the same. The log line that showed it is gone after an update, so write the pass down first.',
-          ],
-        },
-      ],
-    },
-    {
-      heading: 'Go back to an older build',
-      body: [
-        'Each build is also tagged with its commit: sha-1a2b3c4 is the build of commit 1a2b3c4. To run an exact build, name its tag when you start:',
-        { code: 'MAP_GOBLIN_TAG=sha-1a2b3c4 docker compose up -d' },
-        'In PowerShell, set the tag first:',
-        { code: '$env:MAP_GOBLIN_TAG = "sha-1a2b3c4"\ndocker compose up -d' },
       ],
     },
   ],
