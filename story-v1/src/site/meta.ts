@@ -1,11 +1,10 @@
 import { useEffect } from 'react';
 import { useLocation, type MetaDescriptor } from 'react-router';
-import { DESCRIPTION, pages, type Page } from './content/pages';
+import { DESCRIPTION, ORIGIN, pages, type Page } from './content/pages';
 
 // Each page's head, and the reveal of its blocks as they come into view.
 
 const SITE = 'Good Goblin';
-const ORIGIN = 'https://goodgobl.in';
 
 export const NOT_FOUND = `Page not found | ${SITE}`;
 
