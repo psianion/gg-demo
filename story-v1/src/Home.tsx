@@ -58,7 +58,6 @@ const PENCIL: [d: string, width: number, strength: number, at: number, takes: nu
 ];
 /** a pointer this near the play mark, in pixels, is on its way to it */
 const NEAR = 160;
-const WIDE = window.matchMedia('(min-width: 1024px)');
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 // The island on the screen, for the glide in and out of the story: its centre and its reach in window
@@ -190,7 +189,7 @@ export default function Home() {
       const W = box.clientWidth;
       const H = box.clientHeight;
       if (!W || !H) return;
-      const wide = WIDE.matches;
+      const wide = window.matchMedia('(min-width: 1024px)').matches;
       const { frac, cx, cy } = compFor(W, H);
       let left: number;
       let right: number;

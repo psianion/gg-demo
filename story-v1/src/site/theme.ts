@@ -60,7 +60,6 @@ const start = () => ({ night: saved.night > 0.5 ? 1 : 0, rain: saved.weather ===
 const shown = start(), target = start();
 /** each on its way: where it left from, how fast it was already going (a second), seconds gone and seconds in all */
 const way = { night: { from: 0, speed: 0, t: 0, long: 0 }, rain: { from: 0, speed: 0, t: 0, long: 0 }, snow: { from: 0, speed: 0, t: 0, long: 0 } };
-const still = matchMedia('(prefers-reduced-motion: reduce)');
 let turning = false, at = 0, frame: unknown = null; // `at`: when it was last brought up; `frame`: which frame that was
 
 /** One token's colour as shown now (linear light): the weathers by their shares, over day and over night, then day to night */
@@ -126,7 +125,8 @@ function advance() {
 /** Sends the page to a look. It goes there by itself, whether or not the island is still being drawn. */
 function turnTo(night: number, rain: number, snow: number) {
   if (night === target.night && rain === target.rain && snow === target.snow) return;
-  const to = { night, rain, snow }, whole = (still.matches ? TURN_REDUCED : TURN) / 0.73; // (5% to 95% is 0.73 of the ease)
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const to = { night, rain, snow }, whole = (still ? TURN_REDUCED : TURN) / 0.73; // (5% to 95% is 0.73 of the ease)
   for (const k of LOOK) {
     if (to[k] === target[k]) continue;
     const speed = speedOf(way[k], target[k]), left = to[k] - shown[k], ahead = speed * left > 0;

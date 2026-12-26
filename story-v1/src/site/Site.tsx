@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from 'react';
 import {
   createBrowserRouter,
   Link,
@@ -131,14 +131,16 @@ const lookNow = (): Look => {
   const c = document.documentElement.classList;
   return { night: c.contains('night'), weather: c.contains('rain') ? 'rain' : c.contains('snow') ? 'snow' : 'clear' };
 };
+// (a page is written at build time in the look by day, clear; the visitor's own is read before the browser next paints)
 function useLook() {
-  const [look, setLook] = useState(lookNow);
-  useEffect(() => {
+  const [look, setLook] = useState<Look>({ night: false, weather: 'clear' });
+  useLayoutEffect(() => {
     const read = () =>
       setLook((was) => {
         const now = lookNow();
         return now.night === was.night && now.weather === was.weather ? was : now;
       });
+    read();
     const seen = new MutationObserver(read);
     seen.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
     return () => seen.disconnect();
