@@ -853,7 +853,7 @@ function begin(): Fall {
   new MutationObserver((all) => {
     const some = (n: Node) => n instanceof Element && (n.matches(LANDS) || !!n.querySelector(LANDS));
     if (all.some((m) => [...m.addedNodes, ...m.removedNodes].some(some))) again();
-  }).observe(document.getElementById('root')!, { childList: true, subtree: true });
+  }).observe(document.body, { childList: true, subtree: true });
   // a block of the page has risen in (site.css [data-reveal])
   document.addEventListener('transitionend', (e) => {
     if (e.propertyName === 'translate' && (e.target as Element).parentElement?.hasAttribute('data-reveal')) again();

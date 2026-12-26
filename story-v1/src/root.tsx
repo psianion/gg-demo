@@ -4,6 +4,8 @@ import { Links, Meta, Outlet, Scripts, ScrollRestoration, type Location } from '
 import '@fontsource-variable/bricolage-grotesque/opsz.css';
 import '@fontsource-variable/schibsted-grotesk/index.css';
 import '@fontsource-variable/schibsted-grotesk/wght-italic.css';
+import display from '@fontsource-variable/bricolage-grotesque/files/bricolage-grotesque-latin-opsz-normal.woff2?url';
+import text from '@fontsource-variable/schibsted-grotesk/files/schibsted-grotesk-latin-wght-normal.woff2?url';
 import './styles.css';
 import { NOT_FOUND } from './site/meta';
 
@@ -24,6 +26,10 @@ const NO_SCRIPT = `.home-text, [data-reveal] > * { opacity: 1 !important; transl
 
 // every full page load has the key 'default', so those are kept by address, or one page opens at another's scroll
 const scrollKey = (l: Location) => (l.key === 'default' ? l.pathname : l.key);
+
+// the two files every page's first words are set in, asked for with the page and not after its styles
+export const links = () =>
+  [display, text].map((href) => ({ rel: 'preload', as: 'font' as const, type: 'font/woff2', crossOrigin: 'anonymous' as const, href }));
 
 export function Layout({ children }: { children: ReactNode }) {
   return (

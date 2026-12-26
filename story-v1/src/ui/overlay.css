@@ -183,15 +183,22 @@
   opacity: 0.5;
 }
 /* what the round buttons' icons show. The bulb is lit by day: its rays go when Light is on. Of the sky's three the one
-   that is `now`. The swords turn gold while the monsters are out */
+   that is `now`. The footer's two go by the root's classes, which are there before first paint (root.tsx): the sky's
+   three lie in the order clear, rain, snow. The swords turn gold while the monsters are out */
 .drawn-rays,
 .drawn-sky g,
 .drawn-swords {
   transition: opacity 0.18s ease, stroke 0.18s ease;
 }
-:is(.home-chip.on, .chip.on, .foot-chip[aria-pressed='true']) .drawn-rays,
-.drawn-sky g:not(.now) {
+:is(.home-chip.on, .chip.on, :root.night .foot-chip) .drawn-rays,
+.drawn-sky g:not(.now),
+.foot-chip .drawn-sky g {
   opacity: 0;
+}
+:root:not(.rain, .snow) .foot-chip .drawn-sky g:nth-child(1),
+:root.rain .foot-chip .drawn-sky g:nth-child(2),
+:root.snow .foot-chip .drawn-sky g:nth-child(3) {
+  opacity: 1;
 }
 .chip.on .drawn-swords {
   stroke: #b0913f;
