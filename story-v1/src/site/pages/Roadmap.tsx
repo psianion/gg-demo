@@ -84,7 +84,7 @@ export default function Roadmap() {
         </p>
         <p className="road-note">
           {requests.text}{' '}
-          <a href={requests.link.href} className="ul">
+          <a href={requests.link.href} className="ul" target="_blank" rel="noopener noreferrer">
             {requests.link.label}
           </a>
           <Sample on={requests.link.sample} />

@@ -51,7 +51,7 @@ function Tree() {
 }
 
 function Landing() {
-  usePageMeta('Guides', 'Good Goblin guides: install it on your own computer, host your first table, invite your players, build your first map and play from a D&D Beyond sheet.');
+  usePageMeta('Guides', 'Good Goblin guides: host your first table, invite your players, build your first map and play from a D&D Beyond sheet.');
   return (
     <>
       <header className="page-head">
@@ -63,7 +63,7 @@ function Landing() {
         ) : (
           <p className="lede">
             There are no guides yet. Until they are written, ask us on{' '}
-            <a href={links.discord.href} className="ul">
+            <a href={links.discord.href} className="ul" target="_blank" rel="noopener noreferrer">
               Discord
             </a>
             .

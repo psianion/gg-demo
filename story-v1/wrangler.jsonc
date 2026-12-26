@@ -1,13 +1,22 @@
-// Cloudflare serves the built site (dist/) as static files. There is no server code.
+// Cloudflare serves the built site (dist/) as static files. The one piece of server code
+// is worker/index.ts, for the homepage's Online and Offline pills: a timer has it ask the live demos whether they
+// are up, it keeps the answer in a KV store, and the page reads that from /api/status.
 // To deploy, from this folder: npm run build, then npx wrangler deploy.
 {
   "name": "good-goblin-site",
   "compatibility_date": "2026-12-25",
   // the site's address; Cloudflare keeps the DNS record and the certificate for it
   "routes": [{ "pattern": "goodgobl.in", "custom_domain": true }],
+  "main": "worker/index.ts",
+  // where the Worker keeps the last answer
+  "kv_namespaces": [{ "binding": "STATUS", "id": "a59a6b2e37c74ca1b32888f48758fa98" }],
+  // every two minutes: 720 writes a day, under the free plan's 1,000
+  "triggers": { "crons": ["*/2 * * * *"] },
   "assets": {
     "directory": "./dist",
     // every page is drawn by the router in the browser, so a path with no file of its own gets index.html
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // only these reach the Worker; everything else is a file, as above
+    "run_worker_first": ["/api/*"]
   }
 }

@@ -492,8 +492,9 @@ a:hover .mount img,
   }
 }
 
-/* the name folds away while the hero's title carries it */
-.mark-slot {
+/* the name folds away while the hero's title carries it, and the Discord button with it: the hero has its own */
+.mark-slot,
+.join-slot {
   display: grid;
   grid-template-columns: 1fr;
   transition: grid-template-columns var(--mid) var(--ease), opacity var(--fast) var(--ease), visibility 0s;
@@ -502,7 +503,14 @@ a:hover .mount img,
   min-width: 0;
   overflow: hidden;
 }
-:root.hero-title-in .mark-slot {
+/* cut at the slot's edge as it folds, but with room for the button's focus ring and shadow */
+.join-slot > div {
+  display: flex;
+  min-width: 0;
+  clip-path: inset(-24px -6px);
+}
+:root.hero-title-in .mark-slot,
+:root.hero-title-in .join-slot {
   grid-template-columns: 0fr;
   opacity: 0;
   visibility: hidden;
@@ -690,7 +698,7 @@ a:hover .mount img,
     box-shadow: none;
   }
   .nav-links,
-  .nav-join {
+  .join-slot {
     display: none;
   }
   .menu-btn {
@@ -703,7 +711,7 @@ a:hover .mount img,
 
 /* ---- footer: one more row of the homepage's index. Under a dark rule the name, fitted to its four columns, over
    the tagline, with the license line at the foot of them; from column 6 the site's links set large, and in the
-   corner under them a row of the island's drawn rings: Light, Weather, GitHub, Discord ----------------------- */
+   corner under them a row of the island's drawn rings: Light, Weather, Discord ------------------------------- */
 .site-footer {
   margin-top: var(--section);
   padding-bottom: clamp(28px, 3vw, 40px);
@@ -780,7 +788,7 @@ a:hover .mount img,
   line-height: 1.35;
   letter-spacing: -0.015em;
 }
-/* the icons are the homepage chips' (ui/Drawn.tsx), smaller. The two that leave the site stand a little apart */
+/* the icons are the homepage chips' (ui/Drawn.tsx), smaller. The one that leaves the site stands a little apart */
 .foot-chips {
   display: flex;
   justify-content: flex-end;

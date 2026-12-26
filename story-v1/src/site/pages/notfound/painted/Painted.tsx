@@ -66,7 +66,7 @@ function Plank({ board, i }: { board: Board; i: number }) {
           {face}
         </Link>
       ) : (
-        <a href={board.to} {...from}>
+        <a href={board.to} target="_blank" rel="noopener noreferrer" {...from}>
           {face}
         </a>
       )}

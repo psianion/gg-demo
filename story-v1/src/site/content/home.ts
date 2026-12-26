@@ -1,18 +1,21 @@
 // The homepage sections below the hero. The words are the reviewed copy of 2026-12-17
 // (docs/2026-12-17-home-copy.md), true of what ships today, so nothing here carries a Sample mark.
 
+import { demos, links } from './links';
+
 // one claim: a short lead, then one plain sentence
 export interface Claim {
   title: string;
   line: string;
 }
 
-// the tools, each a row of the index; `to` is its page, `docs` its guide group
+// the tools, each a row of the index (those with no claims share the last); `go` is the tool's link, `status` the
+// live demo its pill is about
 export interface Tool {
   name: string;
   what: string;
-  to: string;
-  docs: string;
+  go: { label: string; href: string };
+  status?: keyof typeof demos;
   claims: Claim[];
   also?: string;
 }
@@ -20,8 +23,8 @@ export const tools: Tool[] = [
   {
     name: 'Canvas',
     what: 'the map editor',
-    to: '/canvas',
-    docs: 'map-editor',
+    go: { label: 'Open Canvas', href: demos.canvas },
+    status: 'canvas',
     claims: [
       { title: 'Draw a room, get the walls.', line: 'Floors, walls and doors in one drag. Walls meet, join and cut where you draw them.' },
       { title: 'Paint the outdoors.', line: 'Ground, borders and shores with a feathered brush. Raise plateaus with rock slopes and cliffs.' },
@@ -33,8 +36,8 @@ export const tools: Tool[] = [
   {
     name: 'Table',
     what: 'the live table',
-    to: '/table',
-    docs: 'live-table',
+    go: { label: 'Open Table', href: demos.table },
+    status: 'table',
     claims: [
       { title: 'Players join in the browser.', line: 'Send a link. They wait in the lobby with their seat until you start, and guests need no account.' },
       { title: 'The map opens as they walk.', line: 'Fog clears where their tokens can see, and hidden props never reach their screens until someone sees them.' },
@@ -44,6 +47,20 @@ export const tools: Tool[] = [
       { title: 'Watch the session back.', line: 'Every session is saved as a replay.' },
     ],
     also: 'handouts, music and placed sounds, scenes, roll requests, pins and pings, area templates, pause, token lock, undo, and a reset for the next group.',
+  },
+  {
+    name: 'Handouts',
+    what: 'the card editor',
+    go: { label: 'Open Handouts', href: demos.handouts },
+    status: 'handouts',
+    claims: [],
+  },
+  // a Discord bot: it has no address of its own, so no pill
+  {
+    name: 'Familiar',
+    what: 'the companion bot',
+    go: { label: 'Join the Discord', href: links.discord.href },
+    claims: [],
   },
 ];
 
