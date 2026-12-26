@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { heroFraming, HERO_FOV } from '../hero/film/stages/hero.ts';
 import { lerp } from './ease';
+import { kept } from '../kept';
 
 // Camera framings, solved per viewport (on resize only — never per frame). A pose is spherical about a look point
 // so moves interpolate as arcs, not chords.
@@ -117,7 +118,7 @@ interface Views {
 let path: { per_u: number; land: Views; port: Views } | null = null; // `port` is for a window taller than it is wide
 
 export async function readPath(): Promise<void> {
-  path = await fetch('/models/kit/story_cam.json').then((r) => r.json());
+  path = await fetch(kept('/models/kit/story_cam.json')).then((r) => r.json());
 }
 
 const back = new THREE.Vector3(), right = new THREE.Vector3(), up = new THREE.Vector3(), aim = new THREE.Vector3();

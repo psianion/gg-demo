@@ -7,6 +7,9 @@ import { LINE, LINE_NIGHT, PAPER, polyline, STROKE_LAYER, type Weight } from '..
 import type { Built } from './kit';
 import { worth, type Act } from './act';
 import { face, mend, strain, travel } from './pace';
+import { createRope, REACH as TAKES } from './rope';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 
 // THE DOCK (Beat 1, u 0 to 2). The goblin walks to the near edge, takes up the rope, hauls the island down onto its
 // map sheet, ties off on the signpost and walks to the middle of the camp. All of it is keyed in Blender
@@ -15,7 +18,8 @@ import { face, mend, strain, travel } from './pace';
 // goblin's spot and the weight and time of each of his clips, the rope's shape, the sheet, the sky and the clouds.
 // at(u, p) reads it; nothing here keeps time of its own. The camera, the sheet and the sky are read at the scroll's u,
 // and play the same backward; the goblin and his rope are read at p, the performance's own place in the beat, which
-// goes after the scroll in its own time (act.ts).
+// goes after the scroll in its own time (act.ts). From when he reaches for the rope till he has let go of it, its line is
+// drawn from his hand (rope.ts), once he has been posed: hold().
 //
 // The sheet arrives in the entrance's language (blockout.ts): its ruling is drawn in pencil across the page, swept
 // by the same kind of coordinate, then the colour crosses it back with a ragged edge and the pencil goes under it.
@@ -60,6 +64,8 @@ export interface Dock {
    *  performance is (act.ts): he and the rope in his hands are read there, the rest at u. `play`: its clock, for a skip:
    *  the rope eases to where that puts it */
   at(u: number, p?: number, play?: Act | null): DockAt;
+  /** and the rope into his hand, once his bones are where this frame has them */
+  hold(): void;
   /** the goblin's clips along the beat, a sample every 1 / 100 of u, for what his work gives off (chips.ts) */
   clips: Record<string, { w: number[]; t: number[] }>;
   /** how high the sheet lies, in the kit's space, once the island is down on it */
@@ -103,7 +109,7 @@ const at = (track: Track, i: number, k: number) => track[i] + (track[i + 1] - tr
 /** Load the beat and its pieces. `built` is the island as kit.ts made it; `size` is the scale the kit is shown at,
  *  so the pencil's hand comes out the size it was drawn for. */
 export async function createDock(built: Built, size: number): Promise<Dock> {
-  const path = (await fetch(`${KIT}dock.json`).then((r) => r.json())) as Path;
+  const path = (await fetch(kept(`${KIT}dock.json`)).then((r) => r.json())) as Path;
   const loader = new GLTFLoader();
   const [ropeFile, sheetFile] = await Promise.all([loader.loadAsync(KIT + path.files.rope), loader.loadAsync(KIT + path.files.sheet)]);
 
@@ -121,6 +127,10 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
   built.root.add(ropeFile.scene);
   const morph = (name: string) => rope?.morphTargetDictionary?.[name] ?? -1;
   const [haulAt, tiedAt] = [morph('haul'), morph('tied')];
+  const grip = built.goblin.node.getObjectByName('handslotl');
+  const inHand = rope && grip && haulAt >= 0 && tiedAt >= 0
+    ? createRope(rope, built.root, built.goblin.node, grip, at(path.rope.haul, Math.floor(TAKES * path.per_u), (TAKES * path.per_u) % 1)) : null;
+  let place = 0;
 
   // ---- the goblin's clips, each stepped by u (never played); the idle keeps its own clock and only fades
   const { node: goblin, mixer, clips } = built.goblin;
@@ -158,6 +168,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
   }, least);
   travel(path.goblin, least);
 
+  await breathe();
   // ---- the sheet: the painted one from Blender, its pieces put into the sheet's own metres
   const sheet = new THREE.Group();
   sheet.visible = false;
@@ -234,10 +245,11 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       for (let k = 0; k < n; k++) frame.push([a.clone().lerp(b, k / n), a.clone().lerp(b, (k + 1) / n)]);
     });
   }
-  const pencil = (pieces: THREE.Vector3[][], weight: Weight) => {
+  const pencil = async (pieces: THREE.Vector3[][], weight: Weight) => {
     const strokes: { key: number; at: ArrayLike<number>; i: number }[] = [];
     let shared: LineMaterial | undefined;
     for (const [a, b] of pieces) {
+      if (spent()) await breathe();
       // the hand's wobble is sized for what the lens sees, so it is drawn at display size and put back
       const line = polyline([a, b], weight);
       shared = line.material as LineMaterial;
@@ -273,7 +285,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       (geometry.getAttribute('instanceColorStart') as THREE.InterleavedBufferAttribute).data.needsUpdate = true;
     } };
   };
-  const drawn = [pencil(grid, 'faint'), pencil(frame, 'form')];
+  const drawn = [await pencil(grid, 'faint'), await pencil(frame, 'form')];
   let inked = '';
   const below = (keys: Float32Array, c: number) => {
     let lo = 0, hi = keys.length;
@@ -313,6 +325,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
       U.uNightPaper.value.copy(paper);
       U.uLuma.value.set(luma[0], luma[1]);
     },
+    hold: () => inHand?.hold(place),
     at(u, p = u, play) {
       const f = Math.min(Math.max(u, 0), 2) * path.per_u;
       let i = Math.min(Math.floor(f), path.turn.length - 2), k = f - i;
@@ -326,6 +339,7 @@ export async function createDock(built: Built, size: number): Promise<Dock> {
 
       // the goblin, at the performance's own place in the beat: where he stands and which way he faces, then each
       // clip's weight and its time there
+      place = p;
       const fp = Math.min(Math.max(p, 0), 2) * path.per_u;
       i = Math.min(Math.floor(fp), path.turn.length - 2);
       k = fp - i;

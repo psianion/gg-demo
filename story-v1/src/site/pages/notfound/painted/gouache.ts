@@ -1,4 +1,5 @@
 import type { Player } from '../natural1';
+import { kept } from '../../../../kept';
 
 // The two that move, in the painting's own hand. The die: the player's faces, repainted on a small canvas that follows
 // it, so a roll costs a few pictures a frame and no filter. The goblin: brushwork, the scene's light and a lit edge laid
@@ -9,7 +10,7 @@ type RGB = [number, number, number];
 
 const picture = (src: string) => {
   const img = new Image();
-  img.src = src;
+  img.src = kept(src);
   return img;
 };
 const die = picture('/art/404/painted/die.webp'), coat = picture('/art/404/painted/coat.webp');

@@ -16,6 +16,8 @@ import { PENCIL_LEAD } from '../hero/film/pencil.ts';
 import { COORD, FRONT } from './blockout';
 import { actions, saved, settled, state, type ActionKind, type Chip, type Effective, type Weather } from '../stage/state';
 import { wind } from '../stage/wind';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 
 // THE CHIPS (Beat 2, u 2 to 8). The goblin acts out the three settings on the kit island: Light (he lights the
 // lantern with a taper and night falls, then blows it out), Weather (he lassoes a passing cloud and hauls it down: it
@@ -152,7 +154,7 @@ export interface Chips {
 
 export interface ChipsStage {
   scene: THREE.Scene;
-  lights: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight };
+  lights: { hemi: THREE.HemisphereLight; key: THREE.DirectionalLight; back: THREE.DirectionalLight };
   /** the sky's middle colour (sky.ts), and the haze: turned from the day's to the night's */
   sky: { mid: THREE.Color }; fog: THREE.Fog;
   mixers: THREE.AnimationMixer[];
@@ -267,7 +269,7 @@ const hash = (i: number, k: number) => {
   return s - Math.floor(s);
 };
 
-export const readChips = () => fetch(`${KIT}chips.json`).then((r) => r.json() as Promise<ChipsFile>);
+export const readChips = () => fetch(kept(`${KIT}chips.json`)).then((r) => r.json() as Promise<ChipsFile>);
 
 /** The storm cloud as it hangs over the camp once it rains or snows, for the drawing (blockout.ts add): its own solid, and
  *  where it stands. */
@@ -445,8 +447,8 @@ export function createFall(file: ChipsFile): Fall {
 export async function createChips(built: Built, dock: Dock, stage: ChipsStage, file: ChipsFile): Promise<Chips> {
   const loader = new GLTFLoader();
   const [goblinManifest, kitManifest] = (await Promise.all([
-    fetch(`${KIT}goblin__lp_manifest.json`).then((r) => r.json()),
-    fetch(`${KIT}manifest.json`).then((r) => r.json()),
+    fetch(kept(`${KIT}goblin__lp_manifest.json`)).then((r) => r.json()),
+    fetch(kept(`${KIT}manifest.json`)).then((r) => r.json()),
   ])) as [{ clips: { name: string; loop: boolean }[] }, { slots: { skeleton: { variants: Record<string, { glb: string; clips: { name: string; loop: boolean }[] }> } } }];
   // each of the three skeletons has a file of its own, or is another copy of the first's
   const bones = kitManifest.slots.skeleton.variants, SKELETONS = ['a', 'b', 'c'].map((k) => (bones[k] ?? bones.a).glb);
@@ -522,6 +524,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
   interface Playing { take: Take; r: Readers; last: number; at: Float32Array }
   const takes = new Map<string, Playing>();
   for (const [name, take] of Object.entries(file.takes)) {
+    if (spent()) await breathe();
     const slow = read(take), each = 1 / take.rate / (PACE[name] ?? PACED), at = new Float32Array(slow.length + 1);
     for (let i = 0; i < slow.length; i++) at[i + 1] = at[i] + Math.max(each, slow[i]);
     takes.set(name, { take, r: readers(take, names), last: take.goblin.x.length - 1, at });
@@ -598,10 +601,11 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
   const BRIM_RATE = 10;
   let brimAt = NaN;
 
+  await breathe();
   // ---- the taper: on one of his sockets, its grip at the socket bone's head and its stick along the bone; its
   // flame stands upright whatever the stick does
   const taper = taperFile.scene;
-  sockets[0]?.add(taper); // from the start, so that its lamp is counted when the shaders are built (Stage.tsx)
+  sockets[0]?.add(taper); // from the start, so that it is got ready with him (Stage.tsx)
   const flame = taper.getObjectByName('flame')!;
   let taperLamp: THREE.PointLight | undefined;
   const flameParts: THREE.Object3D[] = [];
@@ -616,6 +620,14 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
     }
   });
   const taperLampFull = taperLamp?.intensity ?? 0;
+  // the lamp itself stands in the island and is brought to its place on the taper each frame (after): hidden with him it would
+  // be one lamp fewer, and with that the shaders of all that is lit would be others
+  const wick = new THREE.Object3D();
+  if (taperLamp) {
+    wick.position.copy(taperLamp.position);
+    taperLamp.parent!.add(wick);
+    root.add(taperLamp);
+  }
   const sv = new THREE.Vector3(), rv = new THREE.Vector3();
   let socketAt = -1;
   // what of the taper is shown: past a skip it is put away and taken up where it is wanted, small in between
@@ -648,14 +660,12 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
   const SPOT = new THREE.Color(...N.spots.color);
 
   // ---- the night's own lights: the moon's fill from the camera's side (a sun with no shadow), in the stage's space
-  const { hemi, key } = stage.lights;
+  const { hemi, key, back: nightFill } = stage.lights;
   const C = (hex: string) => new THREE.Color(hex);
   // by day the same light comes warm and low from behind the island. (night.py points the sun's -Z along `way`, in island
   // axes, so it shines from the other way; the kit is turned half round in the stage: Stage.tsx)
-  const nightFill = new THREE.DirectionalLight(N.fill.color, 0);
   const from = ([x, y, z]: [number, number, number], far: number) => new THREE.Vector3(x, z, -y).multiplyScalar(far).applyAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   const FILL = { night: C(N.fill.color), day: C(file.looks.back.color), front: from(N.fill.way, -22), behind: from(file.looks.back.way, 22) };
-  stage.scene.add(nightFill, nightFill.target);
   // the six looks: their colours (the haze, the key's, the light from all round's two) and strengths
   const lit = (x: Light) => ({
     c: [x.haze, x.key.color, x.world.color, x.world.ground].map(C),
@@ -817,23 +827,38 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
     return { holder, eyes, acts: clipActs, alive: createAlive(`skeleton ${i}`, 'bones', holder, []), idle: 0 };
   });
 
+  await breathe();
   // ---- the turf under each streak and flake is found once, down onto the island's ground
+  // (its triangles by the half metre they lie in, so that each look down reads the few that are there and not all of them)
   const turfAt = (() => {
-    const pos: number[] = [];
+    const CELL = 0.5, cells = new Map<string, number[]>(), at = (x: number) => Math.floor(x / CELL);
+    const t = [0, 1, 2].map(() => new THREE.Vector3());
     root.traverse((o) => {
       const g = (o as THREE.Mesh).geometry;
       const anchor = (o as THREE.Mesh).isMesh ? g.getAttribute('anchor') : undefined;
       if (!anchor || g.index) return;
       // merged in the island's own space (kit.ts batch), the ground carrying 0 in its anchor's w
       const p = g.getAttribute('position');
-      for (let i = 0; i < p.count; i += 3) if (anchor.getW(i) === 0) for (let j = i; j < i + 3; j++) pos.push(p.getX(j), p.getY(j), p.getZ(j));
+      for (let i = 0; i < p.count; i += 3) {
+        if (anchor.getW(i) !== 0) continue;
+        const xs = [0, 1, 2].map((j) => p.getX(i + j)), zs = [0, 1, 2].map((j) => p.getZ(i + j));
+        for (let a = at(Math.min(...xs)); a <= at(Math.max(...xs)); a++)
+          for (let b = at(Math.min(...zs)); b <= at(Math.max(...zs)); b++) {
+            const key = `${a}|${b}`;
+            if (!cells.has(key)) cells.set(key, []);
+            for (let j = 0; j < 3; j++) cells.get(key)!.push(xs[j], p.getY(i + j), zs[j]);
+          }
+      }
     });
-    const ground = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    const mesh = new THREE.Mesh(ground, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
-    const ray = new THREE.Raycaster(), from = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+    const ray = new THREE.Ray(new THREE.Vector3(), new THREE.Vector3(0, -1, 0)), hit = new THREE.Vector3();
     return (x: number, y: number) => {
-      ray.set(kit(x, y, 20, from), down);
-      return ray.intersectObject(mesh, false)[0]?.point.y ?? 0;
+      const from = kit(x, y, 20, ray.origin), pos = cells.get(`${at(from.x)}|${at(from.z)}`) ?? [];
+      let top = -Infinity;
+      for (let i = 0; i < pos.length; i += 9) {
+        t.forEach((v, j) => v.fromArray(pos, i + j * 3));
+        if (ray.intersectTriangle(t[0], t[1], t[2], false, hit)) top = Math.max(top, hit.y);
+      }
+      return top > -Infinity ? top : 0;
     };
   })();
   stage.fall.land(turfAt);
@@ -888,6 +913,7 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
     return { mesh, m, color, pts: Array.from({ length: most }, () => new THREE.Vector3()) };
   })();
 
+  await breathe();
   // weather on everything the kit draws: the goblin and what he carries (wet only), the skeletons (wet only), the
   // weather cloud (greys), then the island and all else on it (land; their clouds grey). In that order, since the
   // island's own pass would take them all for land
@@ -1512,6 +1538,10 @@ export async function createChips(built: Built, dock: Dock, stage: ChipsStage, f
       root.getWorldQuaternion(flameQ);
       flame.parent!.getWorldQuaternion(q2);
       flame.quaternion.copy(q2.invert().multiply(flameQ));
+      if (taperLamp) {
+        root.worldToLocal(wick.getWorldPosition(taperLamp.position));
+        if (!goblin.visible) taperLamp.intensity = 0;
+      }
       // and leans back from the way he carries it, stretching as it does; it is never quite still
       const pace = Math.hypot(way.x, way.z);
       if (pace > 0.02) flame.quaternion.multiply(q.setFromAxisAngle(v.set(-way.z / pace, 0, way.x / pace), Math.min(0.75, pace * 0.5)));

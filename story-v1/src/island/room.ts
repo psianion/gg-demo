@@ -5,8 +5,11 @@ import { LineSegmentsGeometry } from 'three/examples/jsm/lines/LineSegmentsGeome
 import { sketch, STROKE_LAYER } from '../hero/film/pencil.ts';
 import { strokesOf } from './blockout';
 import { createAlive, type Alive, type Spot } from './alive';
-import { figure, upload } from './kit';
+import { figure } from './kit';
+import { ready, upload } from './ready';
 import { lerp, seg, smoother } from '../stage/ease';
+import { breathe, spent } from '../stage/slices';
+import { kept } from '../kept';
 import { room as bridge, sceneOut, table } from '../stage/bus';
 
 // THE ROOM (Beats 4 and 5, u 13 to 18). The island was on the DM's laptop all along: the camera comes back out of its
@@ -82,8 +85,9 @@ export interface Room {
   at(u: number, reduced: boolean, cam: THREE.PerspectiveCamera): void;
   /** the island into the screen's picture (`island` draws it with `lens`), then the room */
   render(gl: THREE.WebGLRenderer, cam: THREE.PerspectiveCamera, island: (target: THREE.WebGLRenderTarget) => void): void;
-  /** loaded once with Beat 3's assets; its shaders, and the island's for drawing into the screen's picture, warmed */
-  load(gl: THREE.WebGLRenderer, island: THREE.Scene): Promise<void>;
+  /** loaded once with Beat 3's assets, and got ready (ready.ts); and the island for drawing into the screen's picture, once the
+   *  `party` is on it */
+  load(gl: THREE.WebGLRenderer, island: THREE.Scene, party: Promise<unknown>): Promise<void>;
 }
 
 type Group = 'laptop' | 'table' | 'rest';
@@ -197,9 +201,9 @@ export function createRoom(): Room {
     scene,
     lens,
 
-    async load(gl, island) {
+    async load(gl, island, party) {
       const loader = new GLTFLoader();
-      file = (await fetch(`${KIT}room.json`).then((r) => r.json())) as RoomFile;
+      file = (await fetch(kept(`${KIT}room.json`)).then((r) => r.json())) as RoomFile;
       const F = file;
       const [roomFile, dieFile, ...people] = await Promise.all([F.files.room, F.files.die, ...F.folk.map((f) => f.file)].map((f) => loader.loadAsync(KIT + f)));
       const root = roomFile.scene;
@@ -298,13 +302,14 @@ export function createRoom(): Room {
       const pencil = sketch(new THREE.BoxGeometry(1, 1, 1)).material;
       const gathered = new Map<string, { owner: THREE.Object3D; group: Group; strokes: { key: number; at: Float32Array; i: number }[] }>();
       const local = new THREE.Matrix4(), mid = new THREE.Vector3(), dir = shared.uRmDir.value;
-      root.traverse((o) => {
-        const mesh = o as THREE.Mesh;
-        if (!mesh.isMesh) return;
+      const meshes: THREE.Mesh[] = [];
+      root.traverse((o) => (o as THREE.Mesh).isMesh && meshes.push(o as THREE.Mesh));
+      for (const mesh of meshes) {
+        if (spent()) await breathe();
         if (mesh.name === F.screen.node) {
           // the island's picture, placed on the quad by render
           mesh.material = new THREE.MeshBasicMaterial({ map: target.texture, toneMapped: false });
-          return;
+          continue;
         }
         const g = groupOf(mesh);
         mesh.material = reveal(mesh.material as THREE.Material, g, mesh.name === F.lamp.node);
@@ -327,8 +332,9 @@ export function createRoom(): Room {
           mid.set((at[i] + at[i + 3]) / 2, (at[i + 1] + at[i + 4]) / 2, (at[i + 2] + at[i + 5]) / 2).applyMatrix4(owner.matrixWorld);
           list.push({ key: mid.dot(dir), at, i });
         }
-      });
+      }
       for (const { owner, group, strokes } of gathered.values()) {
+        if (spent()) await breathe();
         strokes.sort((a, b) => b.key - a.key);
         const positions = new Float32Array(strokes.length * 6);
         strokes.forEach((s, n) => positions.set(s.at.subarray(s.i, s.i + 6), n * 6));
@@ -349,22 +355,11 @@ export function createRoom(): Room {
       fill.position.set(-0.6, 2.4, 1.4);
       fill.target.position.set(0, 0.75, -0.2);
 
-      upload(gl, root);
-      // build the room's shaders now, and the island's for a picture (they differ from the window's), not at u 13
-      gl.setRenderTarget(target);
-      gl.compile(island, lens);
-      gl.setRenderTarget(null);
-      const shown: THREE.Object3D[] = [];
-      for (const l of lines) l.lines.geometry.instanceCount = 1;
-      for (const g of GROUPS) drawn[g].uRmDraw.value = -1e3;
-      scene.traverse((o) => {
-        if (!o.visible) {
-          shown.push(o);
-          o.visible = true;
-        }
-      });
-      await gl.compileAsync(scene, lens).catch(() => {});
-      for (const o of shown) o.visible = false;
+      // got ready now, not at u 13: the room, and the island for a picture (its shaders differ from the window's)
+      await upload(gl, root);
+      await ready(gl, [{ of: scene, cam: lens, lit: [scene] }]);
+      await party.catch(() => {});
+      await ready(gl, [{ of: island, cam: lens, lit: [island], fog: island.fog, into: target }]);
       room.loaded = true;
     },
 

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { pageColour, pageLook } from '../site/theme';
 import { clamp, lerp, smooth } from '../stage/ease';
+import { programs } from './ready';
 
 // THE SKY. The island sits on a sheet of paper and its sky is painted on that sheet round it: a wash with a source of
 // light in it, a few broad shafts falling from that, banks of cloud low behind the island, and by night a moon and
@@ -309,12 +310,16 @@ function paintClouds(gl: THREE.WebGLRenderer) {
     vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: PUFFED,
   }));
   quad.frustumCulled = false;
-  const was = gl.getRenderTarget();
-  gl.setRenderTarget(target);
-  gl.render(new THREE.Scene().add(quad), new THREE.Camera());
-  gl.setRenderTarget(was);
-  quad.geometry.dispose();
-  quad.material.dispose();
+  // (painted once its shader is built, while the island is still a drawing: there is no sky over that)
+  const scene = new THREE.Scene().add(quad), cam = new THREE.Camera();
+  void programs(gl, [{ of: quad, cam, lit: [], into: target }]).then(() => {
+    const was = gl.getRenderTarget();
+    gl.setRenderTarget(target);
+    gl.render(scene, cam);
+    gl.setRenderTarget(was);
+    quad.geometry.dispose();
+    quad.material.dispose();
+  });
   return target.texture;
 }
 

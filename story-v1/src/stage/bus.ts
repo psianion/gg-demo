@@ -8,8 +8,18 @@ const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const prm = { reduced: mq.matches };
 mq.addEventListener('change', () => (prm.reduced = mq.matches));
 
+/** A moment of the page's opening or of the film, put on the browser's own timeline the first time it comes. */
+const moments = new Set<string>();
+export function moment(name: string) {
+  if (moments.has(name)) return;
+  moments.add(name);
+  performance.mark(name);
+}
+
 /** where the page is, shared by the stage and the DOM */
 export const nav = { stageVisible: true };
+/** the visitor has reached for the play mark (Home.tsx): what only the film needs is fetched from here on (Stage.tsx) */
+export const wanted = { film: false };
 /** the stage has been ready once (its gg-ready event), and stays so for the rest of the page load */
 export const stage = { ready: false };
 
