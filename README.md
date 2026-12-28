@@ -48,6 +48,10 @@ The scripts write to `blender/out/kit/` (not in git). The site loads the copies 
 
 The 404 page has no 3D on it. The pictures in `story-v1/public/art/404/` are made ahead of time: `story-v1/mockups/404/bake/` photographs the goblin and writes the die's motion, and `story-v1/mockups/404/paint/` paints the camp. Each says how to run it in its first lines. The signpost's boards are a list in `story-v1/src/site/content/notfound.ts`.
 
+## Guide pictures
+
+Each guide is an answer, numbered steps and short questions, written in `story-v1/src/site/content/guides.ts`. Its pictures in `story-v1/public/guides/` are taken from the real Table and Canvas by the capture files in `story-v1/shots/`, one per guide, which need the product's checkout beside this one (`../map-goblin`). They show panels only, never a map. The two config files there say how to run them in their first lines; a run also writes the pictures' sizes to `story-v1/src/site/content/shots.ts`.
+
 ## Older references
 
 `docs/` is not in git, so code comments that cite a file in `docs/` or a "plan step" point to notes you may not have. The first version of the site (`story/`) and the old pencil film have been removed; they are in the git history up to `6af3b65`.
