@@ -4,7 +4,7 @@
 export interface FactSection {
   id: string;
   heading: string;
-  /** a paragraph, or the points of a list; **bold**, `code` and an address of the site are drawn as such on the page */
+  /** a paragraph, or the points of a list; **bold**, `code` and a [link](address) to a page of the site are drawn as such on the page */
   body: string | string[];
 }
 
@@ -71,7 +71,7 @@ export const factSections: FactSection[] = [
     heading: 'How to start',
     body: [
       'A GM: join the Discord from goodgobl.in and ask for hosting access.',
-      'A player: open the invite link from your GM. See https://goodgobl.in/docs/join-a-game',
+      'A player: open the invite link from your GM. See [Join a game](https://goodgobl.in/docs/join-a-game).',
     ],
   },
   {

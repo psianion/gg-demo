@@ -8,15 +8,16 @@ import { ORIGIN } from '../content/pages';
 
 export const meta = () => metaAt('/facts');
 
-/** a line of the sheet with its **bold**, its `code` and any address of the site drawn */
+/** a line of the sheet with its **bold**, its `code` and any [link](address) to a page of the site drawn */
 const drawn = (text: string) =>
-  text.split(/(\*\*.+?\*\*|`.+?`|https:\/\/goodgobl\.in\/\S+)/).map((part, i) => {
+  text.split(/(\*\*.+?\*\*|`.+?`|\[[^\]]+\]\(https:\/\/goodgobl\.in\/[^)\s]*\))/).map((part, i) => {
     if (part.startsWith('**')) return <strong key={i}>{part.slice(2, -2)}</strong>;
     if (part.startsWith('`')) return <code key={i}>{part.slice(1, -1)}</code>;
-    if (part.startsWith(ORIGIN)) {
+    const link = /^\[([^\]]+)\]\((.+)\)$/.exec(part);
+    if (link) {
       return (
-        <Link key={i} to={part.slice(ORIGIN.length)}>
-          {part}
+        <Link key={i} to={link[2]!.slice(ORIGIN.length)}>
+          {link[1]}
         </Link>
       );
     }

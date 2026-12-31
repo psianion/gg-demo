@@ -1423,6 +1423,10 @@ main.page {
 .about-points li + li {
   margin-top: 0.5em;
 }
+/* an address in the sheet is set in the text's own face, not the browser's typewriter one */
+.about-points code {
+  font: inherit;
+}
 .sign-off {
   font-style: italic;
   font-size: 1.375rem !important;

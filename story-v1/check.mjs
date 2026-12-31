@@ -32,7 +32,7 @@ try {
 } catch {
   check(false, 'llms.txt: not there');
 }
-const sheetLines = sheet.split('\n## Pages\n')[0].split('\n').map((l) => l.replace(/^(#+|>|-) /, '').replace(/\*\*|`/g, ''));
+const sheetLines = sheet.split('\n## Pages\n')[0].split('\n').map((l) => l.replace(/^(#+|>|-) /, '').replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'));
 
 /** what a page must say: every line of its content file */
 function wordsOf(path) {
