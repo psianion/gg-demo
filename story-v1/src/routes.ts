@@ -11,6 +11,7 @@ export default [
     route('changelog/:version', 'site/pages/Changelog.tsx', { id: 'release' }),
     route('roadmap', 'site/pages/Roadmap.tsx'),
     route('about', 'site/pages/About.tsx'),
+    route('facts', 'site/pages/Facts.tsx'),
     route('legal', 'site/pages/Legal.tsx'),
     route('*', 'site/pages/NotFound.tsx'),
   ]),

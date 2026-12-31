@@ -44,6 +44,12 @@ export const pages: Page[] = [
     published: true,
   },
   {
+    path: '/facts',
+    title: 'Good Goblin at a glance',
+    description: 'What Good Goblin is, who it suits, what it costs and what it does not do: the facts about the free, open-source virtual tabletop tools on one page.',
+    published: true,
+  },
+  {
     path: '/legal',
     title: 'Legal',
     description: 'Free, open source, and not for sale. The licenses, credits and privacy for Good Goblin.',

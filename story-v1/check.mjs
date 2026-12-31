@@ -24,8 +24,19 @@ const plain = (s) =>
   s.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&').replace(/\s+/g, ' ').trim();
 const flat = (block) => (typeof block === 'string' ? [block] : (block.steps ?? block.points ?? [block.code]));
 
+// ---- the fact sheet as plain markdown; the page /facts must say every line of it down to its list of pages
+let sheet = '';
+try {
+  sheet = readFileSync(`${SITE}llms.txt`, 'utf8');
+  check(sheet.startsWith('# Good Goblin\n'), 'llms.txt: it does not start with its title');
+} catch {
+  check(false, 'llms.txt: not there');
+}
+const sheetLines = sheet.split('\n## Pages\n')[0].split('\n').map((l) => l.replace(/^(#+|>|-) /, '').replace(/\*\*|`/g, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'));
+
 /** what a page must say: every line of its content file */
 function wordsOf(path) {
+  if (path === '/facts') return sheetLines;
   if (path === '/') {
     const claims = tools.flatMap((t) => [t.name, t.what, t.also, ...t.claims.flatMap((c) => [c.title, c.line])]);
     return ['Free VTT tools you can host yourself.', 'Join the Discord', ...claims, ...[...worksWith, ...promise].flatMap((c) => [c.title, c.line])];

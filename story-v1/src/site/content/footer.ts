@@ -21,6 +21,7 @@ export const rows: { title: string; links: { label: string; to: string }[] }[] =
     title: 'Project',
     links: [
       { label: 'About', to: '/about' },
+      { label: 'At a glance', to: '/facts' },
       { label: 'Legal', to: '/legal' },
     ],
   },
