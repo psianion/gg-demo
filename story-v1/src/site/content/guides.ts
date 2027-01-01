@@ -46,26 +46,26 @@ export const guides: Record<string, Guide> = {
       {
         title: 'Take a seat',
         text: 'Open the invite link, type "Your name" and press "Take a seat".',
-        shot: { name: 'take-a-seat', alt: 'The join page of a game called The Sunless Road, with the name Mira typed in and the "Take a seat" button marked.' },
+        shot: { name: 'take-a-seat', alt: 'The join page of a game called The Sunless Road, with the name Mira typed in and the "Take a seat" button beside it.' },
       },
       {
         title: 'Pick a character',
         text: 'In the lobby, click a free character to play it. Its card becomes "Your seat".',
         note: 'Changed your mind? Press "Choose a different character".',
-        shot: { name: 'pick-a-character', alt: 'The row of characters in the lobby: your own empty seat, Bram and Yara, both free, and "Make your own". Bram is marked.' },
+        shot: { name: 'pick-a-character', alt: 'The row of characters in the lobby: your own empty seat, Bram and Yara, both free, and "Make your own".' },
       },
       {
         title: 'Or make your own',
         text: 'Choose "Make your own", type "Your character\'s name" and press "Make character".',
         note: 'Your GM can turn this off. Then you pick one of theirs.',
         optional: true,
-        shot: { name: 'make-your-own', alt: 'The form for a new character, with the name Thistle typed in and the "Make character" button marked.' },
+        shot: { name: 'make-your-own', alt: 'The form for a new character, with the name Thistle typed in and the "Make character" button below.' },
       },
       {
         title: 'Add a token picture',
         text: 'On "Your seat", press "Choose a picture", set "Zoom" and "Ring", then press "Save".',
         optional: true,
-        shot: { name: 'token-picture', alt: '"Your seat" with a goblin\'s face as the token, the "Zoom" slider, the "Ring" colors, and the "Save" button marked.' },
+        shot: { name: 'token-picture', alt: '"Your seat" with a goblin\'s face as the token, the "Zoom" slider, the "Ring" colors and the "Save" button.' },
       },
       {
         title: 'Wait for the GM to start',
@@ -76,7 +76,7 @@ export const guides: Record<string, Guide> = {
       {
         q: 'I only have a code, not a link. How do I join?',
         a: 'Open the Table\'s home page, type the code under "Invite code" and press "Join".',
-        shot: { name: 'invite-code', alt: '"Join a game" on the Table\'s home page, with a six-character code typed in and the "Join" button marked.' },
+        shot: { name: 'invite-code', alt: '"Join a game" on the Table\'s home page, with a six-character code typed in and the "Join" button beside it.' },
       },
       {
         q: 'Why does it ask me to continue with Discord?',
@@ -121,13 +121,13 @@ export const guides: Record<string, Guide> = {
         title: 'Sign in as the GM',
         text: 'On the Table\'s home page, press "Use the host pass" under "Host a game". Type the "Admin pass" and press "Continue".',
         note: 'It is asked for once. This browser stays signed in as GM of each campaign for 30 days.',
-        shot: { name: 'use-the-host-pass', alt: '"Host a game" on the Table\'s home page, with the "Use the host pass" button marked.' },
+        shot: { name: 'use-the-host-pass', alt: '"Host a game" on the Table\'s home page, with the "Use the host pass" button.' },
       },
       {
         title: 'Make a campaign',
         text: 'Under "New campaign", type a name and press "Create campaign".',
         note: 'To give it a picture, press "Add a cover", place it and press "Save cover". Players see it on the join page and in the lobby.',
-        shot: { name: 'new-campaign', alt: 'The "New campaign" form, with the name The Sunless Road typed in and the "Create campaign" button marked.' },
+        shot: { name: 'new-campaign', alt: 'The "New campaign" form, with the name The Sunless Road typed in and the "Create campaign" button beside it.' },
       },
       {
         title: 'Add a map',
@@ -138,18 +138,18 @@ export const guides: Record<string, Guide> = {
       {
         title: 'Open the table',
         text: 'Under "Open on this scene", pick the map. Under "Where the party starts", pick a spot. Then press "Open the table".',
-        shot: { name: 'open-the-table', alt: 'The campaign with the map The Old Mill and "Party start" picked, and the "Open the table" button marked.' },
+        shot: { name: 'open-the-table', alt: 'The campaign with the map The Old Mill and "Party start" picked, and the "Open the table" button below.' },
       },
       {
         title: 'Invite your players',
         text: 'The "Invite your players" card shows the code, the link and a QR code. Press "Copy link" and send it.',
         note: 'The "Invite" button at the top right brings the card back.',
-        shot: { name: 'invite-card', alt: 'The "Invite your players" card with a six-character code and the invite link, and the "Copy link" button marked.' },
+        shot: { name: 'invite-card', alt: 'The "Invite your players" card with a six-character code and the invite link, and the "Copy link" button beside it.' },
       },
       {
         title: 'Start the table',
         text: 'Players arrive in the lobby. When everyone has a seat, press "Start the table".',
-        shot: { name: 'start-the-table', alt: 'The GM\'s lobby strip, reading "Not started", with "Lobby settings" and the "Start the table" button marked.' },
+        shot: { name: 'start-the-table', alt: 'The GM\'s lobby strip, reading "Not started", with "Lobby settings" and the "Start the table" button.' },
       },
     ],
     questions: [
@@ -161,7 +161,7 @@ export const guides: Record<string, Guide> = {
       {
         q: 'Can players make their own characters?',
         a: 'Yes, unless you turn it off. "Lobby settings" holds "Players can make their own character", "Show the scene in the lobby" and "Set party start".',
-        shot: { name: 'lobby-settings', alt: '"Lobby settings", with "Players can make their own character" and "Show the scene in the lobby" switched on, and "Set party start" below.' },
+        shot: { name: 'lobby-settings', alt: '"Lobby settings", with a switch each for "Players can make their own character" and "Show the scene in the lobby", and "Set party start" below.' },
       },
       {
         q: 'Why can my players see the whole map?',
@@ -195,18 +195,18 @@ export const guides: Record<string, Guide> = {
       {
         title: 'Open the invite',
         text: 'The "Invite your players" card appears when you open the table. Later, press "Invite" at the top right to see it again.',
-        shot: { name: 'invite-button', alt: 'Part of the bar at the top right of the table, with the "Invite" button marked.' },
+        shot: { name: 'invite-button', alt: 'Part of the bar at the top right of the table, with the "Invite" button.' },
       },
       {
         title: 'Send the link',
         text: 'Press "Copy link" and send it to your players.',
-        shot: { name: 'invite-card', alt: 'The "Invite your players" card with a six-character code and the invite link, and the "Copy link" button marked.' },
+        shot: { name: 'invite-card', alt: 'The "Invite your players" card with a six-character code and the invite link, and the "Copy link" button beside it.' },
       },
       {
         title: 'Or share the code',
         text: 'Read out the six-character code. A player opens the Table\'s home page, types it under "Invite code" and presses "Join".',
         optional: true,
-        shot: { name: 'invite-code', alt: '"Join a game" on the Table\'s home page, with a six-character code typed in and the "Join" button marked.' },
+        shot: { name: 'invite-code', alt: '"Join a game" on the Table\'s home page, with a six-character code typed in and the "Join" button beside it.' },
       },
       {
         title: 'Or show the QR code',
@@ -243,42 +243,42 @@ export const guides: Record<string, Guide> = {
       {
         title: 'Start a map',
         text: 'On the home page, click "New map". Choose "Blank" under "Start from", give it a "Name" and press "Create map".',
-        shot: { name: 'new-map', alt: 'The top of the "New map" dialog, with "Blank" marked under "Start from" and the name The Old Mill typed in.' },
+        shot: { name: 'new-map', alt: 'The top of the "New map" dialog, with "Blank" under "Start from" and the name The Old Mill typed in.' },
       },
       {
         title: 'Draw the room',
         text: 'Press U, then R, for "Draw room" and drag a rectangle. The floor and its walls land together.',
         note: 'Every tool is also on the rail at the left.',
-        shot: { name: 'draw-room', alt: 'The panel of the "Draw room" tool, with its button marked at the top right and "Rooms list" at the bottom.' },
+        shot: { name: 'draw-room', alt: 'The panel of the "Draw room" tool, with its button at the top right and "Walls" set to "With room".' },
       },
       {
         title: 'Add a door',
         text: 'Press D, then S, for "Door". Keep "Style" on "Single" and click a wall.',
         note: 'Double-click a door to open or shut it.',
-        shot: { name: 'door', alt: 'The "Style" choices for a door: "Single", "Double", "Portcullis", "Archway", "Opening" and "Stairs". "Single" is marked.' },
+        shot: { name: 'door', alt: 'The "Style" choices for a door: "Single", "Double", "Portcullis", "Archway", "Opening" and "Stairs".' },
       },
       {
         title: 'Light it',
         text: 'Press E, then L, for "Light". Pick "Torch" under "Presets" and click the map.',
         note: 'The first light turns the lit preview on. Press I to switch it.',
-        shot: { name: 'light-presets', alt: 'The light "Presets": "Torch", "Lantern", "Candle", "Brazier", "Magical" and "Darkness". "Torch" is marked.' },
+        shot: { name: 'light-presets', alt: 'The light "Presets": "Torch", "Lantern", "Candle", "Brazier", "Magical" and "Darkness".' },
       },
       {
         title: 'Set where the party starts',
         text: 'Press U and open the "Rooms list". Right-click your room and choose "Start the table here".',
-        shot: { name: 'start-here', alt: 'The rooms list with the menu of Room 1 open and "Start the table here" marked.' },
+        shot: { name: 'start-here', alt: 'The rooms list with the menu of Room 1 open and "Start the table here" in it.' },
       },
       {
         title: 'Send it to your table',
         text: 'Press "Publish" at the top right. The first time, type the "Admin pass" and press "Continue". Pick a campaign, then press "Open the table" when it says "Published to".',
-        shot: { name: 'publish', alt: 'The "Publish to table" dialog, with the campaign The Sunless Road marked under "Pick a campaign".' },
+        shot: { name: 'publish', alt: 'The "Publish to table" dialog, with the campaign The Sunless Road under "Pick a campaign".' },
       },
     ],
     questions: [
       {
         q: 'Where are my maps saved?',
         a: 'In this browser only, and on their own. To keep copies, press "Download all" on Canvas\'s home page.',
-        shot: { name: 'download-all', alt: 'The line on Canvas\'s home page that says maps live in this browser, with the "Download all" button marked.' },
+        shot: { name: 'download-all', alt: 'The line on Canvas\'s home page that says maps live in this browser, with the "Download all" button.' },
       },
       {
         q: 'How do I undo or delete something?',
@@ -321,12 +321,12 @@ export const guides: Record<string, Guide> = {
         title: 'Find the set-up steps',
         text: 'Join your game and stay in the lobby. Under "Play from your D&D Beyond sheet", press "Set it up".',
         note: 'The set-up steps show only in the lobby, so do this before the GM starts.',
-        shot: { name: 'set-it-up', alt: '"Play from your D&D Beyond sheet" in the lobby, reading "Beyond20 not found", with the "Set it up" button marked.' },
+        shot: { name: 'set-it-up', alt: '"Play from your D&D Beyond sheet" in the lobby, reading "Beyond20 not found", with the "Set it up" button beside it.' },
       },
       {
         title: 'Copy your table\'s address',
         text: 'Press "Copy" beside the line it shows. The line is your table\'s address followed by /*.',
-        shot: { name: 'copy-the-line', alt: 'The two set-up steps in the lobby, with the line https://table.goodgobl.in/* and the "Copy" button beside it marked.' },
+        shot: { name: 'copy-the-line', alt: 'The two set-up steps in the lobby, with the line https://table.goodgobl.in/* and the "Copy" button beside it.' },
       },
       {
         title: 'Add it to Beyond20',

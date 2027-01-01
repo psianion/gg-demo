@@ -1,10 +1,10 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation, useParams, type MetaArgs } from 'react-router';
-import { ArrowLeft, ArrowRight, CaretDown } from '../../ui/Drawn';
+import { ArrowLeft, ArrowRight, CaretDown, Play } from '../../ui/Drawn';
 import Sample from '../Sample';
 import NotFound from './NotFound';
 import { metaAt, useReveal } from '../meta';
-import { Arrow, Mount, useMarker } from '../ui';
+import { Arrow, Mount, reducedMotion, useMarker } from '../ui';
 import { docGroups, docPages, docsIntro } from '../content/docs';
 import { guides, type Guide, type Shot } from '../content/guides';
 import { links } from '../content/links';
@@ -84,7 +84,13 @@ function Landing() {
   );
 }
 
-const sizes: Record<string, Record<string, { w: number; h: number; ring?: { x: number; y: number; w: number; h: number } }>> = shots;
+interface Size {
+  w: number;
+  h: number;
+  ring?: { x: number; y: number; w: number; h: number };
+  clip?: { w: number; h: number };
+}
+const sizes: Record<string, Record<string, Size>> = shots;
 const two = (i: number) => String(i + 1).padStart(2, '0');
 const pct = (n: number) => `${n * 100}%`;
 const shotAt = (slug: string, shot: Shot) => `/guides/${slug}/${shot.name}.webp`;
@@ -92,14 +98,101 @@ const shotAt = (slug: string, shot: Shot) => `/guides/${slug}/${shot.name}.webp`
 /** a step's or a question's own address on the page: its first six words */
 const idOf = (words: string) => words.toLowerCase().split(/[^a-z]+/).filter(Boolean).slice(0, 6).join('-');
 
-// a picture of the app at its own size, never larger, with a ring round the control to press. The ring is placed
-// in parts of the picture, so it stays on its control when a phone shows the picture smaller
-function Picture({ slug, shot, first }: { slug: string; shot: Shot; first?: boolean }) {
-  const { w, h, ring } = sizes[slug][shot.name];
+// a clip of the app: it plays while most of it is in the window, and a press anywhere on it stops it or sets it
+// going again
+function Clip({ src, start, w, h, alt }: { src: string; start: string; w: number; h: number; alt: string }) {
+  const video = useRef<HTMLVideoElement>(null);
+  const [held, setHeld] = useState(false);
+
+  useEffect(() => {
+    if (held) return;
+    const v = video.current!;
+    let seen = false;
+    const play = async () => {
+      // fetched whole: the host sends no parts of a file, and Safari asks for a film in parts
+      if (!v.src) {
+        const film = await (await fetch(src)).blob();
+        v.src ||= URL.createObjectURL(film);
+      }
+      if (seen) await v.play();
+    };
+    const look = new IntersectionObserver(
+      (now) => {
+        seen = now[now.length - 1].intersectionRatio >= 0.6;
+        if (!seen) v.pause();
+        // a browser that plays nothing by itself leaves it to a press
+        else play().catch((e: Error) => e.name === 'NotAllowedError' && setHeld(true));
+      },
+      { threshold: 0.6 },
+    );
+    look.observe(v);
+    return () => {
+      seen = false;
+      look.disconnect();
+      v.pause();
+    };
+  }, [held, src]);
+
+  useEffect(() => {
+    const v = video.current!;
+    return () => URL.revokeObjectURL(v.src);
+  }, []);
+
   return (
-    <Mount className="shot">
+    <button type="button" className={held ? 'shot-clip held' : 'shot-clip'} style={{ width: w }} aria-label={`${held ? 'Play' : 'Pause'} the clip. ${alt}`} onClick={() => setHeld(!held)}>
+      <video ref={video} muted loop playsInline preload="none" poster={start} width={w} height={h} />
+      <span className="shot-play" aria-hidden="true">
+        <Play />
+      </span>
+    </button>
+  );
+}
+
+// a picture of the app at its own size, never larger, with a ring round the control to press. The ring is placed
+// in parts of the picture, so it stays on its control when a phone shows the picture smaller. Once the page is up,
+// a picture that has a clip gives way to it, unless the visitor asked for less motion
+function Picture({ slug, shot, first }: { slug: string; shot: Shot; first?: boolean }) {
+  const { w, h, ring, clip } = sizes[slug][shot.name];
+  const [moves, setMoves] = useState(false);
+  const start = `/guides/${slug}/${shot.name}.start.webp`;
+  useEffect(() => {
+    if (!clip || reducedMotion()) return;
+    let here = true;
+    // its first frame is fetched before the change, so nothing flashes
+    const frame = new Image();
+    frame.src = start;
+    frame.decode().then(
+      () => here && setMoves(true),
+      () => {},
+    );
+    return () => {
+      here = false;
+    };
+  }, [clip, start]);
+
+  if (clip && moves)
+    return (
+      <Mount className="shot">
+        <Clip src={`/guides/${slug}/${shot.name}.mp4`} start={start} w={clip.w} h={clip.h} alt={shot.alt} />
+      </Mount>
+    );
+  const still = (
+    <>
       <img src={shotAt(slug, shot)} alt={shot.alt} width={w} height={h} style={{ width: w }} decoding="async" loading={first ? undefined : 'lazy'} />
       {ring && <span className="shot-ring" aria-hidden="true" style={{ left: pct(ring.x), top: pct(ring.y), width: pct(ring.w), height: pct(ring.h) }} />}
+    </>
+  );
+  // a clip of another size than its picture has its room kept from the start, so nothing moves when it comes
+  const room = clip && (clip.w !== w || clip.h !== h);
+  return (
+    <Mount className="shot">
+      {room ? (
+        <div className="shot-room" style={{ width: clip.w, aspectRatio: `${clip.w} / ${clip.h}` }}>
+          <div>{still}</div>
+        </div>
+      ) : (
+        still
+      )}
     </Mount>
   );
 }

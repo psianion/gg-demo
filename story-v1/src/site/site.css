@@ -1027,6 +1027,69 @@ main.page {
   pointer-events: none;
 }
 
+/* a picture whose clip is larger waits in the middle of the clip's room; where nothing will move, there is no room */
+.shot-room {
+  display: grid;
+  place-items: center;
+  max-width: 100%;
+}
+.shot-room > div {
+  position: relative;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shot-room {
+    display: contents;
+  }
+}
+/* the clip is one button. Its outline goes round the frame, which would cut it off */
+.shot-clip {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.shot-clip video {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.shot-clip:focus-visible {
+  outline: none;
+}
+.shot:has(.shot-clip:focus-visible) {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+.shot-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 40px;
+  margin: -20px 0 0 -30px;
+  border-radius: var(--r-pill);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--ring-strong), var(--shadow-float);
+  opacity: 0;
+  transform: scale(0.9);
+  transition: opacity var(--fast) var(--ease), transform var(--fast) var(--ease);
+  pointer-events: none;
+}
+.shot-clip.held .shot-play {
+  opacity: 1;
+  transform: none;
+}
+.shot-play .drawn-icon {
+  width: 20px;
+  height: 20px;
+}
+
 /* small caps label: the docs sidebar groups */
 .label {
   margin: 0;
