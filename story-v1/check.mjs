@@ -1,7 +1,7 @@
 // Checks the built site (dist/client) without a browser: npm run check, after npm run build. Every page of
 // src/site/content/pages.ts is there as a file with its own head, one h1 and its words where they can be seen, and nothing
 // else is there or in the sitemap.
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { runnerImport } from 'vite';
 
@@ -10,6 +10,7 @@ const content = async (name) => (await runnerImport(fileURLToPath(new URL(`src/s
 const { DESCRIPTION, ORIGIN, pages } = await content('pages');
 const { docGroups, docsIntro } = await content('docs');
 const { guides } = await content('guides');
+const { shots } = await content('shots');
 const { promise, tools, worksWith } = await content('home');
 const { aboutSections, signOff } = await content('about');
 const { legalLead, legalSections } = await content('legal');
@@ -22,7 +23,9 @@ const check = (ok, what) => ok || wrong.push(what);
 
 const plain = (s) =>
   s.replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&quot;', '"').replaceAll('&#x27;', "'").replaceAll('&amp;', '&').replace(/\s+/g, ' ').trim();
-const flat = (block) => (typeof block === 'string' ? [block] : (block.steps ?? block.points ?? [block.code]));
+
+/** what a guide says: its answer, its steps and its questions */
+const linesOf = (guide) => [guide.answer, guide.need, ...guide.steps.flatMap((s) => [s.title, s.text, s.note]), ...guide.questions.flatMap((q) => [q.q, q.a])];
 
 // ---- the fact sheet as plain markdown; the page /facts must say every line of it down to its list of pages
 let sheet = '';
@@ -46,7 +49,7 @@ function wordsOf(path) {
   if (path === '/roadmap') return [roadmapIntro.text, ...roadItems.flatMap((r) => [r.title, r.line])];
   if (path === '/docs') return [docsIntro.text, ...docGroups.flatMap((g) => [g.title, g.line, ...g.pages.map((p) => p.title)])];
   if (path === '/changelog') return releases.length ? releases.flatMap((r) => [r.version, r.summary]) : ['There is no numbered release yet.'];
-  if (path.startsWith('/docs/')) return guides[path.slice(6)].flatMap((s) => [s.heading, ...s.body.flatMap(flat)]);
+  if (path.startsWith('/docs/')) return linesOf(guides[path.slice(6)]);
   return releases.find((r) => path === `/changelog/${r.version}`).notes.flatMap((n) => [n.heading, ...n.items]);
 }
 
@@ -106,6 +109,15 @@ for (const { path, title, description, share, published } of pages) {
   check((body.match(/<h1[\s>]/g) ?? []).length === 1, `${at}: not one h1`);
   const words = plain(body.replace(/<[^>]+>/g, ' ')), tight = words.replaceAll(' ', '');
   for (const w of [...wordsOf(path), line]) if (w) check(tight.includes(w.replace(/\s+/g, '')), `${at}: it does not say "${w.slice(0, 60)}"`);
+}
+
+// ---- the guides' pictures: each has its size in shots.ts and its file in the build
+for (const [slug, guide] of Object.entries(guides)) {
+  for (const { shot } of [...guide.steps, ...guide.questions]) {
+    if (!shot) continue;
+    check(shots[slug]?.[shot.name], `${slug}: no size for its picture ${shot.name}`);
+    check(existsSync(`${SITE}guides/${slug}/${shot.name}.webp`), `${slug}: its picture ${shot.name} is not there`);
+  }
 }
 
 // ---- the files and the sitemap: these pages and no others

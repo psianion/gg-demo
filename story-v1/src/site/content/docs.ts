@@ -33,9 +33,9 @@ const allGroups: DocGroup[] = [
     sample: false,
     pages: [
       page('install', 'Install Good Goblin', 'Run Canvas, Table and Handouts on your own computer with Docker.'),
-      page('host-your-first-table', 'Host your first table', 'Make a campaign, add a map, open the table and start the session.'),
-      page('invite-your-players', 'Invite your players', 'Send the link, the code or a QR code, and check it works before game night.'),
-      page('join-a-game', 'Join a game', "Open your GM's invite, take a seat and pick a character."),
+      page('host-your-first-table', 'Host your first table', 'How to host a game on Good Goblin Table: make a campaign, add a map, open the table and invite your players. Hosting is in closed beta.'),
+      page('invite-your-players', 'Invite your players', 'How to invite players to a game on Good Goblin Table: send the invite link, read out the six-character code or show the QR code. Players join in a browser.'),
+      page('join-a-game', 'Join a game', "How to join a game on Good Goblin Table: open your GM's invite link, type your name and pick a character. It runs in your browser, with nothing to install."),
     ],
   },
   {
@@ -43,7 +43,7 @@ const allGroups: DocGroup[] = [
     title: 'Canvas, the map editor',
     line: 'Build battle maps before the session.',
     sample: false,
-    pages: [page('your-first-map', 'Your first map', 'Build one lit room with a door, and send it to your table.')],
+    pages: [page('your-first-map', 'Your first map', 'How to make your first battle map in Good Goblin Canvas: draw a lit room with a door, set where the party starts and publish it to your table.')],
   },
   {
     id: 'live-table',
@@ -51,7 +51,7 @@ const allGroups: DocGroup[] = [
     line: 'Run the session with your players.',
     sample: false,
     pages: [
-      page('dnd-beyond-sheets', 'Play from your D&D Beyond sheet with Beyond20', 'Link your sheet with the Beyond20 extension, so its rolls, hit points and conditions reach the table.'),
+      page('dnd-beyond-sheets', 'Play from your D&D Beyond sheet with Beyond20', 'How to play from a D&D Beyond character sheet on Good Goblin Table with the free Beyond20 extension: its rolls, hit points and conditions reach the table on their own.'),
     ],
   },
   {

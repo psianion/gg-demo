@@ -1,0 +1,57 @@
+// Written by shots/. Do not edit by hand.
+export const shots = {
+  'dnd-beyond-sheets': {
+    'set-it-up': { w: 558, h: 166, ring: { x: 0.2825, y: 0.616, w: 0.1339, h: 0.2169 }, clip: { w: 558, h: 341 } },
+    'copy-the-line': { w: 512, h: 188, ring: { x: 0.4774, y: 0.7566, w: 0.1539, h: 0.1915 }, clip: { w: 512, h: 212 } },
+  },
+  'familiar': {
+    'roll': { w: 640, h: 269, clip: { w: 640, h: 269 } },
+    'journal': { w: 640, h: 427, clip: { w: 640, h: 427 } },
+    'loot': { w: 640, h: 448, clip: { w: 640, h: 448 } },
+    'quests': { w: 640, h: 448, clip: { w: 640, h: 448 } },
+    'schedule': { w: 640, h: 448, clip: { w: 640, h: 448 } },
+    'vote': { w: 640, h: 324, clip: { w: 640, h: 324 } },
+    'status': { w: 640, h: 548, clip: { w: 640, h: 548 } },
+  },
+  'handouts': {
+    'pick-a-kind': { w: 640, h: 516, clip: { w: 640, h: 516 } },
+    'type-on-the-card': { w: 460, h: 676, clip: { w: 460, h: 676 } },
+    'add-a-section': { w: 748, h: 702, clip: { w: 748, h: 702 } },
+    'stat-block': { w: 748, h: 702, clip: { w: 748, h: 702 } },
+    'lettering': { w: 776, h: 702, clip: { w: 776, h: 702 } },
+    'paper': { w: 776, h: 702, clip: { w: 776, h: 702 } },
+    'back-side': { w: 956, h: 702, clip: { w: 956, h: 702 } },
+    'reorder': { w: 776, h: 665, clip: { w: 776, h: 665 } },
+  },
+  'host-your-first-table': {
+    'use-the-host-pass': { w: 479, h: 204, ring: { x: 0.0376, y: 0.5751, w: 0.3735, h: 0.3333 }, clip: { w: 560, h: 182 } },
+    'new-campaign': { w: 462, h: 101, ring: { x: 0.6359, y: 0.3383, w: 0.3425, h: 0.5545 }, clip: { w: 462, h: 107 } },
+    'add-a-map': { w: 307, h: 145, clip: { w: 538, h: 250 } },
+    'open-the-table': { w: 538, h: 646, ring: { x: 0.0186, y: 0.8848, w: 0.9628, h: 0.0991 }, clip: { w: 538, h: 650 } },
+    'invite-card': { w: 338, h: 218, ring: { x: 0.6828, y: 0.5459, w: 0.2935, h: 0.1651 }, clip: { w: 338, h: 218 } },
+    'lobby-settings': { w: 375, h: 208, clip: { w: 375, h: 208 } },
+    'start-the-table': { w: 445, h: 58, ring: { x: 0.7132, y: 0.1552, w: 0.2674, h: 0.6897 }, clip: { w: 445, h: 58 } },
+  },
+  'invite-your-players': {
+    'invite-card': { w: 338, h: 218, ring: { x: 0.6828, y: 0.5459, w: 0.2935, h: 0.1651 }, clip: { w: 338, h: 218 } },
+    'invite-button': { w: 237, h: 56, ring: { x: 0.2956, y: 0.1071, w: 0.3635, h: 0.7857 } },
+    'invite-code': { w: 478, h: 204, ring: { x: 0.776, y: 0.5751, w: 0.1864, h: 0.3333 }, clip: { w: 478, h: 204 } },
+  },
+  'join-a-game': {
+    'invite-code': { w: 478, h: 204, ring: { x: 0.776, y: 0.5751, w: 0.1864, h: 0.3333 }, clip: { w: 478, h: 204 } },
+    'take-a-seat': { w: 488, h: 311, ring: { x: 0.6503, y: 0.6028, w: 0.2616, h: 0.1801 }, clip: { w: 488, h: 311 } },
+    'pick-a-character': { w: 544, h: 194, ring: { x: 0.261, y: 0.0541, w: 0.2353, h: 0.8905 }, clip: { w: 558, h: 350 } },
+    'make-your-own': { w: 416, h: 145, ring: { x: 0.6451, y: 0.5603, w: 0.2996, h: 0.2759 }, clip: { w: 558, h: 350 } },
+    'token-picture': { w: 352, h: 617, ring: { x: 0.783, y: 0.9182, w: 0.1886, h: 0.0648 }, clip: { w: 352, h: 617 } },
+    'phone-bar': { w: 390, h: 53, clip: { w: 390, h: 53 } },
+  },
+  'your-first-map': {
+    'download-all': { w: 552, h: 77, ring: { x: 0.788, y: 0.2652, w: 0.1775, h: 0.4675 }, clip: { w: 552, h: 146 } },
+    'new-map': { w: 434, h: 253, ring: { x: 0.0207, y: 0.269, w: 0.1869, h: 0.1344 }, clip: { w: 560, h: 267 } },
+    'draw-room': { w: 264, h: 219, ring: { x: 0.8598, y: 0.0046, w: 0.1364, h: 0.1575 }, clip: { w: 264, h: 219 } },
+    'door': { w: 369, h: 61, ring: { x: 0.0109, y: 0.3934, w: 0.1714, h: 0.5574 }, clip: { w: 513, h: 104 } },
+    'light-presets': { w: 377, h: 104, ring: { x: 0.0027, y: 0.1731, w: 0.1759, h: 0.7115 }, clip: { w: 377, h: 104 } },
+    'start-here': { w: 312, h: 280, ring: { x: 0.3654, y: 0.6607, w: 0.609, h: 0.1571 }, clip: { w: 312, h: 280 } },
+    'publish': { w: 312, h: 276, ring: { x: 0.0224, y: 0.2355, w: 0.9551, h: 0.1304 }, clip: { w: 312, h: 276 } },
+  },
+} as const;
